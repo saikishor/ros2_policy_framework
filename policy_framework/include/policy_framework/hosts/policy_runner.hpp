@@ -76,6 +76,11 @@ namespace policy_framework
  * - `safety_checks` (string array): SafetyCheck plugin names; each needs `<check>.type`, has a
  *   reaction `<check>.on_fault` (default `error`), plus the parameters of the plugin under
  *   `<check>.`. There is no global default: every check states its reaction.
+ * - `recovery_policy` (string, default empty): the policy the `recover` fault reaction switches
+ *   to and keeps running, with neutral user commands, until reactivation or a safety reset. It
+ *   must have `interruptible: false` and no `max_steps`, and is required when a reaction is
+ *   `recover`. Refused for the reactions where the policy would run on inputs it cannot trust
+ *   (a policy failure, a source's or a term's `max_age`, `safety.input_age_on_fault`).
  * - `on_policy_failure` (string, default `error`): reaction to a failed policy step (hold, damp,
  *   safe or error).
  * - `executors` (string array): executor names; each needs `<executor>.type` (plugin class).
@@ -130,8 +135,9 @@ public:
    *        any, so that the robot can go on without reactivating the host.
    *
    * Every check is reset (SafetyCheck::reset()) and neutral commands are lifted. A latched
-   * HOLD, DAMP or SAFE (or, in policy_node, ERROR) is cleared and the policy restarts from the
-   * default one with every policy cleared, since it was not stepped while latched; neutral
+   * RECOVER, HOLD, DAMP or SAFE (or, in policy_node, ERROR) is cleared and the policy restarts
+   * from the default one with every policy cleared (after a stop they were not stepped; after
+   * RECOVER the recovery policy ran instead); neutral
    * commands kept it running on its inputs, so it goes on. The service only records the
    * request: hosts call this on every cycle in their control thread, right before
    * update_safety(), which latches again at once whatever still fails and publishes the
@@ -150,6 +156,8 @@ public:
    * when they apply again, so that they start afresh; a latched reaction stays latched.
    * NEUTRAL_COMMANDS lasts while a failing check asks for it (set_neutral_commands()); every
    * other reaction is latched until restart() or apply_safety_reset(), and only ever escalates.
+   * The first RECOVER switches to the `recovery_policy` (PolicyPipeline::force_switch()) and
+   * sets neutral commands for as long as it is latched: the hosts keep stepping the policy.
    * Changes are logged and published on `~/safety_status`, every failing check with its own
    * reaction.
    * Real-time safe while every check passes; a failing check builds its reason.
@@ -173,7 +181,7 @@ public:
    *        collect the step's result, before the next step starts). A stale input is listed as
    *        `policy_input` on `~/safety_status`.
    * @param now Current time in seconds, on the clock of the receive times.
-   * @return The latched reaction in effect, if any.
+   * @return The latched stop in effect (see stops_policy()), if any; not a recovery.
    */
   std::optional<FaultReaction> check_input_ages(double now);
 
@@ -347,6 +355,7 @@ private:
   SafetyMonitor monitor_;
   bool monitor_enabled_ = false;
   FaultReaction policy_failure_reaction_ = FaultReaction::ERROR;
+  std::optional<size_t> recovery_index_;  ///< Index of `recovery_policy`, if set.
   FaultReaction tilt_on_fault_ = FaultReaction::ERROR;
   FaultReaction position_on_fault_ = FaultReaction::ERROR;
   FaultReaction input_age_on_fault_ = FaultReaction::ERROR;

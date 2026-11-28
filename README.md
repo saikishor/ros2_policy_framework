@@ -75,7 +75,7 @@ One cycle: [controller: state interfaces] → sources → kinematics → safety 
 preprocessor → inference → postprocessor → term input ages (`max_age`) → executors. While an
 input was never received the preprocessor skips the step: the node sends nothing, the
 controller keeps the last commands (see Safety). A failing safety check applies its reaction
-(see `docs/safety.rst`); while one other than `neutral_commands` is latched the policy is not
+(see `docs/safety.rst`); while one other than `neutral_commands` or `recover` is latched the policy is not
 stepped. A stale term input latches its reaction too, and that step's commands are not
 applied.
 
@@ -231,7 +231,8 @@ values fail configuration with the parameter name. Write floating point values w
 | `safety.max_tilt`, `safety.imu` | Fault when the IMU z axis tilts more than this from the vertical, in rad (default 0: off) |
 | `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin (default false, 0) |
 | `safety.max_input_age` | Fault when the observation of the last step is older than this, in s (default 0: off) |
-| `safety.tilt_on_fault`, `.joint_position_on_fault`, `.input_age_on_fault` | Reaction to each of these checks (default `error`): `neutral_commands`, `hold`, `damp`, `safe`, `error`, see `docs/safety.rst` |
+| `safety.tilt_on_fault`, `.joint_position_on_fault`, `.input_age_on_fault` | Reaction to each of these checks (default `error`): `neutral_commands`, `recover` (not for `input_age_on_fault`), `hold`, `damp`, `safe`, `error`, see `docs/safety.rst` |
+| `recovery_policy` | Policy the `recover` reaction switches to and keeps running, with neutral user commands, until reactivation or a [safety reset](#safety-reset) (default empty). It must have `interruptible: false` and no `max_steps`; required when a reaction is `recover`. `policy_node` only: `PolicyController` refuses `recover` for now |
 | `safety_checks` | `SafetyCheck` plugin names; each needs `<check>.type` and has a reaction `<check>.on_fault` (default `error`). There is no global default reaction: every check states its own |
 | `on_policy_failure` | Reaction to a failed policy step, including a non-finite model output (default `error`): `hold`, `damp`, `safe` or `error` (not `neutral_commands`: the policy itself failed) |
 | `policy_rate` | Controller: policy rate in Hz (default 0 = every update) |
@@ -278,11 +279,12 @@ ros2 service call /<node or controller>/reset_safety std_srvs/srv/Trigger
 ```
 
 Clears what the safety latched, so that the robot goes on without reactivating the host, e.g.
-after a `damp`, or after a `persist` check kept `neutral_commands` on. Applied at the start of
+after a `damp` or a `recover`, or after a `persist` check kept `neutral_commands` on. Applied at the start of
 the next cycle, before the checks run: every check is reset and runs again at once, so whatever
 still fails latches again before the policy runs. After a latched `hold`, `damp` or `safe` the
 first policy restarts from scratch (it was not stepped meanwhile) and the executors hold the
-robot until its first step; after neutral commands only, the running policy simply goes on. An
+robot until its first step; after a `recover` the first policy restarts too, in place of the
+recovery policy; after neutral commands only, the running policy simply goes on. An
 `error` in the controller is not reset this way: the controller manager already deactivated it
 and activated the `fallback_controllers`, and reactivation is the way back. See
 `docs/safety.rst`.

@@ -671,6 +671,35 @@ TEST_F(ControllerSafetyTest, RefusesAReactionAnExecutorCannotApply)
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
 }
 
+namespace
+{
+/// A second policy that is a valid recovery: not interruptible, no max_steps.
+std::vector<rclcpp::Parameter> recovery_params()
+{
+  return {{"policies", StringArray{"walk", "jump"}},
+    {"jump.preprocessor", "policy_framework/ConcatPreprocessor"},
+    {"jump.input_entries", StringArray{"j3/position", "j2/position", "j1/position"}},
+    {"jump.model_path", std::string(TEST_MODELS_DIR) + "/affine.onnx"},
+    {"jump.postprocessor", "policy_framework/SplitPostprocessor"},
+    {"jump.output_entries", StringArray{"j1/position", "j2/position"}},
+    {"jump.interruptible", false}, {"recovery_policy", "jump"}};
+}
+}  // namespace
+
+TEST_F(ControllerSafetyTest, ARecoveryPolicyConfiguresWhenNoReactionUsesIt)
+{
+  init_checked("hold", recovery_params());
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+}
+
+TEST_F(ControllerSafetyTest, RefusesTheRecoverReactionForNow)
+{
+  // The same valid configuration as above: only the reaction differs. The controller applies it
+  // in a later change.
+  init_checked("recover", recovery_params());
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
 TEST_F(ControllerSafetyTest, ErrorWritesTheSafeValuesAndReturnsAnError)
 {
   init_checked("error");

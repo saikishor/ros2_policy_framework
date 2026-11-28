@@ -272,6 +272,33 @@ void PolicyRunner::configure_safety(
     }
     policy_safety_.push_back(std::move(p));
   }
+  // The recovery policy is checked whether or not a reaction uses it, so that a typo does not
+  // wait for a fault to show.
+  recovery_index_.reset();
+  if (!params.recovery_policy.empty()) {
+    const auto it = std::find(
+      params.policies.begin(), params.policies.end(), params.recovery_policy);
+    if (it == params.policies.end()) {
+      throw std::runtime_error(
+              fmt::format("recovery_policy: unknown policy '{}'", params.recovery_policy));
+    }
+    const auto & recovery = params.policies_map.at(params.recovery_policy);
+    // max_steps would bring the operator's policy back by itself, and an interruptible policy
+    // would let the operator leave the recovery.
+    if (recovery.interruptible || recovery.max_steps > 0) {
+      throw std::runtime_error(
+              fmt::format(
+                "recovery_policy '{}' must have interruptible false and no max_steps",
+                params.recovery_policy));
+    }
+    recovery_index_ = static_cast<size_t>(it - params.policies.begin());
+  }
+  if (!recovery_index_) {
+    const auto all = fault_reactions();
+    if (std::find(all.begin(), all.end(), FaultReaction::RECOVER) != all.end()) {
+      throw std::runtime_error("A fault reaction is recover, but recovery_policy is not set");
+    }
+  }
   // Reserved now, so that a failing check does not allocate for its reason in most cases.
   reason_.reserve(256);
   check_reason_.reserve(256);
@@ -324,7 +351,7 @@ void PolicyRunner::clear_safety()
 bool PolicyRunner::apply_safety_reset()
 {
   if (!reset_requested_.exchange(false)) {return false;}
-  // Only stops are latched; neutral commands are re-evaluated on every cycle.
+  // Stops and the recovery are latched; neutral commands are re-evaluated on every cycle.
   const bool stopped = latched_.has_value();
   // Not write_initial_commands() (outside the control cycle only): the executors hold with the
   // commands the store already has until the first step.
@@ -430,9 +457,22 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
     }
   }
   if (worst && *worst != FaultReaction::NEUTRAL_COMMANDS) {
+    const auto before = latched_;
     escalate(*worst);
+    if (latched_ == FaultReaction::RECOVER && before != FaultReaction::RECOVER) {
+      // Once, when it latches: the switch bypasses interruptible, and the policy goes on from
+      // the next step with the operator ignored.
+      if (recovery_index_) {
+        pipeline_->force_switch(*recovery_index_);
+      } else {
+        escalate(FaultReaction::ERROR);  // not reachable: configure() refuses it
+      }
+    }
   }
-  set_neutral_commands(!latched_ && worst == FaultReaction::NEUTRAL_COMMANDS, now);
+  // A latched recovery ignores the operator until reset, like a persisting neutral fault.
+  set_neutral_commands(
+    latched_ ? *latched_ == FaultReaction::RECOVER : worst == FaultReaction::NEUTRAL_COMMANDS,
+    now);
   const auto effective = latched_ ? latched_ : worst;
   report(effective, reason_);
   publish_status();
@@ -466,7 +506,8 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
     report(latched_, reason);
   }
   publish_status();
-  return latched_;
+  // The recovery is no stop: the host goes on with its policy.
+  return latched_ && stops_policy(*latched_) ? latched_ : std::nullopt;
 }
 
 FaultReaction PolicyRunner::policy_failure(const std::string & reason)
