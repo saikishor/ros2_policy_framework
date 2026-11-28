@@ -254,8 +254,8 @@ its preprocessor still `observe()`s every step, so its observation history follo
 and it resumes from the real recent past. The memory is cleared only before its first
 activation and on every (re)activation of the node/controller, which also restarts the first
 policy; a [safety reset](#safety-reset) after a latched `hold`, `damp` or `safe` does the
-same. Per policy, `max_steps` (default 0 = unlimited) returns to the first policy
-after N steps (e.g. a jump motion), and `interruptible: false` rejects switches while it runs.
+same. Per policy, `max_steps` (default 0 = unlimited) returns to the policy that was
+running before it after N steps (e.g. a jump motion; the first policy after a restart), and `interruptible: false` rejects switches while it runs.
 All models are loaded at configuration: switching never loads a model; the only work on a
 switch is a log line and the `~/active_policies` message.
 
@@ -463,7 +463,7 @@ alone; `lower_body` has no default model and imitations are only loaded when giv
 
 Several versions are loaded side by side from comma-separated lists, one policy each, named
 `loco_<version>` and `imitation_<version>`. The first loco version is active at start, and every
-imitation returns to it when its motion ends, whichever loco policy was active before:
+imitation returns to the loco policy that was running before it when its motion ends:
 
 ```bash
 ros2 launch policy_framework_mjlab kangaroo_mjlab.launch.py robot_type:=full_body_4dof \
@@ -503,7 +503,7 @@ ros2 launch policy_framework_mjlab kangaroo_mjlab.launch.py robot_type:=full_bod
 | `models_dir` | `models/simple` of `pal_rl_policies` when installed; layout `<models_dir>/<robot_type>/<task>/<task>_<version>_mjlab` |
 | `loco_models` | comma-separated versions; `v1741` for `full_body_4dof`, none for `lower_body` |
 | `imitation_models` | comma-separated versions; none |
-| `imitation_frames` | comma-separated steps of each imitation before returning to the first loco policy (the motion's frame count), one per imitation model |
+| `imitation_frames` | comma-separated steps of each imitation before returning to the previous loco policy (the motion's frame count), one per imitation model |
 | `config` | empty; a policy config file instead of `loco_models`, `imitation_models` and `imitation_frames` (setting both is an error) |
 | `activate_impedance_controller` | `True`; `False` loads and configures the controllers inactive |
 | `use_sim_time` | `false`; `true` in simulation, in every mode: the controllers run without the real robot's safety checks (`safety.yaml`), whose state interfaces the simulation does not have; `policy_node` follows `/clock` |

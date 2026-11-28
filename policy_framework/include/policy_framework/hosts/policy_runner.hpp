@@ -64,7 +64,7 @@ namespace policy_framework
  *   - `<policy>.preprocessor` (plugin class, required)
  *   - `<policy>.inference` (plugin class, default `policy_framework/OnnxInference`)
  *   - `<policy>.postprocessor` (plugin class, required)
- *   - `<policy>.max_steps` (int, default 0): > 0 returns to the first policy after N steps.
+ *   - `<policy>.max_steps` (int, default 0): > 0 returns to the policy that was running before it after N steps.
  *   - `<policy>.interruptible` (bool, default true)
  *   plus the parameters of each of its plugins, also under `<policy>.`.
  * - `safety_entry` (string, default empty): state entry that is 0 while user commands must be
