@@ -458,6 +458,11 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - the policy keeps running and the executors keep following it, with neutral user
        commands, e.g. zero velocity (see `The safety entry`_)
      - same
+   * - ``RECOVER``
+     - the policy keeps running and the executors keep following it, but it is the
+       ``recovery_policy`` (see `Recovery policy`_). Not supported by ``PolicyController`` yet:
+       refused while configuring
+     - same
    * - ``HOLD``
      - PD law around the position at the fault; zero effort for a joint without gains
      - not supported
@@ -485,15 +490,64 @@ ones, and applies it; only neutral commands recover by themselves:
      start [shape=point];
      ok [label="Every check passes\npolicy followed", fillcolor="#e8f5e9"];
      neutral [label="Neutral commands\npolicy followed,\nuser commands neutral", fillcolor="#fff6d9"];
+     recover [label="Recovery\nrecovery_policy followed,\nuser commands neutral", fillcolor="#fff6d9"];
      latched [label="Latched reaction\nhold, damp, safe or error", fillcolor="#fde8e8"];
      start -> ok [label="activate"];
      ok -> neutral [label="a failing check asks\nfor neutral_commands"];
      neutral -> ok [label="it passes again"];
      ok -> latched [label="a failing check (or a\nfailed step) asks for more"];
      neutral -> latched [label="a more severe\nreaction"];
+     ok -> recover [label="a failing check asks\nfor recover"];
+     neutral -> recover [label="a failing check asks\nfor recover"];
+     recover -> latched [label="a more severe\nreaction"];
+     recover -> ok [label="reset_safety:\nfirst policy restarts", style=dashed];
      latched -> latched [label="escalates to a more\nsevere one, never back"];
      latched -> ok [label="deactivate and\nactivate", style=dashed];
    }
+
+Recovery policy
+~~~~~~~~~~~~~~~
+
+A robot that has to stay upright has no use for a stop: ``hold`` freezes it in a pose, ``damp``
+and ``safe`` let it fall. ``recover`` hands control to a policy made for the situation, for
+example one that stands still or sits down, and keeps stepping it:
+
+.. code-block:: yaml
+
+   recovery_policy: stand_still
+   policies: [walk, stand_still]
+   stand_still:
+     interruptible: false   # required: the operator cannot switch away
+     max_steps: 0           # required: it does not hand back to the first policy by itself
+   tilt_loose:
+     type: policy_framework/StateBoundsCheck
+     prefixes: [leg_left_1_joint]
+     interfaces: [position]
+     position: {min: -1.0, max: 1.0}
+     on_fault: recover
+
+- **Entering**: the first ``recover`` switches to ``recovery_policy``, even from a policy that
+  is not interruptible (a jump), and ignores the operator's commands for as long as it is
+  latched, like a ``neutral_commands`` that persists.
+- **Latched**: it stays until reactivation or a reset (`Resetting the safety`_), which restarts
+  the first policy. It never goes back by itself: walking again after a fault is the
+  operator's decision.
+- **Escalation**: the checks keep running. A more severe reaction (``hold``, ``damp``,
+  ``safe``, ``error``) takes over as usual, so a recovery that fails is not left to itself.
+- **Checks of the recovery policy**: the check that asked for ``recover`` usually keeps
+  failing, which changes nothing. Strict limits that suit walking but not a recovery are
+  disabled for it with ``disabled_safety_checks``, ideally with a looser twin of the check
+  that escalates to ``damp`` (see `Checks per policy`_).
+- **Refused while configuring**: ``recover`` without a ``recovery_policy``, an unknown one, a
+  recovery policy that is interruptible or has ``max_steps``, and ``recover`` as the reaction
+  to a stale input (a source's or a term's ``max_age``, ``safety.input_age_on_fault``) or to a
+  failed policy step: the recovery policy would run on the same inputs.
+- **Not for every fault**: the recovery policy is trained or designed for starts that are
+  off-nominal, not for broken hardware. An actuator in error produces no torque, which the
+  policy does not know; prefer ``damp`` there.
+
+``policy_node`` supports it. ``PolicyController`` refuses it while configuring until its
+executors and asynchronous inference handle the switch.
 
 Following faults from outside
 -----------------------------
