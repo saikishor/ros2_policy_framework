@@ -20,5 +20,5 @@ imitation:
   excluded_joints: [leg_left_femur_joint, leg_left_knee_joint,
                     leg_right_femur_joint, leg_right_knee_joint]
   gains_controller: /rl_impedance_controller
-  # After max_steps (the motion's frames) back to the first loco policy; not interruptible.
+  # After max_steps (the motion's frames) back to the previous loco policy; not interruptible.
   interruptible: false
