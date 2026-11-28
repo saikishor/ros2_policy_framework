@@ -56,14 +56,19 @@ struct ModelInfo
  * reaction. NEUTRAL_COMMANDS lifts as soon as no fault asks for it any more; every other
  * reaction is latched until the host is reactivated or its safety is reset (`~/reset_safety`,
  * PolicyRunner::apply_safety_reset()). PolicyRunner::update_safety() applies
- * them; policy_node stops its commands on a latched one, PolicyController makes its executors
- * apply it (InterfaceExecutor::fault()) or returns an error.
+ * them; on a latched stop (see stops_policy()) policy_node stops its commands and
+ * PolicyController makes its executors apply it (InterfaceExecutor::fault()) or returns an
+ * error.
  */
 enum class FaultReaction
 {
   /// The policy keeps running, with neutral user commands (e.g. zero velocity, see
   /// CommandGate): the executors keep following it.
   NEUTRAL_COMMANDS,
+  /// Latched: the host switches to the configured `recovery_policy` and keeps it running, with
+  /// neutral user commands, until reactivated or reset. Not a stop: the executors keep following
+  /// the policy.
+  RECOVER,
   HOLD,   ///< Keep the pose of the fault, e.g. a PD law around it.
   DAMP,   ///< Let the robot down gently, e.g. a pure joint damping.
   SAFE,   ///< The safe values, e.g. zero effort.
@@ -71,12 +76,22 @@ enum class FaultReaction
 };
 
 /**
- * @return The reaction named @p name in a configuration (`neutral_commands`, `hold`, `damp`,
- *         `safe`, `error`), or nothing for any other name.
+ * @return Whether @p reaction stops the policy (hosts stop commands or apply the executors'
+ *         fault()), as opposed to NEUTRAL_COMMANDS and RECOVER, which keep a policy stepping.
+ */
+inline bool stops_policy(FaultReaction reaction)
+{
+  return reaction > FaultReaction::RECOVER;
+}
+
+/**
+ * @return The reaction named @p name in a configuration (`neutral_commands`, `recover`, `hold`,
+ *         `damp`, `safe`, `error`), or nothing for any other name.
  */
 inline std::optional<FaultReaction> fault_reaction_from_string(const std::string & name)
 {
   if (name == "neutral_commands") {return FaultReaction::NEUTRAL_COMMANDS;}
+  if (name == "recover") {return FaultReaction::RECOVER;}
   if (name == "hold") {return FaultReaction::HOLD;}
   if (name == "damp") {return FaultReaction::DAMP;}
   if (name == "safe") {return FaultReaction::SAFE;}
@@ -89,6 +104,7 @@ inline const char * to_string(FaultReaction reaction)
 {
   switch (reaction) {
     case FaultReaction::NEUTRAL_COMMANDS: return "neutral_commands";
+    case FaultReaction::RECOVER: return "recover";
     case FaultReaction::HOLD: return "hold";
     case FaultReaction::DAMP: return "damp";
     case FaultReaction::SAFE: return "safe";
