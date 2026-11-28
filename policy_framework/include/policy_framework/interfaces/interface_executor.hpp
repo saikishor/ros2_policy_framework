@@ -98,13 +98,13 @@ public:
   /**
    * @return true when fault() can apply @p reaction with this configuration (e.g. DAMP needs a
    *         damping). Meant for hosts to refuse, while configuring, a reaction that their
-   *         configuration uses but an executor cannot apply. Default: NEUTRAL_COMMANDS (the
-   *         executor keeps following the policy), SAFE and ERROR.
+   *         configuration uses but an executor cannot apply. Default: NEUTRAL_COMMANDS and
+   *         RECOVER (the executor keeps following the policy), SAFE and ERROR.
    */
   virtual bool supports_fault_reaction(FaultReaction reaction) const
   {
-    return reaction == FaultReaction::NEUTRAL_COMMANDS || reaction == FaultReaction::SAFE ||
-           reaction == FaultReaction::ERROR;
+    return reaction == FaultReaction::NEUTRAL_COMMANDS || reaction == FaultReaction::RECOVER ||
+           reaction == FaultReaction::SAFE || reaction == FaultReaction::ERROR;
   }
 
   /**
