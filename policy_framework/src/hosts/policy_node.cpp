@@ -79,10 +79,10 @@ void PolicyNode::update()
   runner_->update_kinematics();
   // The last step's observation is as old as the fault: it would fail max_input_age at once.
   if (runner_->apply_safety_reset()) {observation_stamp_ = 0.0;}
-  // The node does not own the hardware: every latched reaction stops the commands, until
-  // reactivated or reset (~/reset_safety). Neutral commands keep the policy running.
-  if (const auto r = runner_->update_safety(observation_stamp_, t);
-    r && *r != FaultReaction::NEUTRAL_COMMANDS)
+  // The node does not own the hardware: every latched stop stops the commands, until
+  // reactivated or reset (~/reset_safety). Neutral commands and the recovery policy keep a
+  // policy running.
+  if (const auto r = runner_->update_safety(observation_stamp_, t); r && stops_policy(*r))
   {
     return;
   }

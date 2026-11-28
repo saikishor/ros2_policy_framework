@@ -154,6 +154,12 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       }
     }
     // Refused now rather than discovered during a fall.
+    for (const auto r : runner_->fault_reactions()) {
+      if (r == FaultReaction::RECOVER) {
+        throw std::runtime_error(
+                "The fault reaction 'recover' is not supported by PolicyController yet");
+      }
+    }
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {
         if (!executors_[k]->supports_fault_reaction(r)) {
@@ -413,7 +419,7 @@ controller_interface::return_type PolicyController::update_items(
   if (runner_->apply_safety_reset()) {start_over();}
   const auto reaction = runner_->update_safety(observation_stamp_, now);
   update_timing_.safety_time_us = elapsed_us(item_start);
-  if (reaction && *reaction != FaultReaction::NEUTRAL_COMMANDS) {
+  if (reaction && stops_policy(*reaction)) {
     return react(*reaction);
   }
   std::optional<PolicyPipeline::Status> status;  // of a step whose result arrived now

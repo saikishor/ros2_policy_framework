@@ -222,6 +222,30 @@ TEST(PolicyNode, KeepsSendingCommandsWithNeutralCommands)
   node->deactivate();
 }
 
+TEST(PolicyNode, KeepsSendingTheRecoveryPolicysCommandsAfterARecoverUntilReset)
+{
+  auto node = make_checked_node(
+    "recover", {
+    {"policies", StringArray{"walk", "rest"}},
+    {"rest.preprocessor", "policy_framework/ConcatPreprocessor"},
+    {"rest.input_entries", StringArray{"j1/position", "j2/position", "j3/position"}},
+    {"rest.model_path", std::string(TEST_MODELS_DIR) + "/affine.onnx"},
+    {"rest.postprocessor", "policy_framework/SplitPostprocessor"},
+    {"rest.output_entries", StringArray{"j1/position", "j2/position"}},
+    {"rest.interruptible", false}, {"recovery_policy", "rest"}});
+  ASSERT_EQ(node->configure().id(), State::PRIMARY_STATE_INACTIVE);
+  ASSERT_EQ(node->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  CommandCounter counter(node);
+  EXPECT_GT(counter.run(0.0, 500), 0);
+  counter.run(20.0, 200);  // the fault
+  // Not a stop: the recovery policy keeps commanding, also once the check passes again.
+  EXPECT_GT(counter.run(20.0, 300), 0);
+  EXPECT_GT(counter.run(0.0, 300), 0);
+  counter.reset_safety();
+  EXPECT_GT(counter.run(0.0, 300), 0);
+  node->deactivate();
+}
+
 TEST(PolicyNode, ActiveNodePublishesCommandsComputedFromTopics)
 {
   auto node = make_node({});
