@@ -66,10 +66,18 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
     error_ = "no policy loaded";
     return Status::ERROR;
   }
-  if (restart_requested_.exchange(false)) {
+  const bool restart_applied = restart_requested_.exchange(false);
+  if (restart_applied) {
     for (auto & entry : entries_) {entry.needs_clear = true;}
+    return_to_ = 0;
   }
   if (const int req = requested_.exchange(-1); req >= 0) {
+    // A policy with max_steps is a temporary excursion: remember the one it interrupted, unless
+    // that one was itself an excursion (motion to motion keeps the original target).
+    const size_t previous = active_.load();
+    if (entries_[previous].policy.max_steps <= 0 && !restart_applied) {
+      return_to_ = previous;
+    }
     active_.store(static_cast<size_t>(req));
     needs_reset_ = true;
   }
@@ -136,7 +144,7 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
   ++steps_;
   if (e.policy.max_steps > 0 && steps_ >= e.policy.max_steps) {
     // Bypasses request_switch() on purpose: the interruptible check must not block the return.
-    requested_.store(0);
+    requested_.store(static_cast<int>(return_to_));
   }
   return Status::OK;
 }
