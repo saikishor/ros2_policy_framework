@@ -303,6 +303,39 @@ TEST_F(PolicyPipelineTest, NonInterruptiblePolicyRejectsSwitchAndReturnsToDefaul
   EXPECT_TRUE(pipeline.request_switch("jump", msg));
 }
 
+TEST_F(PolicyPipelineTest, MaxStepsPolicyReturnsToThePolicyRunningBeforeIt)
+{
+  Fakes a(1.0F), b(2.0F), motion(10.0F), motion2(20.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.add_policy(motion.policy("motion", 1));
+  pipeline.add_policy(motion2.policy("motion2", 1));
+  std::string msg;
+  ASSERT_TRUE(pipeline.request_switch("b", msg));
+  pipeline.step(state, commands);
+  ASSERT_EQ(pipeline.active_policy(), "b");
+
+  // Motion to motion: the return target stays 'b', not the motion that came before.
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  pipeline.step(state, commands);  // runs 'motion'; its only step schedules the return
+  ASSERT_TRUE(pipeline.request_switch("motion2", msg));
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "motion2");
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
+
+  // A restart goes back to the default and forgets 'b'.
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  pipeline.step(state, commands);
+  pipeline.restart();
+  pipeline.step(state, commands);
+  ASSERT_EQ(pipeline.active_policy(), "a");
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  pipeline.step(state, commands);
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "a");
+}
+
 TEST_F(PolicyPipelineTest, AddPolicyRejectsDuplicateNames)
 {
   Fakes a(1.0F);

@@ -33,7 +33,8 @@ struct Policy
   std::shared_ptr<Preprocessor> preprocessor;
   std::shared_ptr<Inference> inference;
   std::shared_ptr<Postprocessor> postprocessor;
-  /// > 0: after this many steps the pipeline switches back to the default (first) policy.
+  /// > 0: after this many steps the pipeline switches back to the policy that was running before
+  /// this one (the default (first) one after a restart).
   int max_steps = 0;
   /// false: switch requests are rejected while this policy is active (e.g. a jump motion).
   bool interruptible = true;
@@ -157,6 +158,7 @@ private:
   // Only touched from step().
   bool needs_reset_ = true;
   int steps_ = 0;
+  size_t return_to_ = 0;  ///< Where a policy with max_steps returns to.
   double observation_stamp_ = 0.0;
   StageTimes stage_times_;
   std::string error_;
