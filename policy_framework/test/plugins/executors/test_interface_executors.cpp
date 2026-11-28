@@ -186,7 +186,7 @@ TEST_F(PdEffortExecutorTest, FaultDampIsTheFaultDampingAgainstTheVelocityWithinT
 {
   configure({
     {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping", Doubles{4.0, 2.0}}, {"pd.effort_limits", Doubles{1.0, 0.0}}});
+    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 2.0}, {"pd.effort_limits", Doubles{1.0, 0.0}}});
   set_robot_and_references();
   pd.fault(commands, state, values, FaultReaction::DAMP, true);
   EXPECT_DOUBLE_EQ(values[0], -1.0);  // -4 * 0.5, clamped
@@ -239,15 +239,28 @@ TEST_F(PdEffortExecutorTest, SupportsDampOnlyWithAFaultDampingAboveZeroOnEveryJo
   EXPECT_TRUE(pd.supports_fault_reaction(FaultReaction::ERROR));
   configure({
     {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping", Doubles{4.0, 0.0}}});
+    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 0.0}});
   EXPECT_FALSE(pd.supports_fault_reaction(FaultReaction::DAMP));
   configure({
     {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping", Doubles{4.0, 2.0}}});
+    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 2.0}});
   EXPECT_TRUE(pd.supports_fault_reaction(FaultReaction::DAMP));
+  // A joint missing from the map has no damping.
+  configure({
+    {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
+    {"pd.fault_damping.a", 4.0}});
+  EXPECT_FALSE(pd.supports_fault_reaction(FaultReaction::DAMP));
+}
+
+TEST_F(PdEffortExecutorTest, RejectsAFaultDampingForAnUnknownJointOrBelowZero)
+{
+  // A typo in a joint name must not leave the real joint undamped unnoticed.
   EXPECT_THROW(
     configure({{"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-        {"pd.fault_damping", Doubles{1.0}}}), std::runtime_error);
+        {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.c", 2.0}}), std::runtime_error);
+  EXPECT_THROW(
+    configure({{"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
+        {"pd.fault_damping.a", -1.0}}), std::runtime_error);
 }
 
 TEST_F(PdEffortExecutorTest, RejectsNegativeGainsAndLimits)
