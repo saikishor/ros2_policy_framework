@@ -73,6 +73,11 @@ policy_runner:
       read_only: true
       validation:
         unique<>: null
+  recovery_policy:
+    type: string
+    default_value: ""
+    description: "Policy the `recover` fault reaction switches to, and keeps running with neutral user commands until reactivated or reset. Not interruptible and without max_steps; required when a reaction is `recover`. Empty: none."
+    read_only: true
   safety_entry:
     type: string
     default_value: ""
@@ -120,17 +125,17 @@ policy_runner:
     tilt_on_fault:
       type: string
       default_value: "error"
-      description: "Reaction to max_tilt: neutral_commands, hold, damp, safe or error."
+      description: "Reaction to max_tilt: neutral_commands, recover, hold, damp, safe or error."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["neutral_commands", "recover", "hold", "damp", "safe", "error"]]
     joint_position_on_fault:
       type: string
       default_value: "error"
-      description: "Reaction to joint_position_limits: neutral_commands, hold, damp, safe or error."
+      description: "Reaction to joint_position_limits: neutral_commands, recover, hold, damp, safe or error."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["neutral_commands", "recover", "hold", "damp", "safe", "error"]]
     input_age_on_fault:
       type: string
       default_value: "error"
@@ -155,10 +160,10 @@ policy_runner:
     on_fault:
       type: string
       default_value: "error"
-      description: "Reaction to this check failing: neutral_commands, hold, damp, safe or error."
+      description: "Reaction to this check failing: neutral_commands, recover, hold, damp, safe or error."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["neutral_commands", "recover", "hold", "damp", "safe", "error"]]
   executors:
     type: string_array
     default_value: []

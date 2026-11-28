@@ -729,6 +729,124 @@ TEST_F(PerPolicySafetyTest, RejectsAPluginCheckNamedLikeAMonitorCheck)
         {"tilt.position.max_delta", 0.5}}, {}));
 }
 
+class RecoverTest : public RunnerSafetyTest
+{
+protected:
+  /// `hot` asks for @p hot_reaction; `jump` (not interruptible, no max_steps) is the recovery.
+  void configure_recover(
+    const std::string & topic, const std::string & hot_reaction = "recover",
+    std::vector<rclcpp::Parameter> extra = {{"recovery_policy", "jump"}, {"jump.max_steps", 0}})
+  {
+    auto params = safety_params(topic, hot_reaction, "error");
+    params.insert(params.end(), extra.begin(), extra.end());
+    configure(params);
+    for (const auto * n : {"j1/position", "j2/position", "j3/position"}) {set(n, 0.0);}
+  }
+};
+
+TEST_F(RecoverTest, SwitchesToTheRecoveryPolicyKeepsItRunningAndIgnoresTheOperator)
+{
+  configure_recover("/runner_recover");
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+  set("j1/temperature", 85.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  EXPECT_DOUBLE_EQ(neutral(), 1.0);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);  // the policy keeps being stepped
+  EXPECT_EQ(runner.pipeline().active_policy(), "jump");
+  std::string message;
+  EXPECT_FALSE(runner.pipeline().request_switch("walk", message));  // the operator cannot leave it
+  // Latched: the check passing again does not bring the operator back, nor the policy.
+  set("j1/temperature", 70.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  EXPECT_DOUBLE_EQ(neutral(), 1.0);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  EXPECT_EQ(runner.pipeline().active_policy(), "jump");
+}
+
+TEST_F(RecoverTest, DoesNotCountAsAStopForTheInputAgeChecks)
+{
+  configure_recover("/runner_recover_ages");
+  set("j1/temperature", 85.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  // The hosts stop on what check_input_ages() returns: nothing is stale, and recover is no stop.
+  EXPECT_FALSE(runner.check_input_ages(1.0).has_value());
+}
+
+TEST_F(RecoverTest, AMoreSevereReactionEscalatesOverIt)
+{
+  configure_recover("/runner_recover_escalate");
+  set("j1/temperature", 85.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  set("j2/error_code", 3.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::ERROR);
+  EXPECT_DOUBLE_EQ(neutral(), 0.0);  // a stop: the policy is not followed any more
+}
+
+TEST_F(RecoverTest, AResetRestartsTheDefaultPolicyOnceTheCheckPasses)
+{
+  configure_recover("/runner_recover_reset");
+  set("j1/temperature", 85.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  ASSERT_EQ(runner.pipeline().active_policy(), "jump");
+  set("j1/temperature", 70.0);
+  request_reset();
+  EXPECT_TRUE(runner.apply_safety_reset());  // the host starts over, as after a stop
+  EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
+  EXPECT_DOUBLE_EQ(neutral(), 0.0);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+}
+
+TEST_F(RecoverTest, AResetWhileTheCheckStillFailsRecoversAgainAtOnce)
+{
+  configure_recover("/runner_recover_reset_failing");
+  set("j1/temperature", 85.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  request_reset();
+  EXPECT_TRUE(runner.apply_safety_reset());
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::RECOVER);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  EXPECT_EQ(runner.pipeline().active_policy(), "jump");
+}
+
+TEST_F(RecoverTest, ConfigureRefusesARecoverWithoutAUsableRecoveryPolicy)
+{
+  // Refused now rather than discovered during a fault.
+  EXPECT_ANY_THROW(configure_recover("/runner_recover_none", "recover", {}));
+  EXPECT_ANY_THROW(
+    configure_recover("/runner_recover_unknown", "recover", {{"recovery_policy", "stand"}}));
+  // max_steps would bring the operator's policy back by itself, interruptible would let the
+  // operator leave it.
+  EXPECT_ANY_THROW(
+    configure_recover("/runner_recover_steps", "recover", {{"recovery_policy", "jump"}}));
+  EXPECT_ANY_THROW(
+    configure_recover(
+      "/runner_recover_interruptible", "recover",
+      {{"recovery_policy", "jump"}, {"jump.max_steps", 0}, {"jump.interruptible", true}}));
+}
+
+TEST_F(RecoverTest, ARecoveryPolicyIsCheckedEvenWhenNoReactionUsesIt)
+{
+  EXPECT_ANY_THROW(
+    configure_recover("/runner_recover_unused", "damp", {{"recovery_policy", "stand"}}));
+}
+
+TEST_F(RecoverTest, IsRefusedWhereThePolicyWouldRunOnInputsItCannotTrust)
+{
+  const std::vector<rclcpp::Parameter> recovery = {{"recovery_policy", "jump"}, {"jump.max_steps", 0}};
+  for (const auto & bad : std::vector<rclcpp::Parameter>{
+      {"on_policy_failure", "recover"}, {"safety.input_age_on_fault", "recover"},
+      {"js.max_age_on_fault", "recover"}})
+  {
+    auto extra = recovery;
+    extra.push_back(bad);
+    EXPECT_ANY_THROW(configure_recover("/runner_recover_refused", "damp", extra)) << bad.get_name();
+  }
+}
+
 TEST_F(RunnerSafetyTest, AMockSafetyCheckInjectsAFaultOnRequest)
 {
   auto params = runner_params("/runner_mock_js");

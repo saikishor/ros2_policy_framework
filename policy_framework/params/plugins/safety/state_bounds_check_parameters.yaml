@@ -45,7 +45,7 @@ state_bounds_check:
       description: "Reaction asked for from escalation.count failing entries on."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["neutral_commands", "recover", "hold", "damp", "safe", "error"]]
   trigger_cycles:
     type: int
     default_value: 1

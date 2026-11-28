@@ -6,4 +6,4 @@ mock_safety_check:
     read_only: true
     validation:
       unique<>: null
-      subset_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+      subset_of<>: [["neutral_commands", "recover", "hold", "damp", "safe", "error"]]
