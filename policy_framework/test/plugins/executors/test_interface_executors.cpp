@@ -296,7 +296,7 @@ TEST(ReferenceInterfaceExecutor, WritesReceivedCommandsToPrefixedInterfaces)
   EXPECT_TRUE(std::isnan(values[0]));  // the chained controller keeps its last reference
 }
 
-TEST(ReferenceInterfaceExecutor, SupportsNeutralCommandsSafeAndErrorFaultReactionsOnly)
+TEST(ReferenceInterfaceExecutor, SupportsNeutralCommandsRecoverSafeAndErrorFaultReactionsOnly)
 {
   DataStore commands;
   DataStore state;
@@ -304,6 +304,7 @@ TEST(ReferenceInterfaceExecutor, SupportsNeutralCommandsSafeAndErrorFaultReactio
   policy_framework::ReferenceInterfaceExecutor ref;
   ref.configure(make_context({{"pd.prefix", "pid"}}), commands, state);
   EXPECT_TRUE(ref.supports_fault_reaction(FaultReaction::NEUTRAL_COMMANDS));
+  EXPECT_TRUE(ref.supports_fault_reaction(FaultReaction::RECOVER));  // it keeps following the policy
   EXPECT_TRUE(ref.supports_fault_reaction(FaultReaction::SAFE));
   EXPECT_TRUE(ref.supports_fault_reaction(FaultReaction::ERROR));
   EXPECT_FALSE(ref.supports_fault_reaction(FaultReaction::HOLD));

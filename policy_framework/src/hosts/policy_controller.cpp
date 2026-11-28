@@ -154,12 +154,6 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       }
     }
     // Refused now rather than discovered during a fall.
-    for (const auto r : runner_->fault_reactions()) {
-      if (r == FaultReaction::RECOVER) {
-        throw std::runtime_error(
-                "The fault reaction 'recover' is not supported by PolicyController yet");
-      }
-    }
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {
         if (!executors_[k]->supports_fault_reaction(r)) {
@@ -338,6 +332,7 @@ void PolicyController::start_over()
   hold_start_ = true;
   // A step triggered before the fault may still finish: its result is never collected.
   inference_pending_ = false;
+  recovering_ = false;
   // The last step's observation is as old as the fault: it would fail max_input_age at once.
   observation_stamp_ = 0.0;
   fault_applied_.reset();
@@ -421,6 +416,12 @@ controller_interface::return_type PolicyController::update_items(
   update_timing_.safety_time_us = elapsed_us(item_start);
   if (reaction && stops_policy(*reaction)) {
     return react(*reaction);
+  }
+  if (reaction == FaultReaction::RECOVER && !recovering_) {
+    // The switch applies at the next step. A step triggered before it, and finished since, is
+    // the old policy's: its commands are not followed. A step not started yet runs the new one.
+    recovering_ = true;
+    inference_pending_ = false;
   }
   std::optional<PolicyPipeline::Status> status;  // of a step whose result arrived now
   // Called right after a step finished, before the next one may start in the inference thread.

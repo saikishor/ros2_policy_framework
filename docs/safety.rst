@@ -460,8 +460,7 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - same
    * - ``RECOVER``
      - the policy keeps running and the executors keep following it, but it is the
-       ``recovery_policy`` (see `Recovery policy`_). Not supported by ``PolicyController`` yet:
-       refused while configuring
+       ``recovery_policy`` (see `Recovery policy`_)
      - same
    * - ``HOLD``
      - PD law around the position at the fault; zero effort for a joint without gains
@@ -546,8 +545,10 @@ example one that stands still or sits down, and keeps stepping it:
   off-nominal, not for broken hardware. An actuator in error produces no torque, which the
   policy does not know; prefer ``damp`` there.
 
-``policy_node`` supports it. ``PolicyController`` refuses it while configuring until its
-executors and asynchronous inference handle the switch.
+Both hosts support it. In ``PolicyController`` the executors keep writing, so the robot goes
+on with the last commands of the first policy, and their gains, until the recovery policy's
+first step is done (one policy tick). With ``async_inference`` a step that was already
+finished when ``recover`` latched is the old policy's, and is not followed.
 
 Following faults from outside
 -----------------------------

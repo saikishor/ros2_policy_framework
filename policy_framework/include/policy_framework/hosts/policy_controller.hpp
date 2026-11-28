@@ -71,6 +71,9 @@ namespace policy_framework
  * the policy fails, and when a state interface could not be read for more than
  * `max_failed_reads` updates in a row (the previous value is used meanwhile), every executor's
  * safe_values() are written (zero effort for PdEffortExecutor).
+ * The RECOVER fault reaction is not a stop: the executors keep following the policy, which is
+ * the recovery policy from its first step on; with async_inference a step finished before it
+ * latched is dropped.
  *
  * Introspection: the durations of each policy step and of its stages and the age of its
  * observation (see Timing), the duration of each item of update() (see UpdateTiming), and the
@@ -80,7 +83,7 @@ namespace policy_framework
  *
  * On activation the first policy restarts from scratch. Policies are switched with the
  * `~/switch_policy` service, listed by `~/list_policies`, and the running one is published on
- * `~/active_policies`. `~/reset_safety` clears a latched hold, damp or safe without
+ * `~/active_policies`. `~/reset_safety` clears a latched recover, hold, damp or safe without
  * reactivation (PolicyRunner::apply_safety_reset()); an error hands over to the fallback
  * controllers, and only a reactivation brings the controller back.
  */
@@ -184,6 +187,8 @@ private:
   DataStore async_state_;     ///< Inference thread's copy of the state, filled per policy tick.
   DataStore async_commands_;  ///< Inference thread's commands, copied out when it finished.
   bool inference_pending_ = false;  ///< Triggered, and its result not applied yet.
+  /// The RECOVER reaction was seen since activation or the last reset (see update()).
+  bool recovering_ = false;
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
   std::vector<std::string> state_names_;
   std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.

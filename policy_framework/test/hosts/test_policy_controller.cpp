@@ -692,12 +692,49 @@ TEST_F(ControllerSafetyTest, ARecoveryPolicyConfiguresWhenNoReactionUsesIt)
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
 }
 
-TEST_F(ControllerSafetyTest, RefusesTheRecoverReactionForNow)
+TEST_F(ControllerSafetyTest, RecoverFollowsTheRecoveryPolicyUntilAResetRestartsTheFirstOne)
 {
-  // The same valid configuration as above: only the reaction differs. The controller applies it
-  // in a later change.
   init_checked("recover", recovery_params());
-  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+  start();
+  // The policies differ on j2 only: walk targets 6.5, jump 4.5 (affine model, j = 1, 2, 3).
+  EXPECT_DOUBLE_EQ(command("j2/effort"), 10.0 * (6.5 - 2.0));
+  set_state("j1/velocity", 20.0);
+  EXPECT_EQ(update(), controller_interface::return_type::OK);  // not a stop: no error
+  EXPECT_DOUBLE_EQ(command("j2/effort"), 10.0 * (4.5 - 2.0));  // the recovery policy
+  set_state("j1/velocity", 0.0);
+  EXPECT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j2/effort"), 10.0 * (4.5 - 2.0));  // latched, still it
+  reset_safety();
+  EXPECT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j2/effort"), 10.0 * (6.5 - 2.0));  // the first policy again
+  ASSERT_EQ(controller.get_node()->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
+}
+
+TEST_F(ControllerSafetyTest, RecoverWithAsyncInferenceDropsAStepFromBeforeTheSwitch)
+{
+  auto params = recovery_params();
+  params.push_back({"async_inference", true});
+  init_checked("recover", params);
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign();
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  set_state("j1/position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+  ASSERT_EQ(update(), controller_interface::return_type::OK);  // triggers a walk step
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));  // which finished meanwhile
+  set_state("j1/velocity", 20.0);
+  EXPECT_EQ(update(), controller_interface::return_type::OK);  // recover: that step is dropped
+  set_state("j1/velocity", 0.0);
+  // Nothing is applied before a step is collected (hold, zero effort here); the first one must be
+  // the recovery policy's. A trigger is dropped while the inference thread holds its lock:
+  // retry, as the controller does on every update.
+  for (int i = 0; i < 100 && std::abs(command("j2/effort")) < 1e-9; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    EXPECT_EQ(update(), controller_interface::return_type::OK);
+  }
+  EXPECT_DOUBLE_EQ(command("j2/effort"), 10.0 * (4.5 - 2.0));
+  ASSERT_EQ(controller.get_node()->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
 }
 
 TEST_F(ControllerSafetyTest, ErrorWritesTheSafeValuesAndReturnsAnError)
