@@ -114,7 +114,7 @@ SafetyMonitor::Violations SafetyMonitor::check(
   return v;
 }
 
-std::map<std::string, std::pair<double, double>> SafetyMonitor::joint_limits(
+std::map<std::string, std::pair<double, double>> SafetyMonitor::joint_limits_from_urdf(
   const std::string & urdf)
 {
   pinocchio::Model model;
