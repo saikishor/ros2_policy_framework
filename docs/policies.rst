@@ -3,8 +3,8 @@ Policies and switching
 
 Several policies can be loaded at once, for example one that walks and one that plays a jump
 motion. Exactly one is *active* at any time. The others stay loaded and ready, so switching
-never loads a model; the only work on a switch is a log line and the ``~/active_policies``
-message.
+never loads a model; a switch only activates the policy's stages (``activate()``, which for
+mjlab also sends the new gains), logs a line and publishes ``~/active_policies``.
 
 .. code-block:: yaml
 
@@ -46,7 +46,9 @@ is applied at the beginning of the next step, so one step never mixes two polici
 Two per-policy parameters shape this:
 
 ``max_steps``
-   After this many steps the pipeline returns to the default (first) policy by itself. Use it
+   After this many steps the pipeline returns by itself to the policy it interrupted (the
+   default, first, policy after an activation or a safety reset); switching from one such
+   motion to another keeps the original one to return to. Use it
    for a motion of a known length.
 
 ``interruptible``
@@ -67,7 +69,8 @@ The ``~/active_policies`` topic (``policy_framework_msgs/msg/ActivePolicies``) h
 policies being run. It is an array so that it can list several policies running at once;
 today it holds exactly one. It is published from the step when the active policy changes
 (a switch, the end of a ``max_steps`` motion, a reactivation of the host, a safety reset after
-a latched stop), first at the first step after the host is configured. It is latched
+a latched stop) — only when the active policy really changes — first at the first step after
+the host is configured. It is latched
 (transient local, depth 1): a subscriber with a transient local QoS gets the current value
 when it joins, and the value
 stays while no step runs (host inactive, latched fault).
@@ -90,7 +93,7 @@ past it never saw in training.
 
    * - Event
      - Effect on the policy's memory
-   * - The host is activated
+   * - The host is activated, or its safety is reset after a latched stop
      - Every policy is marked to be **cleared**, and the default policy becomes active. Each
        policy is cleared when it next becomes active: previous outputs set to zero, history
        forgotten. The first step after a clear fills the whole history with the current
