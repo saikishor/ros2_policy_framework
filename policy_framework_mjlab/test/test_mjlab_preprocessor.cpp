@@ -140,7 +140,7 @@ TEST(MjlabPreprocessor, BuildsTermMajorHistoryOldestFirst)
   TensorMap out = model.outputs;
 
   ASSERT_TRUE(pre.compute(state, out, in));
-  // Like mjlab's CircularBuffer, the first step after reset back-fills the whole history with
+  // Like mjlab's CircularBuffer, the first step after clear() back-fills the whole history with
   // the current value; the newest entry is last.
   const Floats first = {
     0.5F, 0, 0, 0.5F, 0, 0,       // base_ang_vel
