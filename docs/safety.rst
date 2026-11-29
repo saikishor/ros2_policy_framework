@@ -260,7 +260,7 @@ Safety monitor
 
 Besides the plugins, ``SafetyMonitor`` has built-in checks of the measured state, each off
 until it is given a limit. Every one of them runs on every cycle and a violated one is
-reported on its own (for ``joint_position_limits``, the first joint out of its limits); a value
+reported on its own (for ``joint_position_limits``, every joint out of its limits); a value
 that was never received is not checked. The name in the first column is the one
 ``disabled_safety_checks`` uses (see `Checks per policy`_).
 
@@ -549,17 +549,19 @@ stop), and so is every change of the reaction in effect. A check still failing a
 logged again. The failing checks are published on the ``~/safety_status`` topic
 (``policy_framework_msgs/msg/SafetyStatusArray``), e.g. for a user interface to show a fault
 as it happens. Each entry names what failed (a ``safety_checks`` name, a source name, ``tilt``,
-``joint_position_limits``, ``max_input_age``, ``policy_input`` for a stale policy input or
-``policy_failure``), with its own reaction and the logged reason; the message adds the
+``joint_position_limits``, ``max_input_age``, ``policy_input`` for the stale inputs of the
+policy or ``policy_failure``), with its own reaction and the logged reason (every joint out of
+its limits, every stale input with its age); the message adds the
 reaction in effect, the most severe one, empty when every check passes.
 
 It follows the diagram above: a ``log`` or ``neutral_commands`` entry leaves when its check
 passes again,
 an entry with a latched reaction stays until the host is reactivated or its safety is reset,
 also once its check passes, so that the cause of the stop stays visible. The topic is latched
-(transient local, depth 1) and published on changes only: an entry appearing or leaving, or its
-reaction changing. A reason is the one of when its entry appeared: a value in it, e.g. the age of a
-stale input, is not updated while the entry stays.
+(transient local, depth 1) and published on changes only: an entry appearing or leaving, its
+reaction changing, or the joints or stale inputs its reason names changing while it fails (the
+reason is then renewed and logged again). A value in a reason, e.g. the age of a stale input, is
+not updated otherwise.
 
 .. code-block:: bash
 
