@@ -165,6 +165,13 @@ TEST(PolicyNode, KinematicsUsesTheRobotDescriptionParameter)
   EXPECT_EQ(node->configure().id(), State::PRIMARY_STATE_INACTIVE);
 }
 
+TEST(PolicyNode, ConfigureFailsWithAPrefixPatternItCannotResolve)
+{
+  // Only the controller claims state interfaces, so only it knows what a pattern matches.
+  auto node = make_checked_node("error", {{"speed.prefix_patterns", StringArray{".*_actuator"}}});
+  EXPECT_EQ(node->configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
 TEST(PolicyNode, IsDestroyedWhenReleasedWhileActive)
 {
   // A reference cycle would keep the node, its publishers and DDS entities alive until process

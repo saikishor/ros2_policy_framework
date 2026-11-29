@@ -41,6 +41,13 @@ PolicyNode::CallbackReturn PolicyNode::on_configure(const rclcpp_lifecycle::Stat
     RCLCPP_ERROR(get_logger(), "Configuration failed: %s", e.what());
     return CallbackReturn::FAILURE;
   }
+  // Only a controller claims state interfaces: nothing tells which ones a pattern matches.
+  if (!runner_->state_patterns().empty()) {
+    RCLCPP_ERROR(
+      get_logger(), "The safety checks' prefix_patterns need the controller: %s",
+      fmt::format("{}", fmt::join(runner_->state_patterns(), " ")).c_str());
+    return CallbackReturn::FAILURE;
+  }
   const auto missing = runner_->unprovided_state();
   if (!missing.empty()) {
     RCLCPP_ERROR(
