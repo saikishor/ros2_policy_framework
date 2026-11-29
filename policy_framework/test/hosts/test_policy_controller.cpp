@@ -20,6 +20,7 @@
 #include <fstream>
 #include <future>
 #include <memory>
+#include <regex>
 #include <shared_mutex>
 #include <sstream>
 #include <thread>
@@ -94,6 +95,31 @@ protected:
   {
     std::vector<hardware_interface::LoanedStateInterface> loaned_states;
     for (const auto & n : controller.state_interface_configuration().names) {
+      states.push_back(std::make_shared<StateInterface>(describe(n)));
+      loaned_states.emplace_back(states.back());
+    }
+    std::vector<hardware_interface::LoanedCommandInterface> loaned_commands;
+    for (const auto & n : controller.command_interface_configuration().names) {
+      commands.push_back(std::make_shared<CommandInterface>(describe(n)));
+      loaned_commands.emplace_back(commands.back(), nullptr);
+    }
+    controller.assign_interfaces(std::move(loaned_commands), std::move(loaned_states));
+  }
+
+  /// Loan the @p available state interfaces matching the controller's REGEX state configuration,
+  /// as the controller manager does, and its command interfaces.
+  void assign_matching(const StringArray & available)
+  {
+    const auto config = controller.state_interface_configuration();
+    ASSERT_EQ(config.type, interface_configuration_type::REGEX);
+    std::vector<hardware_interface::LoanedStateInterface> loaned_states;
+    for (const auto & n : available) {
+      if (std::none_of(
+          config.names.begin(), config.names.end(),
+          [&](const auto & p) {return std::regex_match(n, std::regex(p));}))
+      {
+        continue;
+      }
       states.push_back(std::make_shared<StateInterface>(describe(n)));
       loaned_states.emplace_back(states.back());
     }
@@ -728,6 +754,80 @@ TEST_F(ControllerSafetyTest, AFailedStepUsesOnPolicyFailure)
   set_state("j1/velocity", 1.0);
   EXPECT_EQ(update(), controller_interface::return_type::OK);
   EXPECT_DOUBLE_EQ(command("j1/effort"), -2.0 * 1.0);
+}
+
+/// Every state interface a robot with two actuators could offer.
+const StringArray kAvailable = {
+  "j1/position", "j2/position", "j3/position", "j1/velocity", "j2/velocity", "j3/velocity",
+  "a_actuator/velocity", "b_actuator/velocity", "a_actuator/temperature"};
+
+TEST_F(ControllerSafetyTest, ClaimsThePrefixPatternsOfTheSafetyChecksAsRegex)
+{
+  init_checked("error", {{"speed.prefix_patterns", StringArray{".*_actuator"}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  const auto config = controller.state_interface_configuration();
+  EXPECT_EQ(config.type, interface_configuration_type::REGEX);
+  for (const auto * n : {"j1/position", "j1/velocity", "(?:.*_actuator)/velocity"}) {
+    EXPECT_NE(std::find(config.names.begin(), config.names.end(), n), config.names.end()) << n;
+  }
+}
+
+TEST_F(ControllerSafetyTest, ChecksTheStateInterfacesMatchedByAPrefixPattern)
+{
+  init_checked("error", {{"speed.prefix_patterns", StringArray{".*_actuator"}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign_matching(kAvailable);
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  set_state("j1/position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+  set_state("a_actuator/velocity", 1.0);
+  set_state("b_actuator/velocity", 1.0);
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  set_state("b_actuator/velocity", 20.0);
+  EXPECT_EQ(update(), controller_interface::return_type::ERROR);
+}
+
+TEST_F(ControllerSafetyTest, BindsThePrefixPatternsAgainOnEveryActivationWithAsyncInference)
+{
+  // The entries bound on activation must also be in the inference thread's copy of the state.
+  init_checked("error", {
+    {"speed.prefix_patterns", StringArray{".*_actuator"}}, {"async_inference", true}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign_matching(kAvailable);
+  for (int activation = 0; activation < 2; ++activation) {
+    ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+    set_state("j1/position", 1.0);
+    set_state("j2/position", 2.0);
+    set_state("j3/position", 3.0);
+    set_state("a_actuator/velocity", 1.0);
+    set_state("b_actuator/velocity", 1.0);
+    for (int i = 0; i < 5; ++i) {
+      ASSERT_EQ(update(), controller_interface::return_type::OK);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    set_state("b_actuator/velocity", 20.0);
+    EXPECT_EQ(update(), controller_interface::return_type::ERROR);
+    ASSERT_EQ(controller.get_node()->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
+  }
+}
+
+TEST_F(ControllerSafetyTest, RefusesToActivateWhenAPrefixPatternMatchesNoStateInterface)
+{
+  init_checked("error", {{"speed.prefix_patterns", StringArray{".*_wheel"}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign_matching(kAvailable);
+  EXPECT_NE(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+}
+
+TEST_F(ControllerSafetyTest, RefusesToActivateWithoutAnExactStateInterface)
+{
+  // REGEX claims do not fail on a missing name, as INDIVIDUAL ones do: the controller must.
+  init_checked("error", {{"speed.prefix_patterns", StringArray{".*_actuator"}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign_matching({"j1/position", "j2/position", "j1/velocity", "j2/velocity",
+      "a_actuator/velocity"});  // no j3/position
+  EXPECT_NE(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
 }
 
 TEST_F(ControllerSafetyTest, ReactsAtOnceWithAsyncInference)

@@ -116,6 +116,19 @@ public:
   /// @return State entries required by the policies that no input source provides.
   std::vector<std::string> unprovided_state() const;
 
+  /// @return Regular expressions of the further state interfaces the safety checks read
+  ///         (SafetyCheck::state_patterns()), to claim besides unprovided_state().
+  std::vector<std::string> state_patterns() const;
+
+  /**
+   * @brief Hand the claimed state interfaces to the safety checks (SafetyCheck::bind_state()),
+   *        which register those matching their patterns. Not real-time safe: on activation.
+   * @param names Names of the claimed state interfaces.
+   * @throws std::runtime_error when a pattern of a check matches none of @p names: it would
+   *         silently check nothing.
+   */
+  void bind_state(const std::vector<std::string> & names);
+
   /**
    * @brief Start over from the default policy with every policy cleared (at the next step()),
    *        and write its initial commands, with every safety check reset and nothing latched.

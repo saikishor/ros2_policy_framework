@@ -36,7 +36,10 @@ namespace policy_framework
  * (topic) provides is claimed as a state interface of the same name (e.g. `joint1/position`,
  * `imu/orientation.x`). So policy inputs can come from topics only, state interfaces only, or
  * a mix. Entries an executor needs on every update (state_entries(), e.g. PD feedback) must
- * come from state interfaces.
+ * come from state interfaces. When a safety check has patterns (SafetyCheck::state_patterns(),
+ * e.g. `prefix_patterns: [".*_actuator"]`), every state interface is claimed with REGEX (the
+ * exact names escaped) and the matched ones are bound to the checks on activation, which fails
+ * when an exact name is not loaned or a pattern matches nothing.
  *
  * Kinematics (`kinematics.*`, see Kinematics) uses the controller manager's robot description;
  * its joint positions and velocities are claimed like any other input. kinematics() follows
@@ -186,6 +189,9 @@ private:
   bool inference_pending_ = false;  ///< Triggered, and its result not applied yet.
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
   std::vector<std::string> state_names_;
+  /// The safety checks' patterns (PolicyRunner::state_patterns()): claimed with REGEX, bound
+  /// on activation.
+  std::vector<std::string> state_patterns_;
   std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.
   // Filled on activation.
   std::vector<size_t> state_idx_;           ///< Store index of each loaned state interface.
