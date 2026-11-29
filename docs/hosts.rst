@@ -100,7 +100,9 @@ in the control loop.
 
 - **Inputs.** Every entry that no input source provides is claimed as the state interface of
   the same name. Inputs can therefore all be state interfaces, all be topics, or a mix (for
-  example joints and IMU from interfaces, the velocity command from a topic).
+  example joints and IMU from interfaces, the velocity command from a topic). A state interface
+  that reads NaN before its first real value leaves its entry unreceived, so the policy waits;
+  after that, a NaN goes through and fails the step.
 - **Outputs.** *Interface executors* turn the commands into command interface values. They
   can compute: ``PdEffortExecutor`` runs a joint PD law and writes efforts, so no other
   controller is needed. ``ReferenceInterfaceExecutor`` only copies references into the
@@ -108,7 +110,8 @@ in the control loop.
 - **Two rates in one loop.** The state interfaces, the kinematics, the safety checks and the
   executors run on every update; the policy and the topic sources only every
   ``update_rate / policy_rate`` updates.
-- **Hold until ready.** From activation until the first step returns commands, the
+- **Hold until ready.** From activation, or a ``~/reset_safety`` that clears a stop, until the first step
+  returns commands, the
   executors hold the robot (``write_initial()``) instead of following the command store, which may still hold
   the previous activation's references.
 - **Safety.** The safety checks run on every update, before the policy. While a reaction is
@@ -121,7 +124,9 @@ in the control loop.
   updates in a row also write the safe values and return an error.
 - **Configuration errors.** A topic executor (e.g. ``MultiDofCommandExecutor``) is refused,
   ``policy_rate`` must divide ``update_rate``, and ``async_inference`` with ``is_async`` is
-  refused.
+  refused. So are a state entry an executor needs on every update (e.g. PD feedback) that an
+  input source provides, a command interface claimed by two executors, and a fault reaction
+  in the safety configuration that an executor cannot apply.
 
 Two rates
 ---------
