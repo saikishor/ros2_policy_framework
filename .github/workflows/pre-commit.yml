@@ -1,0 +1,34 @@
+# Runs every pre-commit hook on all files. The ament_* hooks are local (language: system),
+# so the job runs in a ROS container with those linters installed.
+name: pre-commit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pre-commit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    container: ros:humble
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update
+          apt-get install -y python3-pip ros-humble-ament-cppcheck ros-humble-ament-cpplint \
+            ros-humble-ament-lint-cmake ros-humble-ament-copyright
+          pip install pre-commit
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Run pre-commit
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash
+          pre-commit run --all-files --show-diff-on-failure
