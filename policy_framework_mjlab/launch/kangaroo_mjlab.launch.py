@@ -29,8 +29,8 @@ use_sim_time:=true in simulation, in every mode: in the controller modes it skip
 checks of the real robot (config/kangaroo/safety.yaml); in node mode policy_node follows /clock
 (it has no safety checks yet: no source feeds what they read).
 loco_models and imitation_models take comma-separated versions, one policy each, named
-loco_<version> and imitation_<version>. The first loco policy is active at start and every
-imitation returns to it after its imitation_frames. Switch with:
+loco_<version> and imitation_<version>. The first loco policy is active at start; after its
+imitation_frames, an imitation returns to the policy it interrupted. Switch with:
   ros2 service call /<policy_node|policy_controller>/switch_policy \
     policy_framework_msgs/srv/SwitchPolicy "{policy_name: loco_v1740}"
 
@@ -86,8 +86,8 @@ def policy_parameters(template, models_dir, robot_type, loco_models, imitation_m
 
     :param template: settings per kind, {'loco': {...}, 'imitation': {...}}, copied into
         every policy of that kind.
-    :param loco_models: loco versions; the first one is active at start and is the one every
-        imitation returns to.
+    :param loco_models: loco versions; the first one is active at start (and after a
+        safety reset).
     :param imitation_models: imitation versions.
     :param imitation_frames: max_steps of each imitation, in the same order.
     :param overrides: settings applied to every policy after the template.
@@ -120,7 +120,7 @@ def resolve_policies(template, models_dir, robot_type, config, overrides=None):
     :param config: {'policies': [names], <name>: {'model': '<task>/<version>', ...}}. Each
         policy starts from the template of its task, gets the model_path of its model under
         <models_dir>/<robot_type>, then its own settings on top. The first policy, active at
-        start and the one every imitation returns to, must be a loco one. Every imitation needs
+        start and after a safety reset, must be a loco one. Every imitation needs
         max_steps, the frame count of its motion. The config is not changed.
     :param overrides: settings applied to every policy last.
     :returns: {'policies': [names], <name>: {...}}, the parameters of the policy host.
@@ -143,8 +143,8 @@ def resolve_policies(template, models_dir, robot_type, config, overrides=None):
         if task not in template:
             raise ValueError(f"policy '{name}': unknown task '{task}', one of {sorted(template)}")
         if index == 0 and task != 'loco':
-            raise ValueError(f"the first policy '{name}' must be a loco one: every imitation "
-                             'returns to it')
+            raise ValueError(f"the first policy '{name}' must be a loco one: it is the policy "
+                             'active at start')
         policy = copy.deepcopy(template[task])
         policy['model_path'] = model_dir(models_dir, robot_type, task, version)
         policy.update(entry)
@@ -296,7 +296,7 @@ def generate_launch_description():
                               description='Comma-separated imitation versions (default: none)'),
         DeclareLaunchArgument('imitation_frames', default_value='',
                               description='Comma-separated steps of each imitation before '
-                                          'returning to the first loco (the frame count of '
+                                          'returning to the policy it interrupted (the frame count of '
                                           'each motion), required with imitation_models'),
         DeclareLaunchArgument('config', default_value='',
                               description='Policy config, a path or relative to '

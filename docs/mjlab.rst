@@ -5,7 +5,7 @@ mjlab policies
 stores, next to the network, *metadata* describing how it must be used: the joints, the
 observation terms, the action scale, the gains. The two stages of this package read that
 metadata, so a policy needs almost no configuration: point ``model_path`` at the file, or at
-a directory holding it (its first ``.onnx`` file is used).
+a directory holding it (its first ``.onnx`` file by name is used).
 
 .. graphviz::
 
@@ -197,8 +197,9 @@ The Kangaroo example
 
 ``kangaroo_mjlab.launch.py`` runs walking policies (``loco_<version>``) and motion policies
 (``imitation_<version>``), one per version given in ``loco_models`` and ``imitation_models``.
-The first loco version is the default policy: every imitation returns to it after its
-``imitation_frames``, even when another loco version was active before the motion.
+The first loco version is the default policy, active at start. After its
+``imitation_frames``, an imitation returns to the policy it interrupted (the loco version that
+was running), or to the first loco version after a restart.
 The policies can be listed in a YAML file passed as ``config`` instead, each naming its
 ``model`` as ``<task>/<version>``, with any policy name and per-policy settings on top of
 ``config/kangaroo/policies.yaml``; see ``config/kangaroo/examples``. The models are looked up
@@ -223,6 +224,8 @@ It runs in three modes:
 
 The settings of each kind of policy are written once, in ``config/kangaroo/policies.yaml``, and
 shared by the three modes; the launch copies them into one policy per version. Apart from
-the host-specific file, only the gains differ: in the controller modes the launch sets
-``gains_controller`` to empty and ``gains_as_commands`` to true on every policy. The README
+the host-specific file, the controller modes differ in two ways: the launch sets
+``gains_controller`` to empty and ``gains_as_commands`` to true on every policy, and loads
+the real robot's safety checks (``config/kangaroo/safety.yaml``) unless
+``use_sim_time:=true``. Node mode has no safety checks yet. The README
 has the commands.
