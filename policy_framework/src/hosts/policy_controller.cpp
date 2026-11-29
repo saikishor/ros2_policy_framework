@@ -134,6 +134,7 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
     runner_->configure(get_node(), false, get_robot_description(), params.async_inference);
     load_executors();
     state_names_ = runner_->unprovided_state();
+    state_patterns_ = runner_->state_patterns();
     command_names_.clear();
     for (const auto & e : executors_) {
       for (const auto & name : e->state_entries()) {
@@ -206,14 +207,40 @@ PolicyController::command_interface_configuration() const
 controller_interface::InterfaceConfiguration
 PolicyController::state_interface_configuration() const
 {
-  if (state_names_.empty()) {
+  if (state_names_.empty() && state_patterns_.empty()) {
     return {controller_interface::interface_configuration_type::NONE, {}};
   }
-  return {controller_interface::interface_configuration_type::INDIVIDUAL, state_names_};
+  if (state_patterns_.empty()) {
+    return {controller_interface::interface_configuration_type::INDIVIDUAL, state_names_};
+  }
+  // REGEX claims every name as a pattern: the exact ones escaped to match only themselves.
+  std::vector<std::string> names;
+  for (const auto & n : state_names_) {names.push_back(regex_escape(n));}
+  names.insert(names.end(), state_patterns_.begin(), state_patterns_.end());
+  return {controller_interface::interface_configuration_type::REGEX, names};
 }
 
 PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_lifecycle::State &)
 {
+  if (!state_patterns_.empty()) {
+    // A REGEX claim does not fail on a missing interface, as an INDIVIDUAL one does.
+    std::vector<std::string> loaned;
+    for (const auto & si : state_interfaces_) {loaned.push_back(si.get_name());}
+    for (const auto & name : state_names_) {
+      if (std::find(loaned.begin(), loaned.end(), name) == loaned.end()) {
+        RCLCPP_ERROR(get_node()->get_logger(), "State interface '%s' not loaned", name.c_str());
+        return CallbackReturn::ERROR;
+      }
+    }
+    try {
+      runner_->bind_state(loaned);
+    } catch (const std::exception & e) {
+      RCLCPP_ERROR(get_node()->get_logger(), "%s", e.what());
+      return CallbackReturn::ERROR;
+    }
+    // The checks may have added entries: the inference thread's copy must have them too.
+    if (inference_) {async_state_ = runner_->state();}
+  }
   // Map by name: do not rely on the order in which the controller manager loans interfaces.
   state_idx_.clear();
   for (const auto & si : state_interfaces_) {

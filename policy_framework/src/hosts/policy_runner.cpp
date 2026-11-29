@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <exception>
 #include <memory>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -554,6 +555,34 @@ std::vector<std::string> PolicyRunner::unprovided_state() const
     }
   }
   return missing;
+}
+
+std::vector<std::string> PolicyRunner::state_patterns() const
+{
+  std::vector<std::string> out;
+  for (const auto & c : checks_) {
+    for (const auto & p : c.check->state_patterns()) {
+      if (std::find(out.begin(), out.end(), p) == out.end()) {out.push_back(p);}
+    }
+  }
+  return out;
+}
+
+void PolicyRunner::bind_state(const std::vector<std::string> & names)
+{
+  for (const auto & c : checks_) {
+    for (const auto & p : c.check->state_patterns()) {
+      const std::regex re(p);
+      if (std::none_of(
+          names.begin(), names.end(), [&](const auto & n) {return std::regex_match(n, re);}))
+      {
+        throw std::runtime_error(
+                fmt::format(
+                  "Safety check '{}': no state interface matches '{}'", c.name, p));
+      }
+    }
+    c.check->bind_state(names, state_);
+  }
 }
 
 void PolicyRunner::configure_kinematics(
