@@ -149,6 +149,18 @@ TEST(TopicTerm, RefusesNeutralCommandsForItsMaxAge)
   EXPECT_THROW(term.configure({node, "p.terms.x"}, ModelInfo{}, state), std::runtime_error);
 }
 
+TEST(TopicTerm, RefusesLogForItsMaxAge)
+{
+  // Only logging a stale sensor would let the policy run on stale data.
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{"p.terms.x.max_age", 0.05},
+      {"p.terms.x.max_age_on_fault", "log"}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_log", opts);
+  DataStore state;
+  LinearXTerm term;
+  EXPECT_THROW(term.configure({node, "p.terms.x"}, ModelInfo{}, state), std::runtime_error);
+}
+
 TEST(CommandTerm, RefusesAMaxAge)
 {
   // A command is old by design; its timeout handles an operator who stopped sending.
