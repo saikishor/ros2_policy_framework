@@ -20,7 +20,6 @@
 #include <map>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "policy_framework/core/data_store.hpp"
@@ -65,13 +64,12 @@ public:
   struct Violation
   {
     Check check;
-    /// Measured value: tilt (rad), observation age (s); for the joint check, the position of
-    /// the first joint of @p joints.
+    /// Measured value: tilt (rad), observation age (s); unused (0) for the joint check.
     double value;
-    /// For the joint check, every joint out of its limits with its position.
-    std::vector<std::pair<std::string, double>> joints;
-    /// Human readable description. Allocates: for logging the fault, not every cycle.
-    std::string describe() const;
+    /// For the joint check, every joint out of its limits: its index among the checked joints
+    /// (see joint_name()), and its position at the same index of @p positions.
+    std::vector<size_t> joints;
+    std::vector<double> positions;
   };
   /// The violation of each check, indexed by bit(); nothing for a check that passes.
   using Violations = std::array<std::optional<Violation>, 3>;
@@ -85,8 +83,7 @@ public:
 
   /**
    * @return The violation of every check, indexed by bit(); for the joint positions, every
-   *         joint out of its limits. Does not allocate unless a check is violated (the joint
-   *         names are copied).
+   *         joint out of its limits. Does not allocate unless a check is violated.
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).
@@ -94,6 +91,13 @@ public:
   Violations check(
     const DataStore & state, double observation_stamp, double now,
     const Checks & skipped = {}) const;
+
+  /// @return A human readable description of @p violation. Allocates: for logging the fault,
+  ///         not every cycle.
+  std::string describe(const Violation & violation) const;
+
+  /// @return The name of the checked joint @p index (see Violation::joints).
+  const std::string & joint_name(size_t index) const {return positions_[index].name;}
 
   /**
    * @return Position limits (lower, upper) of every single-dof joint of the URDF @p urdf that

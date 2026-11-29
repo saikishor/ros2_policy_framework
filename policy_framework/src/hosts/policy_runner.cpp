@@ -337,10 +337,7 @@ void PolicyRunner::clear_safety()
   reported_.reset();
   for (auto & c : checks_) {c.check->reset();}
   // Published by the next update_safety(), and logged again if still failing (set_fault()).
-  for (auto & f : fault_slots_) {
-    f.reaction.reset();
-    f.items.clear();
-  }
+  for (auto & f : fault_slots_) {f.reaction.reset();}
 }
 
 bool PolicyRunner::apply_safety_reset()
@@ -398,19 +395,16 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   for (size_t slot = 0; slot < source_slots_; ++slot) {
     const auto & v = violations[slot];
     const auto reaction = monitor_on_fault_[slot];
-    const bool new_fault = set_fault(slot, v ? std::optional{reaction} : std::nullopt);
-    bool new_items = false;
-    if (v) {
-      // Every joint out of its limits: a joint joining or leaving renews the reason.
-      std::vector<std::string> joints;
-      for (const auto & j : v->joints) {joints.push_back(j.first);}
-      new_items = set_items(slot, std::move(joints));
+    if (!v) {
+      set_fault(slot, std::nullopt);
+      continue;
     }
-    if (new_fault || new_items) {
-      fault_slots_[slot].reason = v->describe();
+    // A joint joining or leaving those out of their limits renews the reason.
+    if (set_fault(slot, reaction, v->joints)) {
+      fault_slots_[slot].reason = monitor_.describe(*v);
       log_fault(slot);
     }
-    if (v) {keep_worst(reaction);}
+    keep_worst(reaction);
   }
   for (size_t i = 0; i < source_ages_.size(); ++i) {
     const auto & s = source_ages_[i];
@@ -503,15 +497,9 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
   if (const auto worst = stale_inputs(stamps, now, stale_)) {
     const auto reaction = stamps[*worst].max_age_on_fault;
     escalate(reaction);
-    const bool new_fault = set_fault(input_slot_, reaction);
-    // Not when a more severe stale input of before keeps the slot: its reason stays.
-    bool new_items = false;
-    if (fault_slots_[input_slot_].reaction == reaction) {
-      std::vector<std::string> names;
-      for (const auto i : stale_) {names.push_back(stamps[i].name);}
-      new_items = set_items(input_slot_, std::move(names));
-    }
-    if (new_fault || new_items) {
+    // Indices into the active policy's inputs: no switch can happen while this slot is failing,
+    // as its reaction is always a stop (the policy is not stepped until a reset clears it).
+    if (set_fault(input_slot_, reaction, stale_)) {
       fault_slots_[input_slot_].reason =
         stale_inputs_reason(stamps, stale_, pipeline_->active_policy(), now);
       log_fault(input_slot_);
@@ -572,24 +560,24 @@ void PolicyRunner::report(std::optional<FaultReaction> effective)
   reported_ = effective;
 }
 
-bool PolicyRunner::set_fault(size_t slot, std::optional<FaultReaction> reaction)
+bool PolicyRunner::set_fault(
+  size_t slot, std::optional<FaultReaction> reaction, const std::vector<size_t> & items)
 {
   auto & f = fault_slots_[slot];
   const bool stop = f.reaction && is_stop(*f.reaction);
-  if (stop && (!reaction || *reaction <= *f.reaction)) {return false;}
-  if (reaction == f.reaction) {return false;}
+  // A milder reaction (or passing) does not replace a stop: its reason stays too.
+  if (stop && (!reaction || *reaction < *f.reaction)) {return false;}
+  if (reaction == f.reaction) {
+    if (!reaction || items == f.items) {return false;}
+    // Same fault, other entries (e.g. a second joint out of its limits): a new reason, and a new
+    // message although no reaction changed. Assigned in place: no allocation once large enough.
+    f.items = items;
+    reasons_changed_ = true;
+    return true;
+  }
   f.reaction = reaction;
-  if (!reaction) {f.items.clear();}
+  f.items = items;
   return reaction.has_value();
-}
-
-bool PolicyRunner::set_items(size_t slot, std::vector<std::string> items)
-{
-  auto & f = fault_slots_[slot];
-  if (items == f.items) {return false;}
-  f.items = std::move(items);
-  reasons_changed_ = true;
-  return true;
 }
 
 void PolicyRunner::publish_status()
