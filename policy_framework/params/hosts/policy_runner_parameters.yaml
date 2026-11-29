@@ -120,17 +120,17 @@ policy_runner:
     tilt_on_fault:
       type: string
       default_value: "error"
-      description: "Reaction to max_tilt: neutral_commands, hold, damp, safe or error."
+      description: "Reaction to max_tilt: log, neutral_commands, hold, damp, safe or error."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["log", "neutral_commands", "hold", "damp", "safe", "error"]]
     joint_position_on_fault:
       type: string
       default_value: "error"
-      description: "Reaction to joint_position_limits: neutral_commands, hold, damp, safe or error."
+      description: "Reaction to joint_position_limits: log, neutral_commands, hold, damp, safe or error."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["log", "neutral_commands", "hold", "damp", "safe", "error"]]
     input_age_on_fault:
       type: string
       default_value: "error"
@@ -155,10 +155,10 @@ policy_runner:
     on_fault:
       type: string
       default_value: "error"
-      description: "Reaction to this check failing: neutral_commands, hold, damp, safe or error."
+      description: "Reaction to this check failing: log, neutral_commands, hold, damp, safe or error."
       read_only: true
       validation:
-        one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
+        one_of<>: [["log", "neutral_commands", "hold", "damp", "safe", "error"]]
   executors:
     type: string_array
     default_value: []

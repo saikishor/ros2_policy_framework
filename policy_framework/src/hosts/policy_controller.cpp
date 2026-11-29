@@ -413,7 +413,7 @@ controller_interface::return_type PolicyController::update_items(
   if (runner_->apply_safety_reset()) {start_over();}
   const auto reaction = runner_->update_safety(observation_stamp_, now);
   update_timing_.safety_time_us = elapsed_us(item_start);
-  if (reaction && *reaction != FaultReaction::NEUTRAL_COMMANDS) {
+  if (reaction && is_stop(*reaction)) {
     return react(*reaction);
   }
   std::optional<PolicyPipeline::Status> status;  // of a step whose result arrived now

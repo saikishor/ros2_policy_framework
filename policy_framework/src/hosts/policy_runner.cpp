@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "policy_framework/kinematics_parameters.hpp"
 #include "policy_framework/policy_runner_parameters.hpp"
@@ -243,6 +244,20 @@ void PolicyRunner::configure_safety(
       to_string(c.on_fault));
     checks_.push_back(std::move(c));
   }
+  // A check left on `log` after trying it would not protect the robot: say so at every start.
+  std::vector<std::string> logged;
+  if (s.max_tilt > 0.0 && tilt_on_fault_ == FaultReaction::LOG) {logged.push_back("tilt");}
+  if (s.joint_position_limits && position_on_fault_ == FaultReaction::LOG) {
+    logged.push_back("joint_position_limits");
+  }
+  for (const auto & c : checks_) {
+    if (c.on_fault == FaultReaction::LOG) {logged.push_back(c.name);}
+  }
+  if (!logged.empty()) {
+    RCLCPP_WARN(
+      logger_, "Safety checks that only log their faults, nothing is done: %s",
+      fmt::format("{}", fmt::join(logged, ", ")).c_str());
+  }
 
   policy_safety_.clear();
   for (const auto & policy : params.policies) {
@@ -429,7 +444,7 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
       reason_ = fmt::format("{}: {}", c.name, check_reason_);
     }
   }
-  if (worst && *worst != FaultReaction::NEUTRAL_COMMANDS) {
+  if (worst && is_stop(*worst)) {
     escalate(*worst);
   }
   set_neutral_commands(!latched_ && worst == FaultReaction::NEUTRAL_COMMANDS, now);
@@ -490,7 +505,10 @@ void PolicyRunner::report(std::optional<FaultReaction> effective, const std::str
   // ponytail: logs from the control cycle on changes only (rare), like step(); not real-time
   // safe.
   if (effective == reported_) {return;}
-  if (effective) {
+  if (effective == FaultReaction::LOG) {
+    // Nothing is done: a warning, so that it is not mistaken for a handled fault.
+    RCLCPP_WARN(logger_, "Safety: %s, reaction: log (nothing done)", reason.c_str());
+  } else if (effective) {
     RCLCPP_ERROR(logger_, "Safety: %s, reaction: %s", reason.c_str(), to_string(*effective));
   } else {
     RCLCPP_INFO(logger_, "Safety: every check passes again");
@@ -501,7 +519,7 @@ void PolicyRunner::report(std::optional<FaultReaction> effective, const std::str
 bool PolicyRunner::set_fault(size_t slot, std::optional<FaultReaction> reaction)
 {
   auto & f = fault_slots_[slot];
-  const bool stop = f.reaction && *f.reaction != FaultReaction::NEUTRAL_COMMANDS;
+  const bool stop = f.reaction && is_stop(*f.reaction);
   if (stop && (!reaction || *reaction <= *f.reaction)) {return false;}
   if (reaction == f.reaction) {return false;}
   f.reaction = reaction;
