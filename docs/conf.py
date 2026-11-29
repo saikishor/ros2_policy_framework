@@ -6,3 +6,5 @@ graphviz_output_format = "svg"
 exclude_patterns = ["_build"]
 html_theme = "sphinx_rtd_theme"  # pip install sphinx-rtd-theme
 html_theme_options = {"navigation_depth": 3}
+html_static_path = ["_static"]
+html_css_files = ["custom.css"]
