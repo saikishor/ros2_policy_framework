@@ -384,17 +384,25 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   // next step, after this, so a new policy's exemptions apply from the cycle after its first
   // step, and the checks it disabled come back from the cycle after the next policy's first step.
   const auto & disabled = policy_safety_[pipeline_->active_index()];
-  const auto v = monitor_.check(state_, observation_stamp, now, disabled.monitor);
-  if (v) {
-    worst = v->check == SafetyMonitor::Check::TILT ? tilt_on_fault_ :
-      v->check == SafetyMonitor::Check::JOINT_POSITION ? position_on_fault_ :
-      input_age_on_fault_;
-    reason_ = v->describe();
-  }
-  for (size_t i = 0; i < source_slots_; ++i) {
+  // SafetyMonitor::check() stops at the first violation, so each of its checks runs alone: every
+  // failing one fills its own slot, and the most severe wins whatever the order of the checks.
+  const std::pair<SafetyMonitor::Check, FaultReaction> monitor_checks[] = {
+    {SafetyMonitor::Check::TILT, tilt_on_fault_},
+    {SafetyMonitor::Check::JOINT_POSITION, position_on_fault_},
+    {SafetyMonitor::Check::INPUT_AGE, input_age_on_fault_}};
+  for (const auto & [check, reaction] : monitor_checks) {
     // The slots are in the order of SafetyMonitor::Check.
-    if (set_fault(i, v && SafetyMonitor::bit(v->check) == i ? worst : std::nullopt)) {
-      fault_slots_[i].reason = reason_;
+    const size_t slot = SafetyMonitor::bit(check);
+    SafetyMonitor::Checks others;
+    others.set().reset(slot);
+    const auto v = disabled.monitor[slot] ? std::nullopt :
+      monitor_.check(state_, observation_stamp, now, others);
+    if (set_fault(slot, v ? std::optional{reaction} : std::nullopt)) {
+      fault_slots_[slot].reason = v->describe();
+    }
+    if (v && (!worst || reaction > *worst)) {
+      worst = reaction;
+      reason_ = v->describe();
     }
   }
   for (size_t i = 0; i < source_ages_.size(); ++i) {

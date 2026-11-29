@@ -81,7 +81,8 @@ public:
 
   /**
    * @return The first violated check, or nothing. Does not allocate unless a check is
-   *         violated (the joint name is copied).
+   *         violated (the joint name is copied). To evaluate every check, skip all but one
+   *         per call, as PolicyRunner::update_safety() does.
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).
