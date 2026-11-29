@@ -78,7 +78,7 @@ in the control loop.
        ages [label="Term input ages\n(after each step)", fillcolor="#fff6d9"];
        execs [label="Interface executors\n(every update)"];
        fault [label="Fault reaction\nexecutors hold, damp or\ntheir safe values; or an error", fillcolor="#fde8e8"];
-       hold [label="Until the first step's\ncommands: executors hold", fillcolor="#f2f2f2"];
+       hold [label="Until the first step's\ncommands: executors hold\n(write_initial())", fillcolor="#f2f2f2"];
        read -> kin;
        sources -> kin;
        kin -> safety;

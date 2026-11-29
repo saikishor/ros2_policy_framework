@@ -89,7 +89,7 @@ The life of a plugin
      configure -> activate [label="policy first activated"];
      activate -> cycle;
      cycle -> cycle [label="every step\nor update"];
-     cycle -> activate [label="policy activated\n(clear() too after a host\nreactivation or safety reset)", style=dashed];
+     cycle -> activate [label="policy activated\n(clear() too after a host\nreactivation or a safety\nreset after a stop)", style=dashed];
    }
 
 Two phases, with different rules:
