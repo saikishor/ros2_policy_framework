@@ -65,10 +65,11 @@ public:
   struct Violation
   {
     Check check;
-    /// Measured value: tilt (rad), joint position, observation age (s).
+    /// Measured value: tilt (rad), observation age (s); for the joint check, the position of
+    /// the first joint of @p joints.
     double value;
-    /// The joint, for the joint checks.
-    std::string joint;
+    /// For the joint check, every joint out of its limits with its position.
+    std::vector<std::pair<std::string, double>> joints;
     /// Human readable description. Allocates: for logging the fault, not every cycle.
     std::string describe() const;
   };
@@ -83,9 +84,9 @@ public:
   void configure(const Config & config, const DataStore & commands, DataStore & state);
 
   /**
-   * @return The violation of every check, indexed by bit(); for the joint positions, the first
+   * @return The violation of every check, indexed by bit(); for the joint positions, every
    *         joint out of its limits. Does not allocate unless a check is violated (the joint
-   *         name is copied).
+   *         names are copied).
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).
