@@ -108,7 +108,8 @@ the state entry carrying that signal, for example ``rl_safety_controller/safe``.
 controller it is claimed as a state interface like any other input.
 
 While that entry is 0 (or has not been received), or while a fault with the
-``NEUTRAL_COMMANDS`` reaction is active, **user commands are ignored and replaced by neutral
+``NEUTRAL_COMMANDS`` reaction is active (for ``TwistSource``, from the next policy tick: it
+is read before the checks run), **user commands are ignored and replaced by neutral
 ones**. The policy itself keeps running, because a legged robot has to keep
 balancing:
 
@@ -168,7 +169,8 @@ interface. A non-finite value is out of bounds; an entry never received is not c
 
 ``JumpCheck`` fails when an entry changes more than ``<interface>.max_delta`` between two
 cycles, for example an encoder glitch, or when it is not finite. The first value is never a
-jump. Do not use it on values that wrap, such as the position of a continuous joint in
+jump, and after a jump it keeps comparing with the last value before it, so a lasting offset
+keeps it failing. Do not use it on values that wrap, such as the position of a continuous joint in
 [-pi, pi]:
 
 .. code-block:: yaml
@@ -182,7 +184,7 @@ jump. Do not use it on values that wrap, such as the position of a continuous jo
 ``EncoderMismatchCheck`` fails when the ``<joint>/absolute_position`` and ``<joint>/position``
 of a joint differ more than ``tolerance``, for example a slipping incremental encoder or a
 wrong homing, or when one of them is not finite. A joint is checked once both were received.
-With ``neutral_commands``, the one reaction that recovers by itself, the robot gets the
+With ``neutral_commands``, the only reaction that acts and still recovers by itself, the robot gets the
 operator's commands back once the positions agree again; ``persist: true`` keeps the check
 failing until reactivation or a reset (`Resetting the safety`_) instead. The reason names the
 joint and both values:
@@ -230,8 +232,9 @@ while the latest message has ``fault: true``, with the message's ``reaction`` (e
 ``on_fault``), for its ``duration`` in seconds (0: until the next message). A message may
 ask only for the reactions listed in ``reactions``, which the host checks against its
 executors at configure, like any reaction a check declares; an unknown name asks for
-``error``, and the host applies ``error`` for a valid but undeclared one. As for any
-fault, every reaction but ``neutral_commands`` stays latched until reactivation or a reset
+``error``, and the host applies ``error`` for a valid but undeclared one, even the check's own
+``on_fault``: to get it, leave ``reaction`` empty or list it in ``reactions`` too. As for any
+fault, every reaction but ``log`` and ``neutral_commands`` stays latched until reactivation or a reset
 (`Resetting the safety`_), which also forget the latest message, so that the robot does not
 fault again at once:
 
@@ -277,10 +280,15 @@ that was never received is not checked. The name in the first column is the one
        ``safety.position_margin``)
      - the position of a commanded joint leaves the limits of the robot description, narrowed
        by the margin; continuous joints have none. ``joint_position_limits: true`` enables it
-       and needs the robot description (the node's ``robot_description`` parameter).
+       and needs the robot description (the node's ``robot_description`` parameter; in the
+       controller, the controller manager's).
    * - ``max_input_age`` (``safety.max_input_age``)
-     - the observation of the last policy step (its oldest input, user commands excluded) is
-       older than this many seconds: a topic stopped, so the policy acts on the past.
+     - the observation of the last policy step (its oldest input, user commands and values
+       fed back from the previous outputs excluded) is older than this many seconds: a topic
+       stopped, so the policy acts on the past.
+
+A non-finite joint position or orientation does not trip these checks; use a
+``StateBoundsCheck`` or ``JumpCheck`` for that.
 
 *Commanded joints* are those the policies write a ``<joint>/position`` command for.
 
@@ -420,7 +428,7 @@ When it applies
    of the next policy step, which runs after the checks of that cycle, so the new policy's
    exemptions apply from the cycle after its first step, and the checks it disabled come back
    from the cycle after the next policy's first step (for ``jump`` above, after ``max_steps``,
-   when the first policy takes over again).
+   when the policy it interrupted takes over again).
 
 Skipped, then started afresh
    A disabled check is not run at all, rather than run with its result ignored: a check that
@@ -539,7 +547,8 @@ mistake. Two checks on the same entry with different limits give a warning befor
 ``log`` is accepted by the ``safety_checks`` plugins, ``safety.tilt_on_fault`` and
 ``safety.joint_position_on_fault``. It is refused where the policy would keep acting on bad
 data: a failed step (``on_policy_failure``) and stale inputs (``<source>.max_age_on_fault``,
-``safety.input_age_on_fault``, a term's ``max_age_on_fault``).
+``safety.input_age_on_fault``, a term's ``max_age_on_fault``) and a ``StateBoundsCheck``'s
+``escalation.on_fault``.
 
 Following faults from outside
 -----------------------------
@@ -552,8 +561,8 @@ logged again. The failing checks are published on the ``~/safety_status`` topic
 as it happens. Each entry names what failed (a ``safety_checks`` name, a source name, ``tilt``,
 ``joint_position_limits``, ``max_input_age``, ``policy_input`` for the stale inputs of the
 policy or ``policy_failure``), with its own reaction and the logged reason (every joint out of
-its limits, every stale input with its age); the message adds the
-reaction in effect, the most severe one, empty when every check passes.
+its limits, every stale input with its age); the message adds its ``stamp``, the
+``active_policy`` and the reaction in effect, the most severe one, empty when every check passes.
 
 It follows the diagram above: a ``log`` or ``neutral_commands`` entry leaves when its check
 passes again,
@@ -649,7 +658,7 @@ its control thread, right before the checks run:
   again), and ``MockSafetyCheck`` forgets its latest message.
 - The checks then run at once: whatever still fails latches again in the same cycle, before
   the policy runs on it. A reset never overrides a fault that is still there.
-- After a latched ``hold``, ``damp`` or ``safe``, the policy was not stepped for a while: the
+- After a latched ``hold``, ``damp`` or ``safe`` (or ``error`` in ``policy_node``), the policy was not stepped for a while: the
   first policy restarts with every policy cleared, the executors hold the robot until its first
   step (as after an activation), and a step still running in the inference thread is dropped.
 - After ``neutral_commands`` only, such as a ``persist`` check, the policy kept running on its
