@@ -182,8 +182,17 @@ public:
    * @return The index in @p stamps of the stale input (received longer ago than its max_age)
    *         with the most severe reaction; nothing when none is. An input that never received
    *         anything, or without a max_age, is not checked.
+   * @param stale Set to the index of every stale input, in the order of @p stamps (keeps its
+   *        capacity: no allocation once it holds them all).
    */
-  static std::optional<size_t> stale_input(const InputStamps & stamps, double now);
+  static std::optional<size_t> stale_inputs(
+    const InputStamps & stamps, double now, std::vector<size_t> & stale);
+
+  /// @return The reason of a fault for the inputs @p stale of @p stamps (see stale_inputs()),
+  ///         of the policy @p policy at @p now: every one of them with its age.
+  static std::string stale_inputs_reason(
+    const InputStamps & stamps, const std::vector<size_t> & stale, const std::string & policy,
+    double now);
 
   /// The input names of every policy (from its preprocessor's input_stamps()), by policy.
   struct PolicyInputs
@@ -343,6 +352,12 @@ private:
    *         not cause a message per cycle.
    */
   bool set_fault(size_t slot, std::optional<FaultReaction> reaction);
+  /**
+   * @brief Set the entries a failing @p slot names in its reason (e.g. the joints out of their
+   *        limits), so that its reason is renewed when they change, not when only a value does.
+   * @return true when they changed: the caller renews the reason and logs it (log_fault()).
+   */
+  bool set_items(size_t slot, std::vector<std::string> items);
   /// Publish `~/safety_status` when a slot or the reaction in effect changed since the last
   /// message, and retry a message not sent yet.
   void publish_status();
@@ -378,7 +393,8 @@ private:
   {
     std::string name;
     std::optional<FaultReaction> reaction;  ///< Failing with it; nothing: passing.
-    std::string reason;  ///< Of when the reaction last changed.
+    std::string reason;  ///< Of when the reaction or the items last changed.
+    std::vector<std::string> items;  ///< Entries named by the reason, see set_items().
   };
   // In the order of the message: the monitor checks (one per SafetyMonitor::Check), then
   // source_ages_, checks_, the stale input of the policy and the policy failure.
@@ -389,6 +405,8 @@ private:
   size_t failure_slot_ = 0;
   /// Reactions of fault_slots_ and the reaction in effect in the last message built.
   std::vector<std::optional<FaultReaction>> published_slots_;
+  bool reasons_changed_ = false;  ///< A reason was renewed since the last status message.
+  std::vector<size_t> stale_;     ///< The stale inputs of the last check_input_ages().
   std::optional<FaultReaction> published_reaction_;
   rclcpp::Clock::SharedPtr clock_;
   std::unique_ptr<
