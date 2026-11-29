@@ -123,7 +123,7 @@ TEST(MjlabPreprocessor, WaitsUntilEveryInputWasReceived)
   DataStore state;
   MjlabPreprocessor pre;
   pre.configure(make_context(), model, state);
-  pre.reset();
+  pre.activate();
   TensorMap in = model.inputs;
   EXPECT_FALSE(pre.compute(state, model.outputs, in));
 }
@@ -134,7 +134,7 @@ TEST(MjlabPreprocessor, BuildsTermMajorHistoryOldestFirst)
   DataStore state;
   MjlabPreprocessor pre;
   pre.configure(make_context(), model, state);
-  pre.reset();
+  pre.activate();
   set_upright_robot(state, 1.1, 1.2);
   TensorMap in = model.inputs;
   TensorMap out = model.outputs;
@@ -162,16 +162,16 @@ TEST(MjlabPreprocessor, BuildsTermMajorHistoryOldestFirst)
   for (size_t i = 0; i < 4; ++i) {EXPECT_NEAR(in["obs"].data[6 + i], joint_pos[i], 1e-6);}
   for (size_t i = 0; i < 2; ++i) {EXPECT_NEAR(in["obs"].data[14 + i], actions[i], 1e-6);}
 
-  // reset() (policy activated again after a switch) keeps the history...
+  // activate() (policy activated again after a switch) keeps the history...
   set(state, "a/position", 3.1);
-  pre.reset();
+  pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   for (size_t i = 0; i < 4; ++i) {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{2.0F, 1.0F, 3.0F, 1.0F})[i], 1e-6);
   }
   // ...clear() forgets it: the next step back-fills from the current value again.
   pre.clear();
-  pre.reset();
+  pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   for (size_t i = 0; i < 4; ++i) {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{3.0F, 1.0F, 3.0F, 1.0F})[i], 1e-6);
@@ -189,7 +189,7 @@ TEST(MjlabPreprocessor, ObserveKeepsTheHistoryCurrentWhileInactive)
   // Not started yet: nothing to keep current, the first compute() still back-fills.
   pre.observe(state, model.outputs);
   set_upright_robot(state, 1.1, 1.2);
-  pre.reset();
+  pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   for (size_t i = 0; i < 4; ++i) {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{1.0F, 1.0F, 1.0F, 1.0F})[i], 1e-6);
@@ -202,7 +202,7 @@ TEST(MjlabPreprocessor, ObserveKeepsTheHistoryCurrentWhileInactive)
   pre.observe(state, model.outputs);
 
   set(state, "a/position", 4.1);
-  pre.reset();
+  pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   for (size_t i = 0; i < 4; ++i) {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{3.0F, 1.0F, 4.0F, 1.0F})[i], 1e-6);
@@ -235,7 +235,7 @@ TEST(MjlabPreprocessor, PalExportsHaveObservedJointsAndPerTermHistory)
   pre.configure(make_context(), model, state);
   EXPECT_FALSE(state.find("p/position").has_value());  // not observed
   EXPECT_EQ(pre.history_length(), 3U);                 // the longest
-  pre.reset();
+  pre.activate();
   set_upright_robot(state, 1.1, 1.2);
   TensorMap in = model.inputs;
   TensorMap out = model.outputs;
@@ -304,7 +304,7 @@ TEST(MjlabPreprocessor, ReportsTheOldestStampOfEachTerm)
   for (const auto * n : {"cmd_vel/linear.x", "cmd_vel/linear.y", "cmd_vel/angular.z"}) {
     set(state, n, 0.0, 3.0);
   }
-  pre.reset();
+  pre.activate();
   TensorMap in = model.inputs;
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   const auto & stamps = pre.input_stamps();
@@ -339,7 +339,7 @@ TEST(MjlabPreprocessor, MotionCommandIsSeededFromRobotThenFedFromOutputs)
   set(state, "b/position", 1.2);
   set(state, "a/velocity", 0.0);
   set(state, "b/velocity", 3.0);
-  pre.reset();
+  pre.activate();
   TensorMap in = model.inputs;
   TensorMap out = model.outputs;
 
@@ -356,7 +356,7 @@ TEST(MjlabPreprocessor, MotionCommandIsSeededFromRobotThenFedFromOutputs)
   for (size_t i = 0; i < fed.size(); ++i) {EXPECT_NEAR(in["obs"].data[i], fed[i], 1e-6);}
   EXPECT_FLOAT_EQ(in["time_step"].data[0], 1.0F);
 
-  pre.reset();
+  pre.activate();
   ASSERT_TRUE(pre.compute(state, out, in));
   EXPECT_NEAR(in["obs"].data[0], 1.1F, 1e-6);
   EXPECT_FLOAT_EQ(in["time_step"].data[0], 0.0F);
@@ -392,7 +392,7 @@ TEST(MjlabPreprocessor, TermPluginReplacesABuiltinTerm)
   {
     set(state, n, 0.0);
   }
-  pre.reset();
+  pre.activate();
   TensorMap in = model.inputs;
   const double before = make_context().node->now().seconds();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));

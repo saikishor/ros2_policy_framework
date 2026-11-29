@@ -201,7 +201,7 @@ TEST(MjlabPostprocessor, SendsPolicyGainsToTheControllerOnReset)
   MjlabPostprocessor post;
   const auto ctx = make_context({{"p.gains_controller", "/fake_pid"}});
   post.configure(ctx, model(), commands);
-  post.reset();
+  post.activate();
 
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(pid);
@@ -236,8 +236,8 @@ TEST(MjlabPostprocessor, OnlyTheLatestActivatedPolicyGainsAreSent)
 
   // Two activations within one gains period: jump, then walk. walk was configured first, so
   // its timer fires first: without latest-wins, jump's gains would land last.
-  jump.reset();
-  walk.reset();
+  jump.activate();
+  walk.activate();
 
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(pid);

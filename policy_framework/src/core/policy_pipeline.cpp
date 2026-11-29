@@ -91,8 +91,8 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
     e.needs_clear = false;
   }
   if (needs_reset_) {
-    e.policy.preprocessor->reset();
-    e.policy.postprocessor->reset();
+    e.policy.preprocessor->activate();
+    e.policy.postprocessor->activate();
     steps_ = 0;
     needs_reset_ = false;
   }

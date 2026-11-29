@@ -58,7 +58,7 @@ public:
    */
   virtual bool ready(const DataStore & state) = 0;
   /// Called whenever the policy becomes active. Real-time safe.
-  virtual void reset() {}
+  virtual void activate() {}
   /**
    * @return true for a user command term (derived from CommandTerm): its stamp does not count
    *         for the observation stamp, since a command is held until its own timeout and is old

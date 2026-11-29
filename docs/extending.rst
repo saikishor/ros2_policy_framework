@@ -85,7 +85,7 @@ The life of a plugin
      edge [fontname="Helvetica", fontsize=10];
      configure [label="configure()\nread parameters,\nregister entries,\nallocate", fillcolor="#fff6d9"];
      cycle [label="Control cycle\ncompute() / read() / write() / check()\nindices only, no allocation", fillcolor="#e8f5e9"];
-     reset [label="reset() / clear()\nforget per-run state"];
+     reset [label="activate() / clear()\nforget per-run state"];
      configure -> reset [label="policy first activated"];
      reset -> cycle;
      cycle -> cycle [label="every step\nor update"];
@@ -357,7 +357,7 @@ the situations described in the other pages:
    * - ``Preprocessor::clear()``
      - When the policy is activated for the first time, and for its first activation after
        the host is reactivated or its safety is reset after a latched stop: forget everything.
-   * - ``Preprocessor::reset()``, ``Postprocessor::reset()``, ``ObservationTerm::reset()``
+   * - ``Preprocessor::activate()``, ``Postprocessor::activate()``, ``ObservationTerm::activate()``
      - Whenever the policy becomes active: restart per-activation state.
    * - ``Preprocessor::observe()``
      - Every step while another policy is active: keep a history current

@@ -96,7 +96,7 @@ past it never saw in training.
        forgotten. The first step after a clear fills the whole history with the current
        values, as training does after an environment reset.
    * - The policy becomes active
-     - It is **reset**: per-activation state starts over (the step counter, the alignment of
+     - It is **activated** (``activate()``): per-activation state starts over (the step counter, the alignment of
        a motion). Its history is kept.
    * - Another policy is active
      - It **observes** every step, before the active policy's step, with its own previous

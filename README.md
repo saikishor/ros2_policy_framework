@@ -247,7 +247,7 @@ values fail configuration with the parameter name. Write floating point values w
 ros2 service call /<node or controller>/switch_policy policy_framework_msgs/srv/SwitchPolicy "{policy_name: jump}"
 ```
 
-A switch applies at the start of the next step and calls `reset()` on the activated policy's
+A switch applies at the start of the next step and calls `activate()` on the activated policy's
 stages; requesting the active policy restarts it. A policy keeps its memory (history, previous
 outputs) when switched away and back, as `pal_policy_deployer` does, and while it is not active
 its preprocessor still `observe()`s every step, so its observation history follows the robot

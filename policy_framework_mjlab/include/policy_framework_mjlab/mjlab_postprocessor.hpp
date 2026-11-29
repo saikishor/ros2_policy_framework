@@ -82,7 +82,7 @@ public:
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     policy_framework::DataStore & commands) override;
   /// Real-time safe: only flags the gains to be sent.
-  void reset() override;
+  void activate() override;
   /// With `gains_as_commands`: the gains, so that a PD law can hold the robot before the first step.
   void initial_commands(policy_framework::DataStore & commands) override;
   bool compute(
