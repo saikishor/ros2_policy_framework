@@ -15,6 +15,7 @@
 #ifndef POLICY_FRAMEWORK__HOSTS__POLICY_RUNNER_HPP_
 #define POLICY_FRAMEWORK__HOSTS__POLICY_RUNNER_HPP_
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <optional>
@@ -325,10 +326,10 @@ private:
     const std::string & robot_description);
   /// Escalate latched_ to @p reaction, never back.
   void escalate(FaultReaction reaction);
-  /// Log every check that starts failing (or changes its reaction) with its reason, then a change
-  /// of the reaction in effect @p effective. Before publish_status(), whose published slots tell
-  /// what was already logged.
+  /// Log a change of the reaction in effect, @p effective (each fault is logged by log_fault()).
   void report(std::optional<FaultReaction> effective);
+  /// Log the fault of @p slot with its reason and reaction, once set_fault() reported it.
+  void log_fault(size_t slot) const;
   /// Reset every check, lift neutral commands and forget the latched reaction.
   void clear_safety();
   /**
@@ -349,9 +350,8 @@ private:
   SafetyMonitor monitor_;
   bool monitor_enabled_ = false;
   FaultReaction policy_failure_reaction_ = FaultReaction::ERROR;
-  FaultReaction tilt_on_fault_ = FaultReaction::ERROR;
-  FaultReaction position_on_fault_ = FaultReaction::ERROR;
-  FaultReaction input_age_on_fault_ = FaultReaction::ERROR;
+  /// Reaction of each monitor check, indexed by SafetyMonitor::bit().
+  std::array<FaultReaction, 3> monitor_on_fault_{};
   std::vector<FaultReaction> monitor_reactions_;  ///< Of the enabled monitor checks.
   std::vector<Check> checks_;
   std::vector<PolicySafety> policy_safety_;  ///< Per policy, in the pipeline order.

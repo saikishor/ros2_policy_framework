@@ -877,10 +877,7 @@ TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultSurvivesAS
     {{"safety.max_tilt", 0.5}, {"safety.imu", "imu"}, {"safety.tilt_on_fault", "hold"}},
     {"tilt"});
   step_into("jump");
-  set("imu/orientation.x", 1.0);  // upside down
-  set("imu/orientation.y", 0.0);
-  set("imu/orientation.z", 0.0);
-  set("imu/orientation.w", 0.0);
+  upside_down();
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);  // back to walk
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);
