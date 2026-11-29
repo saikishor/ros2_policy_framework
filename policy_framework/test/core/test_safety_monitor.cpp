@@ -118,7 +118,23 @@ TEST_F(SafetyMonitorTest, DetectsAJointPositionOutsideItsLimitsMinusTheMargin)
   const auto v = violated(SafetyMonitor::Check::JOINT_POSITION, 0.0, 0.0);
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::JOINT_POSITION);
-  EXPECT_EQ(v->joint, "j1");
+  ASSERT_EQ(v->joints.size(), 1u);
+  EXPECT_EQ(v->joints[0].first, "j1");
+}
+
+TEST_F(SafetyMonitorTest, ListsEveryJointOutsideItsLimits)
+{
+  config.joint_limits = {{"j1", {-1.0, 1.0}}, {"j2", {-1.0, 1.0}}};
+  configure();
+  set("j1/position", 1.5);
+  set("j2/position", -2.0);
+  const auto v = violated(SafetyMonitor::Check::JOINT_POSITION, 0.0, 0.0);
+  ASSERT_TRUE(v);
+  using Joints = std::vector<std::pair<std::string, double>>;
+  EXPECT_EQ(v->joints, (Joints{{"j1", 1.5}, {"j2", -2.0}}));
+  const auto reason = v->describe();
+  EXPECT_NE(reason.find("j1"), std::string::npos);
+  EXPECT_NE(reason.find("j2"), std::string::npos);
 }
 
 TEST_F(SafetyMonitorTest, DetectsAnObservationOlderThanTheLimit)

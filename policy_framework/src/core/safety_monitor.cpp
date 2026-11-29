@@ -31,9 +31,15 @@ std::string SafetyMonitor::Violation::describe() const
   switch (check) {
     case Check::TILT:
       return fmt::format("tilt of {} rad above safety.max_tilt", value);
-    case Check::JOINT_POSITION:
-      return fmt::format(
-        "position {} of joint {} outside its limits minus safety.position_margin", value, joint);
+    case Check::JOINT_POSITION: {
+        std::string joints_text;
+        for (const auto & [name, q] : joints) {
+          joints_text += fmt::format("{}{} at {}", joints_text.empty() ? "" : ", ", name, q);
+        }
+        return fmt::format(
+          "joint{} {} outside {} limits minus safety.position_margin",
+          joints.size() > 1 ? "s" : "", joints_text, joints.size() > 1 ? "their" : "its");
+      }
     case Check::INPUT_AGE:
       return fmt::format("observation {} s old, above safety.max_input_age", value);
   }
@@ -83,7 +89,7 @@ SafetyMonitor::Violations SafetyMonitor::check(
       // z component of the IMU z axis in the world: the cosine of the tilt.
       const double c = std::clamp(1.0 - 2.0 * (x * x + y * y) / norm2, -1.0, 1.0);
       const double tilt = std::acos(c);
-      if (tilt > config_.max_tilt) {v[bit(Check::TILT)] = Violation{Check::TILT, tilt, ""};}
+      if (tilt > config_.max_tilt) {v[bit(Check::TILT)] = Violation{Check::TILT, tilt, {}};}
     }
   }
   for (const auto & j : positions_) {
@@ -91,14 +97,15 @@ SafetyMonitor::Violations SafetyMonitor::check(
     if (!state.received(j.index)) {continue;}
     const double q = state.get(j.index);
     if (q < j.lower || q > j.upper) {
-      v[bit(Check::JOINT_POSITION)] = Violation{Check::JOINT_POSITION, q, j.name};
-      break;
+      auto & joint = v[bit(Check::JOINT_POSITION)];
+      if (!joint) {joint = Violation{Check::JOINT_POSITION, q, {}};}
+      joint->joints.emplace_back(j.name, q);
     }
   }
   if (!skipped[bit(Check::INPUT_AGE)] && config_.max_input_age > 0.0 &&
     observation_stamp > 0.0 && now - observation_stamp > config_.max_input_age)
   {
-    v[bit(Check::INPUT_AGE)] = Violation{Check::INPUT_AGE, now - observation_stamp, ""};
+    v[bit(Check::INPUT_AGE)] = Violation{Check::INPUT_AGE, now - observation_stamp, {}};
   }
   return v;
 }
