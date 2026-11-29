@@ -206,6 +206,52 @@ TEST_F(StateBoundsCheckTest, RejectsAnInterfaceWithoutBounds)
   EXPECT_THROW(check.configure({node, "motors"}, commands, state), std::runtime_error);
 }
 
+TEST_F(StateBoundsCheckTest, PrefixPatternsAreRegisteredOnlyOnceTheHostBindsTheirStateInterfaces)
+{
+  configure({{"motors.prefix_patterns", StringArray{".*_motor"}}});
+  EXPECT_EQ(
+    check.state_patterns(),
+    (StringArray{"(?:.*_motor)/temperature", "(?:.*_motor)/error_code"}));
+  EXPECT_FALSE(state.find("a_motor/temperature").has_value());  // unknown until bound
+  const StringArray available = {
+    "a_motor/temperature", "b_motor/error_code", "a_motor/position", "j9/temperature"};
+  check.bind_state(available, state);
+  check.bind_state(available, state);  // e.g. a second activation: entries are not doubled
+  EXPECT_TRUE(state.find("a_motor/temperature").has_value());
+  EXPECT_TRUE(state.find("b_motor/error_code").has_value());
+  EXPECT_FALSE(state.find("a_motor/position").has_value());  // interface not checked
+  EXPECT_FALSE(state.find("j9/temperature").has_value());  // prefix not matched
+  set("j1/temperature", 20.0);  // the literal prefixes are still checked
+  set("a_motor/temperature", 90.0);
+  EXPECT_FALSE(ok());
+  EXPECT_EQ(reason, "a_motor/temperature is 90, outside [-1e+300, 80]");  // one entry failing
+}
+
+TEST(StateBoundsCheckConfigTest, RejectsAnInvalidPrefixPattern)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+    {"motors.prefix_patterns", StringArray{"(unclosed"}},
+    {"motors.interfaces", StringArray{"temperature"}},
+    {"motors.temperature.max", 80.0}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("bad_pattern", opts);
+  StateBoundsCheck check;
+  DataStore commands, state;
+  EXPECT_THROW(check.configure({node, "motors"}, commands, state), std::runtime_error);
+}
+
+TEST(StateBoundsCheckConfigTest, NeedsPrefixesOrPrefixPatterns)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+    {"motors.interfaces", StringArray{"temperature"}},
+    {"motors.temperature.max", 80.0}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("no_prefixes", opts);
+  StateBoundsCheck check;
+  DataStore commands, state;
+  EXPECT_THROW(check.configure({node, "motors"}, commands, state), std::runtime_error);
+}
+
 rclcpp_lifecycle::LifecycleNode::SharedPtr make_node(
   const std::string & name, const std::vector<rclcpp::Parameter> & params)
 {
@@ -272,6 +318,25 @@ TEST_F(JumpCheckTest, ResetForgetsThePreviousValues)
   check.reset();
   set("j1/position", 2.0);  // compared with nothing after the reset
   EXPECT_TRUE(ok());
+}
+
+TEST(JumpCheckConfigTest, ChecksTheStateInterfacesMatchedByAPrefixPattern)
+{
+  const auto node = make_node(
+    "jump_patterns", {
+      {"encoders.prefix_patterns", StringArray{"leg_.*"}},
+      {"encoders.interfaces", StringArray{"position"}},
+      {"encoders.position.max_delta", 0.1}});
+  policy_framework::JumpCheck check;
+  DataStore commands, state;
+  check.configure({node, "encoders"}, commands, state);
+  check.bind_state({"leg_1/position", "arm_1/position"}, state);
+  EXPECT_FALSE(state.find("arm_1/position").has_value());
+  std::string reason;
+  state.set(state.index("leg_1/position"), 1.0, 0.0);
+  EXPECT_TRUE(check.check(state, 0.0, reason).safe);
+  state.set(state.index("leg_1/position"), 2.0, 0.0);
+  EXPECT_FALSE(check.check(state, 0.0, reason).safe);
 }
 
 TEST(JumpCheckConfigTest, RejectsAnInterfaceWithoutMaxDelta)
@@ -458,6 +523,26 @@ TEST(StateValueCheckConfigTest, RejectsAnInterfaceWithoutFaultValues)
   policy_framework::StateValueCheck check;
   DataStore commands, state;
   EXPECT_ANY_THROW(check.configure({node, "actuators"}, commands, state));
+}
+
+TEST(StateValueCheckConfigTest, ChecksTheStateInterfacesMatchedByAPrefixPattern)
+{
+  // What rl_safety_controller's mode_interfaces did: every actuator, without listing them.
+  const auto node = make_node(
+    "value_patterns", {
+      {"actuators.prefix_patterns", StringArray{"[^/]+_actuator"}},
+      {"actuators.interfaces", StringArray{"mode"}},
+      {"actuators.mode.fault_values", std::vector<int64_t>{103}}});
+  policy_framework::StateValueCheck check;
+  DataStore commands, state;
+  check.configure({node, "actuators"}, commands, state);
+  EXPECT_EQ(check.state_patterns(), StringArray{"(?:[^/]+_actuator)/mode"});
+  check.bind_state({"hip_actuator/mode", "knee_actuator/mode"}, state);
+  std::string reason;
+  state.set(state.index("hip_actuator/mode"), 3.0, 0.0);
+  state.set(state.index("knee_actuator/mode"), 103.0, 0.0);
+  EXPECT_FALSE(check.check(state, 0.0, reason).safe);
+  EXPECT_EQ(reason, "knee_actuator/mode is 103");
 }
 
 }  // namespace

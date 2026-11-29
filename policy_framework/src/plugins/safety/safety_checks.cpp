@@ -33,6 +33,14 @@ namespace
 {
 // The parameter defaults: an unset bound.
 constexpr double kUnbounded = 1.0e300;
+
+template<typename Params>
+void require_prefixes(const std::string & check, const Params & params)
+{
+  if (params.prefixes.empty() && params.prefix_patterns.empty()) {
+    throw std::runtime_error(fmt::format("{}: needs prefixes and/or prefix_patterns", check));
+  }
+}
 }  // namespace
 
 void StateBoundsCheck::configure(const PluginContext & ctx, const DataStore &, DataStore & state)
@@ -43,6 +51,8 @@ void StateBoundsCheck::configure(const PluginContext & ctx, const DataStore &, D
   escalation_count_ = static_cast<int>(params.escalation.count);
   // The parameter validation allows only the names it knows.
   escalation_reaction_ = *fault_reaction_from_string(params.escalation.on_fault);
+  require_prefixes(ctx.name, params);
+  patterns_.clear();
   for (const auto & interface : params.interfaces) {
     const auto & bounds = params.interfaces_map.at(interface);
     if (bounds.min <= -kUnbounded && bounds.max >= kUnbounded) {
@@ -60,7 +70,11 @@ void StateBoundsCheck::configure(const PluginContext & ctx, const DataStore &, D
       entries_.push_back(
         {state.add(prefix + "/" + interface), bounds.min, bounds.max, bounds.hysteresis});
     }
+    for (const auto & pattern : params.prefix_patterns) {
+      patterns_.add(ctx.name, pattern, interface, {0, bounds.min, bounds.max, bounds.hysteresis});
+    }
   }
+  patterns_.set_configured(entries_.size());
 }
 
 SafetyCheck::Verdict StateBoundsCheck::check(
@@ -119,7 +133,9 @@ void StateBoundsCheck::reset()
 void JumpCheck::configure(const PluginContext & ctx, const DataStore &, DataStore & state)
 {
   const auto params = jump_check::ParamListener(ctx.node, ctx.name).get_params();
+  require_prefixes(ctx.name, params);
   entries_.clear();
+  patterns_.clear();
   for (const auto & interface : params.interfaces) {
     const double max_delta = params.interfaces_map.at(interface).max_delta;
     if (max_delta <= 0.0) {
@@ -130,7 +146,11 @@ void JumpCheck::configure(const PluginContext & ctx, const DataStore &, DataStor
     for (const auto & prefix : params.prefixes) {
       entries_.push_back({state.add(prefix + "/" + interface), max_delta});
     }
+    for (const auto & pattern : params.prefix_patterns) {
+      patterns_.add(ctx.name, pattern, interface, {0, max_delta});
+    }
   }
+  patterns_.set_configured(entries_.size());
 }
 
 SafetyCheck::Verdict JumpCheck::check(const DataStore & state, double, std::string & reason)
@@ -198,9 +218,11 @@ void EncoderMismatchCheck::reset() {persisted_reason_.clear();}
 void StateValueCheck::configure(const PluginContext & ctx, const DataStore &, DataStore & state)
 {
   const auto params = state_value_check::ParamListener(ctx.node, ctx.name).get_params();
+  require_prefixes(ctx.name, params);
   persist_ = params.persist;
   persisted_reason_.clear();
   entries_.clear();
+  patterns_.clear();
   for (const auto & interface : params.interfaces) {
     const auto & fault_values = params.interfaces_map.at(interface).fault_values;
     if (fault_values.empty()) {
@@ -210,7 +232,11 @@ void StateValueCheck::configure(const PluginContext & ctx, const DataStore &, Da
     for (const auto & prefix : params.prefixes) {
       entries_.push_back({state.add(prefix + "/" + interface), fault_values});
     }
+    for (const auto & pattern : params.prefix_patterns) {
+      patterns_.add(ctx.name, pattern, interface, {0, fault_values});
+    }
   }
+  patterns_.set_configured(entries_.size());
 }
 
 bool StateValueCheck::in_fault(const Entry & e, double v)

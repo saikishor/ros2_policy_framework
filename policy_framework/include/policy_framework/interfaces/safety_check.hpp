@@ -89,10 +89,39 @@ public:
    */
   virtual std::vector<FaultReaction> possible_reactions() const {return {};}
 
+  /**
+   * @return Regular expressions (ECMAScript, matching a whole name) of further state entries the
+   *         check reads, known once configured, e.g. `(?:.*_actuator)/mode` for every actuator.
+   *         The host claims the state interfaces they match and hands their names to
+   *         bind_state(). Default: none.
+   */
+  virtual std::vector<std::string> state_patterns() const {return {};}
+
+  /**
+   * @brief Register the state entries matching state_patterns() (state.add()), once the host
+   *        knows them: the controller on every activation, before any check(). Called again on
+   *        a new activation, so it must not register an entry twice.
+   * @param names Names of the claimed state interfaces, including ones of other patterns.
+   * @param state The store given to configure().
+   */
+  virtual void bind_state(const std::vector<std::string> & /*names*/, DataStore & /*state*/) {}
+
   /// Forget filters, counters and a persisting failure, so that a new run does not inherit the
   /// previous one's: on host reactivation, on `~/reset_safety`, and when re-enabled by a policy.
   virtual void reset() {}
 };
+
+/// @return @p name with every regular expression special character escaped, so that it only
+///         matches itself.
+inline std::string regex_escape(const std::string & name)
+{
+  std::string out;
+  for (const char c : name) {
+    if (std::string("\\^$.|?*+()[]{}").find(c) != std::string::npos) {out += '\\';}
+    out += c;
+  }
+  return out;
+}
 
 }  // namespace policy_framework
 

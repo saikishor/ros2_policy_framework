@@ -1,10 +1,17 @@
 state_bounds_check:
   prefixes:
     type: string_array
-    description: "Prefixes of the checked state entries <prefix>/<interface>, e.g. joint or actuator names."
+    default_value: []
+    description: "Prefixes of the checked state entries <prefix>/<interface>, e.g. joint or actuator names; prefixes and/or prefix_patterns are needed."
     read_only: true
     validation:
-      not_empty<>: null
+      unique<>: null
+  prefix_patterns:
+    type: string_array
+    default_value: []
+    description: "Regular expressions of further prefixes, matching a whole prefix (e.g. .*_actuator); the state interfaces <prefix>/<interface> they match are checked. Resolved by the controller on activation; the node refuses them."
+    read_only: true
+    validation:
       unique<>: null
   interfaces:
     type: string_array

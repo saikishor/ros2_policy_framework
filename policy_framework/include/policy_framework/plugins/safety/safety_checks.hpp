@@ -15,7 +15,10 @@
 #ifndef POLICY_FRAMEWORK__PLUGINS__SAFETY__SAFETY_CHECKS_HPP_
 #define POLICY_FRAMEWORK__PLUGINS__SAFETY__SAFETY_CHECKS_HPP_
 
+#include <algorithm>
 #include <cstdint>
+#include <regex>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -27,11 +30,84 @@ namespace policy_framework
 {
 
 /**
+ * @brief The `prefix_patterns` of a check with `<prefix>/<interface>` entries: one pattern per
+ *        prefix pattern and interface, with the entry its matches get (see
+ *        SafetyCheck::state_patterns()).
+ */
+template<typename Entry>
+class PrefixPatterns
+{
+public:
+  /// Forget the patterns, for a new configure().
+  void clear() {patterns_.clear(); configured_ = 0;}
+
+  /// @throws std::runtime_error when @p prefix_pattern is not a valid regular expression.
+  void add(
+    const std::string & check, const std::string & prefix_pattern,
+    const std::string & interface, const Entry & entry)
+  {
+    // Grouped, so that an alternation in the prefix does not swallow the interface.
+    const auto text = "(?:" + prefix_pattern + ")/" + regex_escape(interface);
+    try {
+      patterns_.push_back({text, std::regex(text), entry});
+    } catch (const std::regex_error & e) {
+      throw std::runtime_error(
+              check + ": invalid prefix pattern '" + prefix_pattern + "': " + e.what());
+    }
+  }
+
+  /// Remember that the first @p n entries come from configure(), to keep them in bind().
+  void set_configured(size_t n) {configured_ = n;}
+
+  std::vector<std::string> texts() const
+  {
+    std::vector<std::string> out;
+    for (const auto & p : patterns_) {out.push_back(p.text);}
+    return out;
+  }
+
+  /// Replace the entries of a previous bind() by one per state interface of @p names that a
+  /// pattern matches, unless configure() already registered it.
+  void bind(const std::vector<std::string> & names, DataStore & state, std::vector<Entry> & entries)
+  const
+  {
+    entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(configured_), entries.end());
+    for (const auto & name : names) {
+      for (const auto & p : patterns_) {
+        if (!std::regex_match(name, p.regex)) {continue;}
+        const auto index = state.add(name);
+        if (std::none_of(
+            entries.begin(), entries.end(), [&](const Entry & e) {return e.index == index;}))
+        {
+          entries.push_back(p.entry);
+          entries.back().index = index;
+        }
+        break;  // one entry per name, from the first pattern matching it
+      }
+    }
+  }
+
+private:
+  struct Pattern
+  {
+    std::string text;
+    std::regex regex;
+    Entry entry;  ///< What a match is checked with; its index is set by bind().
+  };
+  std::vector<Pattern> patterns_;
+  size_t configured_ = 0;
+};
+
+/**
  * @brief SafetyCheck that keeps state entries `<prefix>/<interface>` within bounds, e.g. motor
  *        temperatures below a limit or actuator error codes at 0.
  *
  * Parameters (under `<name>.`):
  * - `prefixes` (string array): e.g. joint or actuator names
+ * - `prefix_patterns` (string array): regular expressions of further prefixes, matching a whole
+ *   prefix, e.g. `.*_actuator` for every actuator; their entries are the state interfaces the
+ *   host claims for them (only the controller can: see SafetyCheck::state_patterns()). At
+ *   least one of `prefixes` and `prefix_patterns` is needed
  * - `interfaces` (string array): e.g. `temperature`, `error_code`; one entry per prefix each
  * - `<interface>.min`, `<interface>.max` (double, default unbounded): at least one of them
  * - `<interface>.hysteresis` (double, default 0): once an entry failed, it passes again only
@@ -48,13 +124,21 @@ namespace policy_framework
 class StateBoundsCheck : public SafetyCheck
 {
 public:
-  /// @throws std::runtime_error when an interface has neither `min` nor `max`, or when its
-  ///         hysteresis leaves no value to pass again.
+  /// @throws std::runtime_error when an interface has neither `min` nor `max`, when its
+  ///         hysteresis leaves no value to pass again, without `prefixes` nor
+  ///         `prefix_patterns`, or on an invalid prefix pattern.
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
   Verdict check(const DataStore & state, double now, std::string & reason) override;
   /// @return escalation.on_fault when escalation.count is set; nothing otherwise.
   std::vector<FaultReaction> possible_reactions() const override;
   void reset() override;
+
+  /// @return One pattern per `prefix_patterns` entry and interface: `(?:<prefix>)/<interface>`.
+  std::vector<std::string> state_patterns() const override {return patterns_.texts();}
+  void bind_state(const std::vector<std::string> & names, DataStore & state) override
+  {
+    patterns_.bind(names, state, entries_);
+  }
 
 private:
   struct Entry
@@ -67,6 +151,7 @@ private:
     bool failed = false;  ///< Until the value is back within the bounds minus the hysteresis.
   };
   std::vector<Entry> entries_;
+  PrefixPatterns<Entry> patterns_;
   int trigger_cycles_ = 1;
   int escalation_count_ = 0;  ///< 0: no escalation.
   FaultReaction escalation_reaction_ = FaultReaction::ERROR;
@@ -77,7 +162,8 @@ private:
  *        `<interface>.max_delta` between two cycles, e.g. an encoder glitch.
  *
  * Parameters (under `<name>.`):
- * - `prefixes`, `interfaces` (string arrays): the entries, as for StateBoundsCheck
+ * - `prefixes`, `prefix_patterns`, `interfaces` (string arrays): the entries, as for
+ *   StateBoundsCheck
  * - `<interface>.max_delta` (double, required, > 0): largest change between two cycles
  *
  * The first value received after configure() or reset() is never a jump. A non-finite value is
@@ -87,10 +173,18 @@ private:
 class JumpCheck : public SafetyCheck
 {
 public:
-  /// @throws std::runtime_error when an interface has no `max_delta` above zero.
+  /// @throws std::runtime_error when an interface has no `max_delta` above zero, without
+  ///         `prefixes` nor `prefix_patterns`, or on an invalid prefix pattern.
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
   Verdict check(const DataStore & state, double now, std::string & reason) override;
   void reset() override;
+
+  /// @return One pattern per `prefix_patterns` entry and interface: `(?:<prefix>)/<interface>`.
+  std::vector<std::string> state_patterns() const override {return patterns_.texts();}
+  void bind_state(const std::vector<std::string> & names, DataStore & state) override
+  {
+    patterns_.bind(names, state, entries_);
+  }
 
 private:
   struct Entry
@@ -101,6 +195,7 @@ private:
     bool has_previous = false;
   };
   std::vector<Entry> entries_;
+  PrefixPatterns<Entry> patterns_;
 };
 
 /**
@@ -146,7 +241,8 @@ private:
  *        (what rl_safety_controller watched).
  *
  * Parameters (under `<name>.`):
- * - `prefixes`, `interfaces` (string arrays): the entries, as for StateBoundsCheck
+ * - `prefixes`, `prefix_patterns`, `interfaces` (string arrays): the entries, as for
+ *   StateBoundsCheck
  * - `<interface>.fault_values` (int array, required): the values that fail, compared after
  *   rounding to the nearest integer, e.g. `mode.fault_values: [103]`, `is_safe.fault_values: [0]`
  * - `persist` (bool, default false): once failed, keep failing until reset(), as for
@@ -159,11 +255,19 @@ private:
 class StateValueCheck : public SafetyCheck
 {
 public:
-  /// @throws std::runtime_error when an interface has no `fault_values`.
+  /// @throws std::runtime_error when an interface has no `fault_values`, without `prefixes`
+  ///         nor `prefix_patterns`, or on an invalid prefix pattern.
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
   Verdict check(const DataStore & state, double now, std::string & reason) override;
   /// Forgets a persisting failure.
   void reset() override;
+
+  /// @return One pattern per `prefix_patterns` entry and interface: `(?:<prefix>)/<interface>`.
+  std::vector<std::string> state_patterns() const override {return patterns_.texts();}
+  void bind_state(const std::vector<std::string> & names, DataStore & state) override
+  {
+    patterns_.bind(names, state, entries_);
+  }
 
 private:
   struct Entry
@@ -174,6 +278,7 @@ private:
   static bool in_fault(const Entry & e, double v);
 
   std::vector<Entry> entries_;
+  PrefixPatterns<Entry> patterns_;
   bool persist_ = false;
   /// With persist: the reason of the first failure since reset(); empty while none.
   std::string persisted_reason_;
