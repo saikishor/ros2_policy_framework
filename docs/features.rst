@@ -59,8 +59,8 @@ Several policies, switched at runtime
   the latched ``active_policies`` topic tells which one runs.
 - **Warm memory**: an inactive policy keeps observing every step, so its observation history
   follows the robot and it resumes from the real recent past.
-- **Motions that end**: ``max_steps`` returns to the first policy after N steps (for example a
-  jump), and ``interruptible: false`` rejects switches while it runs.
+- **Motions that end**: ``max_steps`` returns, after N steps (for example a jump), to the policy it
+  interrupted, and ``interruptible: false`` rejects switches while it runs.
 - **Gains follow the policy**: each policy's stiffness and damping are written as commands on
   every step, or sent to a pid_controller when it is activated.
 
@@ -75,7 +75,7 @@ Safety built in
   keeps balancing with neutral commands (for example zero velocity).
 - **Command timeouts**: a command that stops arriving falls back to the neutral command after
   its ``timeout``, which catches an operator who stopped sending.
-- **Built-in checks**: base tilt, joint position limits from the robot description, and the
+- **Built-in checks**: IMU tilt (``max_tilt``), joint position limits from the robot description, and the
   age of the observation (``max_input_age``), plus a ``max_age`` per input source and per
   topic term.
 - **Check plugins**: ``StateBoundsCheck`` (bounds with hysteresis and escalation),
@@ -86,11 +86,11 @@ Safety built in
 - **A reaction per check**: ``log``, ``neutral_commands``, ``hold``, ``damp``, ``safe`` or
   ``error``.
   Every check states its own, and a reaction an executor cannot apply is refused while
-  configuring. On ``error`` the controller manager activates the ``fallback_controllers``.
+  configuring (controller). On ``error`` the controller manager activates the ``fallback_controllers``.
 - **Try a check first**: with ``log`` a failing check is only logged and listed on
   ``~/safety_status``, to tune it on the robot before it acts.
 - **Reset the safety** with the ``reset_safety`` service: a latched ``hold``, ``damp`` or
-  ``safe``, or a persisting ``neutral_commands``, clears once the cause is gone, without
+  ``safe`` (and ``error`` in the node, which is never deactivated), or a persisting ``neutral_commands``, clears once the cause is gone, without
   reactivating the host.
 - **Checks per policy**: a policy can disable checks that do not fit it, for example a joint
   velocity bound during a jump.
