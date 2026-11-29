@@ -267,7 +267,7 @@ TEST_F(PolicyPipelineTest, SwitchIsAppliedOnNextStepAndKeepsThePolicyMemory)
   EXPECT_EQ(b.pre->activations, 1);
   EXPECT_EQ(b.pre->clears, 1);  // first activation of b
 
-  // Switching back activates 'a' again (reset) but keeps its memory: it continues from its
+  // Switching back activates 'a' again (activate()) but keeps its memory: it continues from its
   // last action, like a policy that kept observing (no clear).
   ASSERT_TRUE(pipeline.request_switch("a", msg));
   pipeline.step(state, commands);

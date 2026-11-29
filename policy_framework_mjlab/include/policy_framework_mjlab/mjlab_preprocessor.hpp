@@ -44,9 +44,9 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
  * - `base_lin_vel`: `<odometry_name>/linear.{x,y,z}`
  * - `joint_pos`: `<joint>/position` - default_joint_pos, for every metadata joint
  * - `joint_vel`: `<joint>/velocity`
- * - `actions`: the raw (unscaled) `actions` output of the previous step (zero after reset)
+ * - `actions`: the raw (unscaled) `actions` output of the previous step (zero after clear())
  * - `command`: with `command_names` = `motion`, the `joint_pos`,`joint_vel` outputs of the
- *   previous step (the robot joint positions/velocities on the first step after reset);
+ *   previous step (the robot joint positions/velocities on the first step after activate());
  *   otherwise a twist `<velocity_command_name>/linear.x`, `linear.y`, `angular.z`.
  *
  * pal_mjlab exports are recognised by their extra metadata: `observation_joint_names` (the

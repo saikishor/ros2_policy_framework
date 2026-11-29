@@ -345,8 +345,8 @@ bool PolicyRunner::apply_safety_reset()
   if (!reset_requested_.exchange(false)) {return false;}
   // Only stops are latched; neutral commands are re-evaluated on every cycle.
   const bool stopped = latched_.has_value();
-  // Not write_initial_commands() (outside the control cycle only): the executors hold with the
-  // commands the store already has until the first step.
+  // Not write_initial_commands() (outside the control cycle only): the executors
+  // write_initial() with the commands the store already has until the first step.
   if (stopped) {pipeline_->restart();}
   clear_safety();
   // ponytail: logs from the control cycle, on an operator's request only, like report().
