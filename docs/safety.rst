@@ -480,8 +480,9 @@ too fast is better stopped at once. The reactions, from the most control kept to
 
 On every cycle the runner runs every check, also after a failing one and while a reaction is
 latched: each failing check is logged and listed with its own reaction (see `Following faults
-from outside`_), and the most severe reaction among them is the one applied; only ``log`` and neutral commands recover by themselves (``log``, the
-least severe, is left out of the diagram: it changes nothing):
+from outside`_), and the most severe reaction among them is the one applied; only ``log``
+and neutral commands recover by themselves (``log``, the least severe, is left out of the
+diagram: it changes nothing):
 
 .. graphviz::
 
