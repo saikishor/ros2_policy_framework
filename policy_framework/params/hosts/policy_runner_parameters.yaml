@@ -29,7 +29,7 @@ policy_runner:
         one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
   policies:
     type: string_array
-    description: "Policy names; the first one is active at start and is the one max_steps returns to."
+    description: "Policy names; the first one is active at start."
     read_only: true
     validation:
       not_empty<>: null
@@ -57,7 +57,7 @@ policy_runner:
     max_steps:
       type: int
       default_value: 0
-      description: "> 0: return to the first policy after this many steps (e.g. a motion length)."
+      description: "> 0: return to the policy this one interrupted after this many steps (e.g. a motion length)."
       read_only: true
       validation:
         gt_eq<>: [0]
