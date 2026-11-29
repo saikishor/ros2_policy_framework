@@ -79,7 +79,7 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
       return_to_ = previous;
     }
     active_.store(static_cast<size_t>(req));
-    needs_reset_ = true;
+    needs_activate_ = true;
   }
   auto & e = entries_[active_.load()];
   for (auto & other : entries_) {
@@ -90,11 +90,11 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
     e.policy.preprocessor->clear();
     e.needs_clear = false;
   }
-  if (needs_reset_) {
+  if (needs_activate_) {
     e.policy.preprocessor->activate();
     e.policy.postprocessor->activate();
     steps_ = 0;
-    needs_reset_ = false;
+    needs_activate_ = false;
   }
 
   stage_times_ = StageTimes();

@@ -156,7 +156,7 @@ private:
   std::atomic<int> requested_{-1};
   std::atomic<bool> restart_requested_{false};
   // Only touched from step().
-  bool needs_reset_ = true;
+  bool needs_activate_ = true;
   int steps_ = 0;
   size_t return_to_ = 0;  ///< Where a policy with max_steps returns to.
   double observation_stamp_ = 0.0;
