@@ -482,7 +482,7 @@ controller_interface::return_type PolicyController::update_items(
     if (policy_ready_) {
       executors_[k]->write(runner_->commands(), state, values_[k]);
     } else {
-      executors_[k]->hold(runner_->commands(), state, values_[k], hold_start_);
+      executors_[k]->write_initial(runner_->commands(), state, values_[k], hold_start_);
     }
   }
   hold_start_ = false;

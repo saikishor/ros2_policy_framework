@@ -45,7 +45,7 @@ public:
   /**
    * @brief Write the commands that are already known before the first step, e.g. the policy's
    *        gains; not references (the executors hold the robot until the first step, see
-   *        InterfaceExecutor::hold()). Called for the default policy when the host starts,
+   *        InterfaceExecutor::write_initial()). Called for the default policy when the host starts,
    *        outside the control cycle.
    */
   virtual void initial_commands(DataStore & commands) {(void)commands;}

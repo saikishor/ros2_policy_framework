@@ -61,7 +61,7 @@ public:
   /**
    * @brief Compute the interface values. Called from the control loop on every update, once
    *        the active policy has produced commands since the controller was activated (until
-   *        then: hold()).
+   *        then: write_initial()).
    * @param values One per command_interfaces(); NaN leaves that interface unchanged.
    */
   virtual void write(const DataStore & commands, const DataStore & state, std::vector<double> & values) = 0;
@@ -77,7 +77,7 @@ public:
    * @param values One per command_interfaces(); NaN leaves that interface unchanged. Default:
    *        all NaN.
    */
-  virtual void hold(
+  virtual void write_initial(
     const DataStore & commands, const DataStore & state, std::vector<double> & values, bool start)
   {
     (void)commands;

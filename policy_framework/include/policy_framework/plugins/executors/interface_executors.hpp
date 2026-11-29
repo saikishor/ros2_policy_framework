@@ -48,13 +48,13 @@ namespace policy_framework
  *   writes effort = -fault_damping * velocity, within the effort limits (zero effort for a joint
  *   without a valid velocity); DAMP is only supported when every value is above zero
  *
- * Fault reactions: HOLD runs the PD law of hold() around the position at the fault (zero
+ * Fault reactions: HOLD runs the PD law of write_initial() around the position at the fault (zero
  * effort for a joint without gains or position), DAMP the fault damping, SAFE zero effort.
  *
  * A joint whose reference, measurement or gains are not received or not finite is left
  * unchanged. safe_values() is zero effort.
  *
- * hold(): the same law around the joint positions of its start with a zero velocity reference,
+ * write_initial(): the same law around the joint positions of its start with a zero velocity reference,
  * with the gains the policy wrote as initial commands, otherwise the parameters; a joint without
  * gains is left unchanged.
  */
@@ -67,7 +67,7 @@ public:
   /// Joint positions and velocities: the PD feedback.
   std::vector<std::string> state_entries() const override {return feedback_;}
   void write(const DataStore & commands, const DataStore & state, std::vector<double> & values) override;
-  void hold(
+  void write_initial(
     const DataStore & commands, const DataStore & state, std::vector<double> & values,
     bool start) override;
   void safe_values(std::vector<double> & values) override {values.assign(values.size(), 0.0);}
@@ -86,7 +86,7 @@ private:
     double kp = 0.0, kd = 0.0, limit = 0.0;  // limit <= 0: none
     double fault_kd = 0.0;                   // the DAMP fault reaction
     bool has_kp = false, has_kd = false;     // the parameters give this gain
-    double hold_q = 0.0;                     // NaN until hold() saw the position
+    double hold_q = 0.0;                     // NaN until write_initial() saw the position
   };
   /// Effort of @p joint towards (@p ref, @p ref_vel), NaN when something is missing.
   static double effort(
