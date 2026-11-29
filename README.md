@@ -75,8 +75,8 @@ One cycle: [controller: state interfaces] → sources → kinematics → safety 
 preprocessor → inference → postprocessor → term input ages (`max_age`) → executors. While an
 input was never received the preprocessor skips the step: the node sends nothing, the
 controller keeps the last commands (see Safety). A failing safety check applies its reaction
-(see `docs/safety.rst`); while one other than `neutral_commands` is latched the policy is not
-stepped. A stale term input latches its reaction too, and that step's commands are not
+(see `docs/safety.rst`); `log` only flags it, and while a stop (`hold`, `damp`, `safe`,
+`error`) is latched the policy is not stepped. A stale term input latches its reaction too, and that step's commands are not
 applied.
 
 ## Running
@@ -156,7 +156,7 @@ or, chaining into a pid_controller that closes the loop:
     check applies its reaction; a failed policy step (including a non-finite model output,
     which never reaches the commands) applies `on_policy_failure`; the logged and published
     reason says which policy failed and why (e.g. `model output 'actions' is not finite`).
-    While a reaction other than
+    `log` changes nothing. While a reaction other than `log` or
     `neutral_commands` is latched the policy is neither stepped nor followed: the executors
     write `hold`, `damp` or `safe` on every update until the controller is reactivated or its
     safety is reset (see [Safety reset](#safety-reset)), or for `error` they write their safe
@@ -231,8 +231,8 @@ values fail configuration with the parameter name. Write floating point values w
 | `safety.max_tilt`, `safety.imu` | Fault when the IMU z axis tilts more than this from the vertical, in rad (default 0: off) |
 | `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin (default false, 0) |
 | `safety.max_input_age` | Fault when the observation of the last step is older than this, in s (default 0: off) |
-| `safety.tilt_on_fault`, `.joint_position_on_fault`, `.input_age_on_fault` | Reaction to each of these checks (default `error`): `neutral_commands`, `hold`, `damp`, `safe`, `error`, see `docs/safety.rst` |
-| `safety_checks` | `SafetyCheck` plugin names; each needs `<check>.type` and has a reaction `<check>.on_fault` (default `error`). There is no global default reaction: every check states its own |
+| `safety.tilt_on_fault`, `.joint_position_on_fault`, `.input_age_on_fault` | Reaction to each of these checks (default `error`): `log` (tilt and joint position limits only), `neutral_commands`, `hold`, `damp`, `safe`, `error`, see `docs/safety.rst` |
+| `safety_checks` | `SafetyCheck` plugin names; each needs `<check>.type` and has a reaction `<check>.on_fault` (default `error`; `log` to only flag it, see [Safety status](#safety-status)). There is no global default reaction: every check states its own |
 | `on_policy_failure` | Reaction to a failed policy step, including a non-finite model output (default `error`): `hold`, `damp`, `safe` or `error` (not `neutral_commands`: the policy itself failed) |
 | `policy_rate` | Controller: policy rate in Hz (default 0 = every update) |
 | `max_failed_reads` | Controller: consecutive updates with an unreadable state interface that are tolerated (default 5) |
@@ -299,12 +299,31 @@ effect (the most severe, empty when every check passes), the `active_policy` and
 It is latched (transient local, depth 1) and published when it changes: a check starts or
 stops failing, or its reaction changes; not when only a value in a reason changes (the reason
 is the one of when the entry appeared). The first message, at configuration, is empty. A
-`neutral_commands` entry leaves when its check passes again; an entry with any other reaction
+`log` or `neutral_commands` entry leaves when its check passes again; an entry with any other reaction
 stays until the host is reactivated or its safety is reset, so that the cause of the stop stays
 visible. An empty `statuses` means every check passes.
 
 ```bash
 ros2 topic echo --qos-durability transient_local /<node or controller>/safety_status
+```
+
+A check with `on_fault: log` (a `safety_checks` plugin, `safety.tilt_on_fault` or
+`safety.joint_position_on_fault`) does nothing when it fails: it is listed here with the
+reaction `log` and a warning is logged when the reaction in effect becomes `log`, nothing is
+latched and the policy keeps running with the user's commands. Use it to try a new check or
+tune its limits on the robot before giving it a reaction that acts; every check left on `log`
+is named in a warning at configuration. Any other failing check wins over it. It is refused
+where the policy would act on bad data: `on_policy_failure`, `<source>.max_age_on_fault`,
+`safety.input_age_on_fault` and a term's `max_age_on_fault`.
+
+```yaml
+safety_checks: [warm]
+warm:                         # only flags a temperature above 70 while trying the limit
+  type: policy_framework/StateBoundsCheck
+  prefixes: [leg_left_1_joint]
+  interfaces: [temperature]
+  temperature: {max: 70.0}
+  on_fault: log
 ```
 
 ### Kinematics
