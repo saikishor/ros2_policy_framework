@@ -26,22 +26,24 @@
 namespace policy_framework
 {
 
-std::string SafetyMonitor::Violation::describe() const
+std::string SafetyMonitor::describe(const Violation & violation) const
 {
-  switch (check) {
+  switch (violation.check) {
     case Check::TILT:
-      return fmt::format("tilt of {} rad above safety.max_tilt", value);
+      return fmt::format("tilt of {} rad above safety.max_tilt", violation.value);
     case Check::JOINT_POSITION: {
+        const auto & joints = violation.joints;
         std::string joints_text;
-        for (const auto & [name, q] : joints) {
-          joints_text += fmt::format("{}{} at {}", joints_text.empty() ? "" : ", ", name, q);
+        for (size_t i = 0; i < joints.size(); ++i) {
+          joints_text += fmt::format(
+            "{}{} at {}", i > 0 ? ", " : "", joint_name(joints[i]), violation.positions[i]);
         }
         return fmt::format(
           "joint{} {} outside {} limits minus safety.position_margin",
           joints.size() > 1 ? "s" : "", joints_text, joints.size() > 1 ? "their" : "its");
       }
     case Check::INPUT_AGE:
-      return fmt::format("observation {} s old, above safety.max_input_age", value);
+      return fmt::format("observation {} s old, above safety.max_input_age", violation.value);
   }
   return "unknown check";
 }
@@ -89,23 +91,25 @@ SafetyMonitor::Violations SafetyMonitor::check(
       // z component of the IMU z axis in the world: the cosine of the tilt.
       const double c = std::clamp(1.0 - 2.0 * (x * x + y * y) / norm2, -1.0, 1.0);
       const double tilt = std::acos(c);
-      if (tilt > config_.max_tilt) {v[bit(Check::TILT)] = Violation{Check::TILT, tilt, {}};}
+      if (tilt > config_.max_tilt) {v[bit(Check::TILT)] = Violation{Check::TILT, tilt, {}, {}};}
     }
   }
-  for (const auto & j : positions_) {
+  for (size_t i = 0; i < positions_.size(); ++i) {
     if (skipped[bit(Check::JOINT_POSITION)]) {break;}
+    const auto & j = positions_[i];
     if (!state.received(j.index)) {continue;}
     const double q = state.get(j.index);
     if (q < j.lower || q > j.upper) {
       auto & joint = v[bit(Check::JOINT_POSITION)];
-      if (!joint) {joint = Violation{Check::JOINT_POSITION, q, {}};}
-      joint->joints.emplace_back(j.name, q);
+      if (!joint) {joint = Violation{Check::JOINT_POSITION, 0.0, {}, {}};}
+      joint->joints.push_back(i);
+      joint->positions.push_back(q);
     }
   }
   if (!skipped[bit(Check::INPUT_AGE)] && config_.max_input_age > 0.0 &&
     observation_stamp > 0.0 && now - observation_stamp > config_.max_input_age)
   {
-    v[bit(Check::INPUT_AGE)] = Violation{Check::INPUT_AGE, now - observation_stamp, {}};
+    v[bit(Check::INPUT_AGE)] = Violation{Check::INPUT_AGE, now - observation_stamp, {}, {}};
   }
   return v;
 }

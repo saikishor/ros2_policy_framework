@@ -94,7 +94,7 @@ TEST_F(SafetyMonitorTest, DetectsATiltAboveTheLimit)
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::TILT);
   EXPECT_NEAR(v->value, 0.6, 1e-9);
-  EXPECT_NE(v->describe().find("tilt"), std::string::npos);
+  EXPECT_NE(monitor.describe(*v).find("tilt"), std::string::npos);
 }
 
 TEST_F(SafetyMonitorTest, TiltNeedsAnImu)
@@ -119,7 +119,7 @@ TEST_F(SafetyMonitorTest, DetectsAJointPositionOutsideItsLimitsMinusTheMargin)
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::JOINT_POSITION);
   ASSERT_EQ(v->joints.size(), 1u);
-  EXPECT_EQ(v->joints[0].first, "j1");
+  EXPECT_EQ(monitor.joint_name(v->joints[0]), "j1");
 }
 
 TEST_F(SafetyMonitorTest, ListsEveryJointOutsideItsLimits)
@@ -130,9 +130,11 @@ TEST_F(SafetyMonitorTest, ListsEveryJointOutsideItsLimits)
   set("j2/position", -2.0);
   const auto v = violated(SafetyMonitor::Check::JOINT_POSITION, 0.0, 0.0);
   ASSERT_TRUE(v);
-  using Joints = std::vector<std::pair<std::string, double>>;
-  EXPECT_EQ(v->joints, (Joints{{"j1", 1.5}, {"j2", -2.0}}));
-  const auto reason = v->describe();
+  ASSERT_EQ(v->joints.size(), 2u);
+  EXPECT_EQ(monitor.joint_name(v->joints[0]), "j1");
+  EXPECT_EQ(monitor.joint_name(v->joints[1]), "j2");
+  EXPECT_EQ(v->positions, (std::vector<double>{1.5, -2.0}));
+  const auto reason = monitor.describe(*v);
   EXPECT_NE(reason.find("j1"), std::string::npos);
   EXPECT_NE(reason.find("j2"), std::string::npos);
 }

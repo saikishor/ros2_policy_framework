@@ -344,20 +344,18 @@ private:
   /**
    * @brief Record that the fault slot @p slot fails with @p reaction (nothing: it passes).
    *
-   * A slot failing with a stop (any reaction but NEUTRAL_COMMANDS) keeps it until restart() or
-   * apply_safety_reset(), like latched_, so that the cause of a stop stays on
+   * A slot failing with a stop (any reaction but LOG or NEUTRAL_COMMANDS) keeps it until
+   * restart() or apply_safety_reset(), like latched_, so that the cause of a stop stays on
    * `~/safety_status`; it only escalates.
-   * @return true when the slot's reason must be (re)written: it starts failing or its reaction
-   *         changed. Not on every cycle, so that a reason with a changing value (an age) does
-   *         not cause a message per cycle.
+   * @param items The entries the reason names (e.g. the indices of the joints out of their
+   *        limits), so that the reason is renewed when they change, not when only a value does.
+   * @return true when the slot's reason must be (re)written and logged (log_fault()): it starts
+   *         failing, its reaction changed, or, with the same reaction, its items changed. Not on
+   *         every cycle, so that a reason with a changing value (an age) does not cause a
+   *         message per cycle.
    */
-  bool set_fault(size_t slot, std::optional<FaultReaction> reaction);
-  /**
-   * @brief Set the entries a failing @p slot names in its reason (e.g. the joints out of their
-   *        limits), so that its reason is renewed when they change, not when only a value does.
-   * @return true when they changed: the caller renews the reason and logs it (log_fault()).
-   */
-  bool set_items(size_t slot, std::vector<std::string> items);
+  bool set_fault(
+    size_t slot, std::optional<FaultReaction> reaction, const std::vector<size_t> & items = {});
   /// Publish `~/safety_status` when a slot or the reaction in effect changed since the last
   /// message, and retry a message not sent yet.
   void publish_status();
@@ -394,7 +392,7 @@ private:
     std::string name;
     std::optional<FaultReaction> reaction;  ///< Failing with it; nothing: passing.
     std::string reason;  ///< Of when the reaction or the items last changed.
-    std::vector<std::string> items;  ///< Entries named by the reason, see set_items().
+    std::vector<size_t> items;  ///< Entries named by the reason, see set_fault().
   };
   // In the order of the message: the monitor checks (one per SafetyMonitor::Check), then
   // source_ages_, checks_, the stale input of the policy and the policy failure.
