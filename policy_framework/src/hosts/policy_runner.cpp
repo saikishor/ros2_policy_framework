@@ -204,7 +204,7 @@ void PolicyRunner::configure_safety(
     if (robot_description.empty()) {
       throw std::runtime_error("safety.joint_position_limits needs a robot description");
     }
-    config.joint_limits = SafetyMonitor::joint_limits(robot_description);
+    config.joint_limits = SafetyMonitor::joint_limits_from_urdf(robot_description);
   }
   monitor_.configure(config, commands_, state_);
   monitor_reactions_.clear();

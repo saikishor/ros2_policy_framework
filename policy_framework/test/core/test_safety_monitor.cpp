@@ -173,10 +173,10 @@ TEST(SafetyMonitor, ReadsTheJointLimitsOfARobotDescription)
   std::ifstream f(TEST_URDF);
   std::stringstream urdf;
   urdf << f.rdbuf();
-  const auto limits = SafetyMonitor::joint_limits(urdf.str());
+  const auto limits = SafetyMonitor::joint_limits_from_urdf(urdf.str());
   ASSERT_EQ(limits.count("j1"), 1u);
   EXPECT_DOUBLE_EQ(limits.at("j1").first, -3.2);
   EXPECT_DOUBLE_EQ(limits.at("j2").second, 3.2);
   EXPECT_EQ(limits.count("j3"), 0u);  // continuous: no limits
-  EXPECT_THROW(SafetyMonitor::joint_limits("<robot"), std::exception);
+  EXPECT_THROW(SafetyMonitor::joint_limits_from_urdf("<robot"), std::exception);
 }

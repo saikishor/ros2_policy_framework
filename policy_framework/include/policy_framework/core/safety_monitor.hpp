@@ -104,7 +104,8 @@ public:
    *         has finite ones (continuous joints have none).
    * @throws std::exception when the URDF cannot be parsed.
    */
-  static std::map<std::string, std::pair<double, double>> joint_limits(const std::string & urdf);
+  static std::map<std::string, std::pair<double, double>> joint_limits_from_urdf(
+    const std::string & urdf);
 
 private:
   struct Joint
