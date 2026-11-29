@@ -107,7 +107,8 @@ Parameters
 ~~~~~~~~~~
 
 A plugin receives a ``PluginContext``: the node, its own name, the kinematics if enabled,
-and the name of the safety entry. The kinematics is given to the policy stages and their
+and the name of the safety entry (executors get only the node and their name; input sources
+no kinematics). The kinematics is given to the policy stages and their
 observation terms (the model of the state the step reads) and to the safety checks (the
 host's model), not to input sources or executors (:doc:`kinematics`). Its parameters live
 under its name, so two policies can use the same plugin class with different settings:
@@ -180,7 +181,8 @@ does what keeps a command safe, so that no command term can forget it:
 
 - the neutral command before the first message, once the last one was received longer ago
   than ``timeout`` (above zero), while ``usable()`` refuses the message, and while the
-  ``CommandGate`` is closed (the safety entry has not been received or is not above 0, or the
+  ``CommandGate`` is closed (``safety_entry`` is set and its entry has not been received or is
+  not above 0, or the
   ``NEUTRAL_COMMANDS`` reaction is active);
 - the stamp: the header stamp when the message type has one and it is set, else the receive
   time, so that the input age of the command is how long ago it arrived (the neutral command
@@ -190,6 +192,7 @@ does what keeps a command safe, so that no command term can forget it:
 
 .. code-block:: cpp
 
+   #include "pluginlib/class_list_macros.hpp"
    #include "policy_framework/interfaces/observation_term.hpp"
    #include "std_msgs/msg/float64.hpp"
 
@@ -264,6 +267,7 @@ leg it leaves the reaction to the configured ``on_fault``:
    #include <algorithm>
    #include <cmath>
 
+   #include "pluginlib/class_list_macros.hpp"
    #include "policy_framework/plugin_interfaces.hpp"
 
    using namespace policy_framework;
@@ -331,8 +335,8 @@ configuration:
 Hooks beyond the basic cycle
 ----------------------------
 
-Most plugins only need ``configure()`` and one cycle method. A few optional hooks exist for
-the situations described in the other pages:
+Most plugins only need ``configure()`` and one cycle method. Some other hooks, required or
+optional, cover the situations described in the other pages:
 
 .. list-table::
    :header-rows: 1
@@ -358,7 +362,8 @@ the situations described in the other pages:
      - When the policy is activated for the first time, and for its first activation after
        the host is reactivated or its safety is reset after a latched stop: forget everything.
    * - ``Preprocessor::activate()``, ``Postprocessor::activate()``, ``ObservationTerm::activate()``
-     - Whenever the policy becomes active: restart per-activation state.
+     - Whenever the policy becomes active: restart per-activation state (a term's is called by
+       the preprocessor that hosts it, e.g. ``MjlabPreprocessor``).
    * - ``Preprocessor::observe()``
      - Every step while another policy is active: keep a history current
        (:doc:`policies`).
@@ -379,7 +384,8 @@ the situations described in the other pages:
    * - ``InterfaceExecutor::fault()``
      - The values of a fault reaction (``HOLD``, ``DAMP`` or ``SAFE``, :doc:`safety`), on every
        update while faulted. Default: the safe values. ``supports_fault_reaction()`` tells
-       which reactions the configuration allows; ``PolicyController`` refuses to configure
+       which reactions the configuration allows (default: all but ``HOLD`` and ``DAMP``; override
+       it and ``fault()`` to support them); ``PolicyController`` refuses to configure
        with one an executor does not support.
    * - ``SafetyCheck::possible_reactions()``
      - Once configured: the reactions a ``Verdict`` may ask for besides ``on_fault``. The
@@ -390,7 +396,8 @@ the situations described in the other pages:
        a check disabled by the previous policy applies again (:ref:`checks-per-policy`):
        forget filters, counters and a persisting failure.
    * - ``CommandGate::open()``
-     - False while the safety entry has not been received or is not above 0, or the
+     - False while ``safety_entry`` is set and its entry has not been received or is not
+       above 0, or the
        ``NEUTRAL_COMMANDS`` fault reaction is active
        (:doc:`safety`). Any plugin that feeds user commands checks it and writes a neutral
        command while it is false, and also after a timeout above zero, measured on the
