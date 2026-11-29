@@ -296,16 +296,20 @@ every failing one is listed with its own reaction, while the reaction in effect,
 on, is the most severe. Each fault is also logged once when it appears, with its reason and its
 own reaction, followed by the reaction in effect when it changes.
 Each entry (`SafetyStatus`) has the `name` of what failed (a `safety_checks` name, a source
-name, `tilt`, `joint_position_limits`, `max_input_age`, `policy_input` for a stale policy input,
-`policy_failure`), its `reaction` and the logged `reason`; the array adds the `reaction` in
-effect (the most severe, empty when every check passes), the `active_policy` and a `stamp`.
+name, `tilt`, `joint_position_limits`, `max_input_age`, `policy_input` for the stale inputs of
+the policy, `policy_failure`), its `reaction` and the logged `reason`. The reason of
+`joint_position_limits` names every joint out of its limits, the one of `policy_input` every
+stale input with its age (the reaction is the most severe of theirs); the array adds the
+`reaction` in effect (the most severe, empty when every check passes), the `active_policy` and
+a `stamp`.
 
-It is latched (transient local, depth 1) and published when it changes: a check starts or
-stops failing, or its reaction changes; not when only a value in a reason changes (the reason
-is the one of when the entry appeared). The first message, at configuration, is empty. A
-`log` or `neutral_commands` entry leaves when its check passes again; an entry with any other reaction
-stays until the host is reactivated or its safety is reset, so that the cause of the stop stays
-visible. An empty `statuses` means every check passes.
+It is latched (transient local, depth 1) and published when it changes: a check starts or stops
+failing, its reaction changes, or the joints or inputs its reason names change while it fails
+(the reason is renewed and logged again); not when only a value in a reason changes. The first
+message, at configuration, is empty. A `log` or `neutral_commands` entry leaves when its check
+passes again; an entry with any other reaction stays until the host is reactivated or its
+safety is reset, so that the cause of the stop stays visible. An empty `statuses` means every
+check passes.
 
 ```bash
 ros2 topic echo --qos-durability transient_local /<node or controller>/safety_status
