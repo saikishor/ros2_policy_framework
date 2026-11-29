@@ -76,7 +76,8 @@ optional kinematics model gives the policies and the safety checks the poses of 
 links (:doc:`kinematics`). The safety checks watch the state store on every cycle. On a fault,
 either the policy keeps running with neutral user commands (the runner sets a state entry that
 closes every ``CommandGate``, see :doc:`safety`), or it is no longer stepped: the
-node stops sending, and the controller's executors hold, damp or zero the joints, or hand
+node stops sending, and the controller's executors hold, damp or write their safe values (zero effort for
+``PdEffortExecutor``), or hand
 over to the fallback controllers (:doc:`safety`).
 
 The packages
@@ -95,8 +96,8 @@ The packages
 
 ``policy_framework_msgs``
    The interfaces: the ``SwitchPolicy`` and ``ListPolicies`` services and the
-   ``ActivePolicies`` topic of the hosts (with the ``PolicyInfo`` message they share), and
-   the ``MockFault`` message of the
+   ``ActivePolicies`` topic of the hosts (with the ``PolicyInfo`` message they share), the
+   ``SafetyStatusArray`` of ``~/safety_status`` (with its ``SafetyStatus``), and the ``MockFault`` message of the
    ``MockSafetyCheck``.
 
 To support another training framework you would write a package like
