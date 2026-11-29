@@ -85,11 +85,11 @@ The life of a plugin
      edge [fontname="Helvetica", fontsize=10];
      configure [label="configure()\nread parameters,\nregister entries,\nallocate", fillcolor="#fff6d9"];
      cycle [label="Control cycle\ncompute() / read() / write() / check()\nindices only, no allocation", fillcolor="#e8f5e9"];
-     reset [label="activate() / clear()\nforget per-run state"];
-     configure -> reset [label="policy first activated"];
-     reset -> cycle;
+     activate [label="activate(): restart per-activation state\nclear(): forget everything"];
+     configure -> activate [label="policy first activated"];
+     activate -> cycle;
      cycle -> cycle [label="every step\nor update"];
-     cycle -> reset [label="policy activated\n(clear() too after a host\nreactivation or safety reset)", style=dashed];
+     cycle -> activate [label="policy activated\n(clear() too after a host\nreactivation or safety reset)", style=dashed];
    }
 
 Two phases, with different rules:

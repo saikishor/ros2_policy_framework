@@ -562,7 +562,7 @@ entries, see [#45](https://github.com/saikishor/ros2_policy_framework/issues/45)
 - `Preprocessor::observe` is called instead of `compute` while another policy is active: keep
   time-dependent memory (a history) current there.
 - `Postprocessor::initial_commands` writes what is known before the first step (e.g. gains);
-  `InterfaceExecutor::hold` computes the values that keep the robot still until then.
+  `InterfaceExecutor::write_initial` computes the values that keep the robot still until then.
   `InterfaceExecutor::fault` computes the values of a fault reaction (`HOLD`, `DAMP`, `SAFE`;
   default: the safe values) and `supports_fault_reaction` says which ones the configuration
   allows (`PolicyController` refuses to configure with one an executor does not support).
