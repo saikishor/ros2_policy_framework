@@ -291,6 +291,10 @@ and activated the `fallback_controllers`, and reactivation is the way back. See
 
 The `~/safety_status` topic (`policy_framework_msgs/msg/SafetyStatusArray`) lists every failing
 safety check, for a user interface to show a fault as it happens rather than reading the log.
+Every check runs on every cycle, also after a failing one and while a reaction is latched, so
+every failing one is listed with its own reaction, while the reaction in effect, the one acted
+on, is the most severe. Each fault is also logged once when it appears, with its reason and its
+own reaction, followed by the reaction in effect when it changes.
 Each entry (`SafetyStatus`) has the `name` of what failed (a `safety_checks` name, a source
 name, `tilt`, `joint_position_limits`, `max_input_age`, `policy_input` for a stale policy input,
 `policy_failure`), its `reaction` and the logged `reason`; the array adds the `reaction` in
