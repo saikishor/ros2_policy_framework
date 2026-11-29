@@ -56,8 +56,8 @@ Who feeds it
 ------------
 
 When enabled, the joints of the model are registered as state entries
-(``<joint>/position`` and ``<joint>/velocity``), so the controller claims them as state
-interfaces and the node expects them from an input source. The host updates the model from
+(``<joint>/position`` and ``<joint>/velocity``), so the controller claims those that no input
+source provides as state interfaces and the node expects them from an input source. The host updates the model from
 those entries: the controller on every update, the node on every tick, once every joint
 position and velocity has been received.
 
