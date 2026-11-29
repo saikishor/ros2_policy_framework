@@ -296,15 +296,15 @@ void PolicyRunner::configure_safety(
   check_reason_.reserve(256);
 
   fault_slots_.clear();
-  for (const auto & m : monitor_checks) {fault_slots_.push_back({m.first, std::nullopt, ""});}
+  for (const auto & m : monitor_checks) {fault_slots_.push_back({m.first, std::nullopt, "", {}});}
   source_slots_ = fault_slots_.size();
-  for (const auto & a : source_ages_) {fault_slots_.push_back({a.name, std::nullopt, ""});}
+  for (const auto & a : source_ages_) {fault_slots_.push_back({a.name, std::nullopt, "", {}});}
   check_slots_ = fault_slots_.size();
-  for (const auto & c : checks_) {fault_slots_.push_back({c.name, std::nullopt, ""});}
+  for (const auto & c : checks_) {fault_slots_.push_back({c.name, std::nullopt, "", {}});}
   input_slot_ = fault_slots_.size();
-  fault_slots_.push_back({"policy_input", std::nullopt, ""});
+  fault_slots_.push_back({"policy_input", std::nullopt, "", {}});
   failure_slot_ = fault_slots_.size();
-  fault_slots_.push_back({"policy_failure", std::nullopt, ""});
+  fault_slots_.push_back({"policy_failure", std::nullopt, "", {}});
   for (auto & f : fault_slots_) {f.reason.reserve(256);}
   published_slots_.assign(fault_slots_.size(), std::nullopt);
   published_reaction_.reset();
@@ -337,7 +337,10 @@ void PolicyRunner::clear_safety()
   reported_.reset();
   for (auto & c : checks_) {c.check->reset();}
   // Published by the next update_safety(), and logged again if still failing (set_fault()).
-  for (auto & f : fault_slots_) {f.reaction.reset();}
+  for (auto & f : fault_slots_) {
+    f.reaction.reset();
+    f.items.clear();
+  }
 }
 
 bool PolicyRunner::apply_safety_reset()
@@ -395,7 +398,15 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   for (size_t slot = 0; slot < source_slots_; ++slot) {
     const auto & v = violations[slot];
     const auto reaction = monitor_on_fault_[slot];
-    if (set_fault(slot, v ? std::optional{reaction} : std::nullopt)) {
+    const bool new_fault = set_fault(slot, v ? std::optional{reaction} : std::nullopt);
+    bool new_items = false;
+    if (v) {
+      // Every joint out of its limits: a joint joining or leaving renews the reason.
+      std::vector<std::string> joints;
+      for (const auto & j : v->joints) {joints.push_back(j.first);}
+      new_items = set_items(slot, std::move(joints));
+    }
+    if (new_fault || new_items) {
       fault_slots_[slot].reason = v->describe();
       log_fault(slot);
     }
@@ -450,30 +461,59 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   return effective;
 }
 
-std::optional<size_t> PolicyRunner::stale_input(const InputStamps & stamps, double now)
+std::optional<size_t> PolicyRunner::stale_inputs(
+  const InputStamps & stamps, double now, std::vector<size_t> & stale)
 {
   std::optional<size_t> worst;
+  stale.clear();
   for (size_t i = 0; i < stamps.size(); ++i) {
     const auto & s = stamps[i];
     // Nothing received yet: the policy waits for it, this is not a fault.
     if (s.max_age <= 0.0 || s.receive_time <= 0.0 || now - s.receive_time <= s.max_age) {
       continue;
     }
+    stale.push_back(i);
     if (!worst || s.max_age_on_fault > stamps[*worst].max_age_on_fault) {worst = i;}
   }
   return worst;
 }
 
+std::string PolicyRunner::stale_inputs_reason(
+  const InputStamps & stamps, const std::vector<size_t> & stale, const std::string & policy,
+  double now)
+{
+  if (stale.size() == 1) {
+    const auto & s = stamps[stale.front()];
+    return fmt::format(
+      "input '{}' of policy '{}': no message for {} s, above its max_age", s.name, policy,
+      now - s.receive_time);
+  }
+  std::string inputs;
+  for (const auto i : stale) {
+    inputs += fmt::format(
+      "{}'{}' ({} s)", inputs.empty() ? "" : ", ", stamps[i].name, now - stamps[i].receive_time);
+  }
+  return fmt::format(
+    "inputs {} of policy '{}': no message for longer than their max_age", inputs, policy);
+}
+
 std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
 {
   const auto & stamps = pipeline_->input_stamps();
-  if (const auto i = stale_input(stamps, now)) {
-    const auto & s = stamps[*i];
-    escalate(s.max_age_on_fault);
-    if (set_fault(input_slot_, s.max_age_on_fault)) {
-      fault_slots_[input_slot_].reason = fmt::format(
-        "input '{}' of policy '{}': no message for {} s, above its max_age", s.name,
-        pipeline_->active_policy(), now - s.receive_time);
+  if (const auto worst = stale_inputs(stamps, now, stale_)) {
+    const auto reaction = stamps[*worst].max_age_on_fault;
+    escalate(reaction);
+    const bool new_fault = set_fault(input_slot_, reaction);
+    // Not when a more severe stale input of before keeps the slot: its reason stays.
+    bool new_items = false;
+    if (fault_slots_[input_slot_].reaction == reaction) {
+      std::vector<std::string> names;
+      for (const auto i : stale_) {names.push_back(stamps[i].name);}
+      new_items = set_items(input_slot_, std::move(names));
+    }
+    if (new_fault || new_items) {
+      fault_slots_[input_slot_].reason =
+        stale_inputs_reason(stamps, stale_, pipeline_->active_policy(), now);
       log_fault(input_slot_);
     }
     report(latched_);
@@ -539,12 +579,22 @@ bool PolicyRunner::set_fault(size_t slot, std::optional<FaultReaction> reaction)
   if (stop && (!reaction || *reaction <= *f.reaction)) {return false;}
   if (reaction == f.reaction) {return false;}
   f.reaction = reaction;
+  if (!reaction) {f.items.clear();}
   return reaction.has_value();
+}
+
+bool PolicyRunner::set_items(size_t slot, std::vector<std::string> items)
+{
+  auto & f = fault_slots_[slot];
+  if (items == f.items) {return false;}
+  f.items = std::move(items);
+  reasons_changed_ = true;
+  return true;
 }
 
 void PolicyRunner::publish_status()
 {
-  bool changed = reported_ != published_reaction_;
+  bool changed = reported_ != published_reaction_ || reasons_changed_;
   for (size_t i = 0; i < fault_slots_.size() && !changed; ++i) {
     changed = fault_slots_[i].reaction != published_slots_[i];
   }
@@ -552,6 +602,7 @@ void PolicyRunner::publish_status()
     // ponytail: builds the message on changes only (rare), allocating like report(); not
     // real-time safe.
     published_reaction_ = reported_;
+    reasons_changed_ = false;
     status_msg_.stamp = clock_->now();
     status_msg_.active_policy = pipeline_->active_policy();
     status_msg_.reaction = reported_ ? to_string(*reported_) : "";

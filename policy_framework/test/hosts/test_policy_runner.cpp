@@ -503,6 +503,26 @@ TEST_F(RunnerSafetyTest, AsksForTheReactionOfTheVerdictWhenDeclared)
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::ERROR);
 }
 
+TEST(PolicyRunnerInputAges, ListsEveryInputOlderThanItsMaxAgeAndFindsTheMostSevere)
+{
+  using policy_framework::InputStamp;
+  // name, stamp, from_previous_outputs, user_command, receive_time, max_age, max_age_on_fault
+  const policy_framework::InputStamps stamps = {
+    {"a", 9.0, false, false, 9.0, 0.5, FaultReaction::HOLD},
+    {"b", 9.9, false, false, 9.9, 0.5, FaultReaction::SAFE},
+    {"never", 0.0, false, false, 0.0, 0.1, FaultReaction::ERROR},  // nothing received yet
+  };
+  std::vector<size_t> stale;
+  EXPECT_FALSE(PolicyRunner::stale_inputs(stamps, 9.2, stale).has_value());
+  EXPECT_TRUE(stale.empty());
+  EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.6, stale), 1U);  // b is more severe
+  EXPECT_EQ(stale, (std::vector<size_t>{0, 1}));
+  const auto reason = PolicyRunner::stale_inputs_reason(stamps, stale, "walk", 10.6);
+  for (const auto * text : {"'a'", "'b'", "walk", "max_age"}) {
+    EXPECT_NE(reason.find(text), std::string::npos) << text << " in " << reason;
+  }
+}
+
 TEST(PolicyRunnerInputAges, FindsTheMostSevereInputOlderThanItsMaxAge)
 {
   using policy_framework::InputStamp;
@@ -513,9 +533,10 @@ TEST(PolicyRunnerInputAges, FindsTheMostSevereInputOlderThanItsMaxAge)
     {"never", 0.0, false, false, 0.0, 0.1, FaultReaction::ERROR},  // nothing received yet
     {"unlimited", 1.0, false, false, 1.0, 0.0, FaultReaction::ERROR},  // no max_age
   };
-  EXPECT_FALSE(PolicyRunner::stale_input(stamps, 9.2).has_value());
-  EXPECT_EQ(PolicyRunner::stale_input(stamps, 10.0), 0U);  // a only
-  EXPECT_EQ(PolicyRunner::stale_input(stamps, 10.6), 1U);  // a and b: b is more severe
+  std::vector<size_t> stale;
+  EXPECT_FALSE(PolicyRunner::stale_inputs(stamps, 9.2, stale).has_value());
+  EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.0, stale), 0U);  // a only
+  EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.6, stale), 1U);  // a and b: b is more severe
 }
 
 TEST(PolicyRunnerReaction, AnUndeclaredReactionOfAVerdictIsAnError)
@@ -766,6 +787,37 @@ TEST_F(RunnerSafetyTest, LogsACheckFailingAgainAfterAReset)
   ASSERT_TRUE(runner.apply_safety_reset());
   runner.update_safety(0.0, 1.0);  // still failing: latched again, and said so
   EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_ERROR, "hot: "), 2u);
+}
+
+TEST_F(SafetyStatusTest, NamesEveryJointOutsideItsLimitsAndFollowsWhichOnes)
+{
+  auto params = runner_params("/runner_status_joints");
+  params.push_back({"safety.joint_position_limits", true});
+  params.push_back({"safety.joint_position_on_fault", "neutral_commands"});
+  std::ifstream f(TEST_URDF);
+  std::stringstream urdf;
+  urdf << f.rdbuf();
+  configure(params, urdf.str());
+  subscribe();
+  LogCapture log;
+  set("j1/position", 4.0);  // limits [-3.2, 3.2]
+  set("j2/position", 0.0);
+  update(0.0, 1.0);
+  ASSERT_EQ(last(), (Statuses{{"joint_position_limits", "neutral_commands"}}));
+  EXPECT_NE(back().statuses[0].reason.find("j1"), std::string::npos);
+  EXPECT_EQ(back().statuses[0].reason.find("j2"), std::string::npos);
+
+  set("j2/position", -4.0);  // a second joint: the reason names both, logged and published
+  update(0.0, 1.0);
+  ASSERT_EQ(back().statuses.size(), 1u);
+  EXPECT_NE(back().statuses[0].reason.find("j1"), std::string::npos);
+  EXPECT_NE(back().statuses[0].reason.find("j2"), std::string::npos);
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_WARN, "j2"), 1u);
+
+  const auto published = received.size();
+  set("j2/position", -4.1);  // only a value changes: nothing new
+  update(0.0, 1.0);
+  EXPECT_EQ(received.size(), published);
 }
 
 TEST_F(SafetyStatusTest, ASafetyResetClearsTheCauseOfAStopOnceItsCheckPasses)
