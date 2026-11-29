@@ -454,6 +454,10 @@ too fast is better stopped at once. The reactions, from the most control kept to
    * - Reaction
      - ``PdEffortExecutor``
      - ``ReferenceInterfaceExecutor``
+   * - ``LOG``
+     - nothing: the fault is logged and listed on ``~/safety_status`` while it lasts (see
+       `Trying a check: log`_)
+     - same
    * - ``NEUTRAL_COMMANDS``
      - the policy keeps running and the executors keep following it, with neutral user
        commands, e.g. zero velocity (see `The safety entry`_)
@@ -474,7 +478,8 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - same
 
 On every cycle the runner runs every check, takes the most severe reaction among the failing
-ones, and applies it; only neutral commands recover by themselves:
+ones, and applies it; only ``log`` and neutral commands recover by themselves (``log``, the
+least severe, is left out of the diagram: it changes nothing):
 
 .. graphviz::
 
@@ -495,6 +500,43 @@ ones, and applies it; only neutral commands recover by themselves:
      latched -> ok [label="deactivate and\nactivate", style=dashed];
    }
 
+Trying a check: ``log``
+~~~~~~~~~~~~~~~~~~~~~~~
+
+A new check, or new limits, can be wrong: a threshold too tight stops the robot in the middle
+of a walk. With ``on_fault: log`` a check runs as usual but nothing is done when it fails:
+
+- the fault is listed on ``~/safety_status`` with the reaction ``log`` and leaves once the
+  check passes again; a warning is logged when the reaction in effect becomes ``log``;
+- nothing is latched and nothing needs a reset: the policy keeps running with the user's
+  commands, and the executors keep following it;
+- any other failing check wins over it, as the least severe reaction.
+
+Once the check fires only when it should, give it a reaction that acts. Every check left on
+``log`` is named in a warning at configuration, so that one does not stay on a robot by
+mistake. Two checks on the same entry with different limits give a warning before a stop:
+
+.. code-block:: yaml
+
+   safety_checks: [warm, hot]
+   warm:
+     type: policy_framework/StateBoundsCheck
+     prefixes: [leg_left_1_joint]
+     interfaces: [temperature]
+     temperature: {max: 70.0}
+     on_fault: log
+   hot:
+     type: policy_framework/StateBoundsCheck
+     prefixes: [leg_left_1_joint]
+     interfaces: [temperature]
+     temperature: {max: 85.0}
+     on_fault: damp
+
+``log`` is accepted by the ``safety_checks`` plugins, ``safety.tilt_on_fault`` and
+``safety.joint_position_on_fault``. It is refused where the policy would keep acting on bad
+data: a failed step (``on_policy_failure``) and stale inputs (``<source>.max_age_on_fault``,
+``safety.input_age_on_fault``, a term's ``max_age_on_fault``).
+
 Following faults from outside
 -----------------------------
 
@@ -505,7 +547,8 @@ as it happens. Each entry names what failed (a ``safety_checks`` name, a source 
 ``policy_failure``), with its own reaction and the logged reason; the message adds the
 reaction in effect, the most severe one, empty when every check passes.
 
-It follows the diagram above: a ``neutral_commands`` entry leaves when its check passes again,
+It follows the diagram above: a ``log`` or ``neutral_commands`` entry leaves when its check
+passes again,
 an entry with a latched reaction stays until the host is reactivated or its safety is reset,
 also once its check passes, so that the cause of the stop stays visible. The topic is latched
 (transient local, depth 1) and published on changes only: an entry appearing or leaving, or its
@@ -646,10 +689,11 @@ after each successful step, before its commands are applied. A failed policy ste
 too: a stage that fails, including a model that answers a non-finite value (NaN or infinity)
 as a diverged one does, whose values therefore never reach the commands. Its reaction is
 ``on_policy_failure`` (default ``error``; ``hold``, ``damp`` or ``safe``
-otherwise, but not ``neutral_commands``: the policy itself failed, it cannot keep running).
+otherwise, but not ``log`` or ``neutral_commands``: the policy itself failed, it cannot keep
+running).
 Unreadable state interfaces in the controller still return an error.
 
-- ``policy_node`` does not own the hardware: every latched reaction (anything but
+- ``policy_node`` does not own the hardware: every latched reaction (anything but ``log`` and
   ``neutral_commands``) stops the commands until the node is reactivated or its safety is reset
   (`Resetting the safety`_); neutral commands keep the policy running.
 - ``PolicyController`` refuses, while configuring, a reaction of the configuration that one
