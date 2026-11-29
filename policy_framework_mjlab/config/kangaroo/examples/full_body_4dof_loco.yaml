@@ -11,8 +11,8 @@
 #
 # Each policy starts from the settings of its task in config/kangaroo/policies.yaml, gets the
 # model_path of `model` (<task>/<version> under <models_dir>/<robot_type>), then its own keys on
-# top. Names are free. The first policy must be a loco one: it is active at start and every
-# imitation returns to it after its max_steps, the frame count of its motion, e.g.:
+# top. Names are free. The first policy must be a loco one: it is active at start. An
+# imitation returns to the policy it interrupted after its max_steps, the frame count of its motion, e.g.:
 #
 #   imitation_v30:
 #     model: imitation/v30
