@@ -64,7 +64,7 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
  * metadata, the same for every term: the
  * input size divided by the single observation size. As mjlab's CircularBuffer does, the first step after
  * clear() (first activation, host restart) back-fills the whole history with the current
- * value. The history is kept when the policy is switched away and back (reset() only) and,
+ * value. The history is kept when the policy is switched away and back (activate() only) and,
  * like pal_policy_deployer, keeps following the robot while another policy is active
  * (observe()), so the policy resumes with the real recent past. Back-filling a single frame
  * of a dynamic state instead (e.g. a jump landing) made history-3 policies fall in simulation.
@@ -81,8 +81,8 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
  * command fed back from the outputs derive from the previous observation, so they have its
  * stamp (the oldest of its other terms; 0 before the first step after clear()).
  *
- * If the model has a `time_step` input it receives the number of steps since reset(); the
- * motion command is re-seeded from the robot state after reset().
+ * If the model has a `time_step` input it receives the number of steps since activate(); the
+ * motion command is re-seeded from the robot state after activate().
  *
  * Parameters (under `<policy>.`): `imu_name` (default `imu`), `imu_frame`, `velocity_command_name`
  * (default `cmd_vel`), `odometry_name` (default `odom`), `observation_input` (default `obs`).
@@ -95,7 +95,7 @@ public:
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     policy_framework::DataStore & state) override;
   void clear() override;
-  void reset() override;
+  void activate() override;
   bool compute(
     const policy_framework::DataStore & state, const policy_framework::TensorMap & last_outputs,
     policy_framework::TensorMap & inputs) override;
@@ -133,7 +133,7 @@ private:
   bool history_filled_ = false;
   policy_framework::InputStamps stamps_;
   double prev_obs_stamp_ = 0.0;  ///< Oldest input stamp of the previous step, 0 after clear().
-  int step_ = 0;  ///< Steps since reset().
+  int step_ = 0;  ///< Steps since activate().
 };
 
 }  // namespace policy_framework_mjlab

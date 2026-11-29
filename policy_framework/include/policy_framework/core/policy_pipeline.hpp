@@ -45,7 +45,7 @@ struct Policy
  *
  * Switching is requested from any thread with request_switch() and applied at the beginning
  * of the next step(), so a cycle never mixes two policies. On activation the policy's
- * preprocessor and postprocessor are reset(). A policy keeps its memory (previous outputs,
+ * preprocessor and postprocessor are activate()d. A policy keeps its memory (previous outputs,
  * preprocessor history) across a switch away and back, like pal_policy_deployer; it is only
  * cleared (outputs zeroed, Preprocessor::clear()) before its first activation and after
  * restart(). While a policy is not active its preprocessor observe()s every step instead, so

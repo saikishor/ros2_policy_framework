@@ -49,7 +49,7 @@ public:
    *        compute(). Reset per-activation state here (e.g. a motion time step); state that
    *        should survive a switch away and back (e.g. history) belongs to clear().
    */
-  virtual void reset() {}
+  virtual void activate() {}
   /**
    * @brief Fill the model inputs. Called from the control cycle.
    * @param state Latest values of all inputs.

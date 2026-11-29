@@ -145,7 +145,7 @@ public:
 };
 
 /// Motion command: the `joint_pos`, `joint_vel` outputs of the previous step; the robot's joint
-/// positions and velocities on the first step after reset(), to start the motion from there.
+/// positions and velocities on the first step after activate(), to start the motion from there.
 class MotionCommandTerm : public StateTerm
 {
 public:
@@ -166,7 +166,7 @@ public:
     }
     return StateTerm::configure(ctx, model, state);
   }
-  void reset() override {first_ = true;}
+  void activate() override {first_ = true;}
   double compute(const DataStore & state, const TensorMap & last_outputs, float * out) override
   {
     if (std::exchange(first_, false)) {return StateTerm::compute(state, last_outputs, out);}
@@ -357,10 +357,10 @@ void MjlabPreprocessor::clear()
   prev_obs_stamp_ = 0.0;
 }
 
-void MjlabPreprocessor::reset()
+void MjlabPreprocessor::activate()
 {
   step_ = 0;
-  for (auto & t : terms_) {t.term->reset();}
+  for (auto & t : terms_) {t.term->activate();}
 }
 
 bool MjlabPreprocessor::ready(const DataStore & state) const

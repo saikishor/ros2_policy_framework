@@ -65,7 +65,7 @@ class FakePreprocessor : public policy_framework::Preprocessor
 {
 public:
   void configure(const PluginContext &, const ModelInfo &, DataStore &) override {}
-  void reset() override {++resets;}
+  void activate() override {++activations;}
   void clear() override {++clears;}
   void observe(const DataStore &, const TensorMap &) override {++observations;}
   bool compute(const DataStore &, const TensorMap & last, TensorMap & in) override
@@ -77,7 +77,7 @@ public:
   const policy_framework::InputStamps & input_stamps() const override {return stamps;}
   bool ready = true;
   policy_framework::InputStamps stamps;
-  int resets = 0;
+  int activations = 0;
   int clears = 0;
   int observations = 0;
 };
@@ -142,7 +142,7 @@ TEST_F(PolicyPipelineTest, StepRunsStagesAndFeedsBackPreviousOutputs)
   EXPECT_DOUBLE_EQ(cmd(), 1.0);
   ASSERT_EQ(pipeline.step(state, commands), PolicyPipeline::Status::OK);
   EXPECT_DOUBLE_EQ(cmd(), 2.0);
-  EXPECT_EQ(a.pre->resets, 1);  // activated once
+  EXPECT_EQ(a.pre->activations, 1);  // activated once
   EXPECT_EQ(a.pre->clears, 1);  // first start is from scratch
 }
 
@@ -264,7 +264,7 @@ TEST_F(PolicyPipelineTest, SwitchIsAppliedOnNextStepAndKeepsThePolicyMemory)
   pipeline.step(state, commands);
   EXPECT_EQ(pipeline.active_policy(), "b");
   EXPECT_DOUBLE_EQ(cmd(), 10.0);  // b never ran: zero outputs
-  EXPECT_EQ(b.pre->resets, 1);
+  EXPECT_EQ(b.pre->activations, 1);
   EXPECT_EQ(b.pre->clears, 1);  // first activation of b
 
   // Switching back activates 'a' again (reset) but keeps its memory: it continues from its
@@ -272,7 +272,7 @@ TEST_F(PolicyPipelineTest, SwitchIsAppliedOnNextStepAndKeepsThePolicyMemory)
   ASSERT_TRUE(pipeline.request_switch("a", msg));
   pipeline.step(state, commands);
   EXPECT_DOUBLE_EQ(cmd(), 3.0);
-  EXPECT_EQ(a.pre->resets, 2);
+  EXPECT_EQ(a.pre->activations, 2);
   EXPECT_EQ(a.pre->clears, 1);
 }
 

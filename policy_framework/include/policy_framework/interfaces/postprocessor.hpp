@@ -40,7 +40,7 @@ public:
   virtual void configure(
     const PluginContext & ctx, const ModelInfo & model, DataStore & commands) = 0;
   /// Called from the control cycle whenever the policy becomes active. Must be real-time safe.
-  virtual void reset() {}
+  virtual void activate() {}
 
   /**
    * @brief Write the commands that are already known before the first step, e.g. the policy's

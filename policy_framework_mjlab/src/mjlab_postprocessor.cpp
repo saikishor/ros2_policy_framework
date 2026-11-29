@@ -232,7 +232,7 @@ MjlabPostprocessor::~MjlabPostprocessor()
   if (gains_sender_) {gains_sender_->cancel(&gains_request_);}
 }
 
-void MjlabPostprocessor::reset()
+void MjlabPostprocessor::activate()
 {
   if (gains_sender_) {gains_sender_->request(&gains_request_);}
 }

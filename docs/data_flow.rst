@@ -69,7 +69,7 @@ One step
      kin [label="2. Kinematics\n(if enabled)"];
      safety [label="3. Safety checks\nmonitor + SafetyCheck plugins", fillcolor="#fff6d9"];
      fault [label="Fault reaction\n(see Safety)", fillcolor="#fde8e8"];
-     start [label="Start of the step\napply a pending switch, clear / reset\nthe active policy, other policies observe()", fillcolor="#f2f2f2"];
+     start [label="Start of the step\napply a pending switch, clear / activate\nthe active policy, other policies observe()", fillcolor="#f2f2f2"];
      pre [label="4. Preprocessor\nobservation terms + history"];
      wait [label="Waiting for data:\nnothing sent this step", shape=plaintext, fillcolor=none];
      inf [label="5. Inference\nmodel(obs) = actions"];
@@ -100,7 +100,7 @@ One step
    latched, the policy is not stepped: the node sends nothing, the controller's executors
    apply the reaction.
 #. **Preprocessor.** First, a pending policy switch is applied, the active policy is cleared
-   or reset if needed, and every other policy *observes* the state to keep its history
+   or activated if needed, and every other policy *observes* the state to keep its history
    current (:doc:`policies`). Then the active preprocessor reads the state store and fills the
    model's input tensors. This is where
    the observation is built: each observation term computes its current value, and the
