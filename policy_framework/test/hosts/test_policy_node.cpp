@@ -222,6 +222,16 @@ TEST(PolicyNode, KeepsSendingCommandsWithNeutralCommands)
   node->deactivate();
 }
 
+TEST(PolicyNode, KeepsSendingCommandsWithLog)
+{
+  auto node = make_checked_node("log");
+  ASSERT_EQ(node->configure().id(), State::PRIMARY_STATE_INACTIVE);
+  ASSERT_EQ(node->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  CommandCounter counter(node);
+  EXPECT_GT(counter.run(20.0, 500), 0);  // only flagged
+  node->deactivate();
+}
+
 TEST(PolicyNode, ActiveNodePublishesCommandsComputedFromTopics)
 {
   auto node = make_node({});

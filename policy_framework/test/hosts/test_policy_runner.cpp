@@ -379,6 +379,44 @@ TEST_F(RunnerSafetyTest, NeutralCommandsLiftOnceTheCheckPassesAgain)
   EXPECT_DOUBLE_EQ(neutral(), 0.0);
 }
 
+TEST_F(RunnerSafetyTest, LogOnlyFlagsAFailingCheckAndClearsOnceItPasses)
+{
+  configure(safety_params("/runner_safety_log", "log", "error"));
+  set("j1/temperature", 85.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::LOG);
+  EXPECT_DOUBLE_EQ(neutral(), 0.0);  // user commands are still followed
+  set("j1/temperature", 70.0);
+  EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());  // not latched
+}
+
+TEST_F(RunnerSafetyTest, AnyOtherReactionWinsOverLog)
+{
+  configure(safety_params("/runner_safety_log_neutral", "log", "neutral_commands"));
+  set("j1/temperature", 85.0);
+  set("j1/error_code", 1.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::NEUTRAL_COMMANDS);
+
+  configure(safety_params("/runner_safety_log_safe", "log", "safe"));
+  set("j1/temperature", 85.0);
+  set("j1/error_code", 1.0);
+  EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::SAFE);
+}
+
+TEST_F(RunnerSafetyTest, RejectsLogWhereThePolicyWouldActOnBadData)
+{
+  // A failed step or a stale input: logging alone would keep commanding from bad data.
+  for (const auto & [name, value] : std::vector<std::pair<std::string, std::string>>{
+      {"on_policy_failure", "log"}, {"js.max_age_on_fault", "log"},
+      {"safety.input_age_on_fault", "log"}})
+  {
+    auto params = runner_params("/runner_safety_log_refused");
+    params.push_back({"js.max_age", 0.2});
+    params.push_back({"safety.max_input_age", 0.2});
+    params.push_back({name, value});
+    EXPECT_ANY_THROW(configure(params)) << name;
+  }
+}
+
 TEST_F(RunnerSafetyTest, OtherReactionsAreLatchedUntilRestarted)
 {
   configure(safety_params("/runner_safety_latch", "damp", "error"));
@@ -590,6 +628,21 @@ TEST_F(SafetyStatusTest, ListsEveryFailingCheckAndKeepsTheCauseOfAStopUntilResta
   EXPECT_EQ(last(), (Statuses{{"errors", "safe"}}));
 
   runner.restart();
+  update(0.0, 1.0);
+  EXPECT_EQ(back().reaction, "");
+  EXPECT_EQ(last(), Statuses{});
+}
+
+TEST_F(SafetyStatusTest, ListsALoggedCheckWhileItFails)
+{
+  configure(safety_params("/runner_status_log", "log", "error"));
+  subscribe();
+  update(0.0, 1.0);
+  set("j1/temperature", 85.0);
+  update(0.0, 1.0);
+  EXPECT_EQ(back().reaction, "log");
+  EXPECT_EQ(last(), (Statuses{{"hot", "log"}}));
+  set("j1/temperature", 70.0);
   update(0.0, 1.0);
   EXPECT_EQ(back().reaction, "");
   EXPECT_EQ(last(), Statuses{});

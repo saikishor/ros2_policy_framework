@@ -719,6 +719,15 @@ TEST_F(ControllerSafetyTest, NeutralCommandsKeepFollowingThePolicy)
   EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));
 }
 
+TEST_F(ControllerSafetyTest, LogKeepsFollowingThePolicy)
+{
+  init_checked("log");
+  start();
+  set_state("j1/velocity", 20.0);
+  EXPECT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));
+}
+
 TEST_F(ControllerSafetyTest, AFailedStepUsesOnPolicyFailure)
 {
   init_checked("error", {
