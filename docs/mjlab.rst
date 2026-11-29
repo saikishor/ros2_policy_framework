@@ -10,7 +10,7 @@ a directory holding it (its first ``.onnx`` file is used).
 .. graphviz::
 
    digraph mjlab {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      onnx [label="ONNX file\nnetwork + metadata", shape=note, fillcolor="#fff6d9"];

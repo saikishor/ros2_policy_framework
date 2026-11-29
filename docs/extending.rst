@@ -11,7 +11,7 @@ Which plugin to write
 .. graphviz::
 
    digraph which_plugin {
-     rankdir=TB;
+     rankdir=LR;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      q1 [label="What do you need?", shape=diamond, fillcolor="#fff6d9"];
@@ -80,7 +80,7 @@ The life of a plugin
 .. graphviz::
 
    digraph plugin_life {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      configure [label="configure()\nread parameters,\nregister entries,\nallocate", fillcolor="#fff6d9"];

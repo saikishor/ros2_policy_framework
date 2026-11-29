@@ -12,7 +12,7 @@ From activation to deactivation
 .. graphviz::
 
    digraph lifecycle {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      start [shape=point];
@@ -115,7 +115,7 @@ balancing:
 .. graphviz::
 
    digraph gate {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      user [label="User command\n(velocity, motion reference)", shape=plaintext, fillcolor=none];
@@ -487,7 +487,7 @@ diagram: it changes nothing):
 .. graphviz::
 
    digraph reactions {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      start [shape=point];

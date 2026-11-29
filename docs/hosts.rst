@@ -15,7 +15,7 @@ Standalone node
 .. graphviz::
 
    digraph node_host {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      topics [label="Topics\n/joint_states, /imu, /cmd_vel", shape=plaintext, fillcolor=none];
@@ -63,7 +63,7 @@ in the control loop.
 .. graphviz::
 
    digraph controller_host {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      hw_in [label="State interfaces\n(joints, IMU)", shape=plaintext, fillcolor=none];
@@ -167,7 +167,7 @@ With ``async_inference`` a policy step is spread over several updates:
 .. graphviz::
 
    digraph async_inference {
-     rankdir=LR;
+     rankdir=TB;
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      subgraph cluster_rt {
