@@ -325,8 +325,10 @@ private:
     const std::string & robot_description);
   /// Escalate latched_ to @p reaction, never back.
   void escalate(FaultReaction reaction);
-  /// Log a change of the reaction in effect, caused by @p reason.
-  void report(std::optional<FaultReaction> effective, const std::string & reason);
+  /// Log every check that starts failing (or changes its reaction) with its reason, then a change
+  /// of the reaction in effect @p effective. Before publish_status(), whose published slots tell
+  /// what was already logged.
+  void report(std::optional<FaultReaction> effective);
   /// Reset every check, lift neutral commands and forget the latched reaction.
   void clear_safety();
   /**
@@ -369,7 +371,6 @@ private:
   std::atomic<bool> reset_requested_{false};
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_service_;
   std::optional<FaultReaction> reported_;  ///< Reaction in effect when last logged.
-  std::string reason_;        ///< Of the most severe failing check of the current cycle.
   std::string check_reason_;  ///< Written by a failing check.
 
   /// A possible cause of a fault, a `~/safety_status` entry while it fails.

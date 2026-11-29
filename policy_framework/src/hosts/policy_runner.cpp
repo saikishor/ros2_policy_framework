@@ -288,7 +288,6 @@ void PolicyRunner::configure_safety(
     policy_safety_.push_back(std::move(p));
   }
   // Reserved now, so that a failing check does not allocate for its reason in most cases.
-  reason_.reserve(256);
   check_reason_.reserve(256);
 
   fault_slots_.clear();
@@ -332,8 +331,10 @@ void PolicyRunner::clear_safety()
   latched_.reset();
   reported_.reset();
   for (auto & c : checks_) {c.check->reset();}
-  // Published by the next update_safety().
+  // Published by the next update_safety(). Forgetting what was published also logs again a
+  // check that is still failing (see report()).
   for (auto & f : fault_slots_) {f.reaction.reset();}
+  published_slots_.assign(fault_slots_.size(), std::nullopt);
 }
 
 bool PolicyRunner::apply_safety_reset()
@@ -400,28 +401,18 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
     if (set_fault(slot, v ? std::optional{reaction} : std::nullopt)) {
       fault_slots_[slot].reason = v->describe();
     }
-    if (v && (!worst || reaction > *worst)) {
-      worst = reaction;
-      reason_ = v->describe();
-    }
+    if (v && (!worst || reaction > *worst)) {worst = reaction;}
   }
   for (size_t i = 0; i < source_ages_.size(); ++i) {
     const auto & s = source_ages_[i];
     const double received = s.source->receive_time();
     // Nothing received yet: the policy waits for it, this is not a fault.
     const bool stale = received > 0.0 && now - received > s.max_age;
-    const bool new_fault = set_fault(source_slots_ + i, stale ? std::optional{s.on_fault} :
-        std::nullopt);
-    if (!stale) {continue;}
-    const bool most_severe = !worst || s.on_fault > *worst;
-    if (!most_severe && !new_fault) {continue;}
-    const auto reason = fmt::format(
-      "source '{}': no message for {} s, above its max_age", s.name, now - received);
-    if (new_fault) {fault_slots_[source_slots_ + i].reason = reason;}
-    if (most_severe) {
-      worst = s.on_fault;
-      reason_ = reason;
+    if (set_fault(source_slots_ + i, stale ? std::optional{s.on_fault} : std::nullopt)) {
+      fault_slots_[source_slots_ + i].reason = fmt::format(
+        "source '{}': no message for {} s, above its max_age", s.name, now - received);
     }
+    if (stale && (!worst || s.on_fault > *worst)) {worst = s.on_fault;}
   }
   // Every check runs, also after a failing one: the most severe reaction wins.
   for (size_t i = 0; i < checks_.size(); ++i) {
@@ -447,17 +438,14 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
     if (set_fault(check_slots_ + i, r)) {
       fault_slots_[check_slots_ + i].reason.assign(c.name).append(": ").append(check_reason_);
     }
-    if (!worst || r > *worst) {
-      worst = r;
-      reason_ = fmt::format("{}: {}", c.name, check_reason_);
-    }
+    if (!worst || r > *worst) {worst = r;}
   }
   if (worst && is_stop(*worst)) {
     escalate(*worst);
   }
   set_neutral_commands(!latched_ && worst == FaultReaction::NEUTRAL_COMMANDS, now);
   const auto effective = latched_ ? latched_ : worst;
-  report(effective, reason_);
+  report(effective);
   publish_status();
   return effective;
 }
@@ -486,7 +474,7 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
       "input '{}' of policy '{}': no message for {} s, above its max_age", s.name,
       pipeline_->active_policy(), now - s.receive_time);
     if (set_fault(input_slot_, s.max_age_on_fault)) {fault_slots_[input_slot_].reason = reason;}
-    report(latched_, reason);
+    report(latched_);
   }
   publish_status();
   return latched_;
@@ -498,7 +486,7 @@ FaultReaction PolicyRunner::policy_failure(const std::string & reason)
   if (set_fault(failure_slot_, policy_failure_reaction_)) {
     fault_slots_[failure_slot_].reason = reason;
   }
-  report(latched_, reason);
+  report(latched_);
   publish_status();
   return *latched_;
 }
@@ -508,16 +496,33 @@ void PolicyRunner::escalate(FaultReaction reaction)
   if (!latched_ || reaction > *latched_) {latched_ = reaction;}
 }
 
-void PolicyRunner::report(std::optional<FaultReaction> effective, const std::string & reason)
+void PolicyRunner::report(std::optional<FaultReaction> effective)
 {
   // ponytail: logs from the control cycle on changes only (rare), like step(); not real-time
   // safe.
+  // Every check that starts failing, or whose reaction changes, also one milder than the
+  // reaction in effect. published_slots_ is what was logged: publish_status() follows.
+  for (size_t i = 0; i < fault_slots_.size(); ++i) {
+    const auto & f = fault_slots_[i];
+    if (!f.reaction || f.reaction == published_slots_[i]) {continue;}
+    if (is_stop(*f.reaction)) {
+      RCLCPP_ERROR(
+        logger_, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
+        to_string(*f.reaction));
+    } else {
+      RCLCPP_WARN(
+        logger_, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
+        to_string(*f.reaction));
+    }
+  }
   if (effective == reported_) {return;}
-  if (effective == FaultReaction::LOG) {
-    // Nothing is done: a warning, so that it is not mistaken for a handled fault.
-    RCLCPP_WARN(logger_, "Safety: %s, reaction: log (nothing done)", reason.c_str());
+  if (effective && is_stop(*effective)) {
+    RCLCPP_ERROR(logger_, "Safety: reaction in effect: %s", to_string(*effective));
   } else if (effective) {
-    RCLCPP_ERROR(logger_, "Safety: %s, reaction: %s", reason.c_str(), to_string(*effective));
+    // Nothing is stopped: a warning, so that `log` is not mistaken for a handled fault.
+    RCLCPP_WARN(
+      logger_, "Safety: reaction in effect: %s%s", to_string(*effective),
+      *effective == FaultReaction::LOG ? ", nothing done" : "");
   } else {
     RCLCPP_INFO(logger_, "Safety: every check passes again");
   }
