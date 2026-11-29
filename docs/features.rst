@@ -83,9 +83,12 @@ Safety built in
   (absolute and incremental joint positions disagreeing), ``StateValueCheck`` (fault codes,
   such as an actuator mode in error or a false ``is_safe``), and your own ``SafetyCheck``
   plugins. ``MockSafetyCheck`` injects faults from a topic to test how the robot reacts.
-- **A reaction per check**: ``neutral_commands``, ``hold``, ``damp``, ``safe`` or ``error``.
+- **A reaction per check**: ``log``, ``neutral_commands``, ``hold``, ``damp``, ``safe`` or
+  ``error``.
   Every check states its own, and a reaction an executor cannot apply is refused while
   configuring. On ``error`` the controller manager activates the ``fallback_controllers``.
+- **Try a check first**: with ``log`` a failing check is only logged and listed on
+  ``~/safety_status``, to tune it on the robot before it acts.
 - **Reset the safety** with the ``reset_safety`` service: a latched ``hold``, ``damp`` or
   ``safe``, or a persisting ``neutral_commands``, clears once the cause is gone, without
   reactivating the host.
