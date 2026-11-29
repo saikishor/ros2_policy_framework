@@ -329,7 +329,7 @@ controller_interface::return_type PolicyController::react(FaultReaction reaction
 void PolicyController::start_over()
 {
   policy_ready_ = false;
-  hold_start_ = true;
+  initial_start_ = true;
   // A step triggered before the fault may still finish: its result is never collected.
   inference_pending_ = false;
   // The last step's observation is as old as the fault: it would fail max_input_age at once.
@@ -482,10 +482,10 @@ controller_interface::return_type PolicyController::update_items(
     if (policy_ready_) {
       executors_[k]->write(runner_->commands(), state, values_[k]);
     } else {
-      executors_[k]->write_initial(runner_->commands(), state, values_[k], hold_start_);
+      executors_[k]->write_initial(runner_->commands(), state, values_[k], initial_start_);
     }
   }
-  hold_start_ = false;
+  initial_start_ = false;
   apply_values();
   update_timing_.executors_time_us = elapsed_us(item_start);
   return controller_interface::return_type::OK;

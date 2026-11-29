@@ -192,7 +192,7 @@ private:
   std::vector<std::vector<double>> values_;           ///< Per executor, one per interface.
   std::vector<std::vector<size_t>> loaned_command_;   ///< Per executor, loaned interface index.
   bool policy_ready_ = false;  ///< The policy produced commands since activation.
-  bool hold_start_ = true;     ///< No update since activation yet.
+  bool initial_start_ = true;     ///< No update since activation yet.
   unsigned int max_failed_reads_ = 5;
   unsigned int failed_reads_ = 0;  ///< Consecutive updates with an unreadable state interface.
   Timing timing_;
