@@ -253,6 +253,13 @@ protected:
   {
     runner.state().set(runner.state().index(name), v, 1.0);
   }
+  void upside_down()
+  {
+    set("imu/orientation.x", 1.0);
+    set("imu/orientation.y", 0.0);
+    set("imu/orientation.z", 0.0);
+    set("imu/orientation.w", 0.0);
+  }
   double neutral()
   {
     return runner.state().get(runner.state().index(policy_framework::kNeutralCommandsEntry));
@@ -533,6 +540,26 @@ TEST_F(RunnerSafetyTest, RunsTheMonitorWithItsOwnReactions)
   EXPECT_EQ(runner.update_safety(9.7, 10.0), FaultReaction::SAFE);
 }
 
+// Tilt, checked first by the monitor, with the milder reaction; the input age with a stop.
+std::vector<rclcpp::Parameter> two_monitor_checks(const std::string & topic)
+{
+  auto params = runner_params(topic);
+  params.push_back({"safety.max_tilt", 0.5});
+  params.push_back({"safety.imu", "imu"});
+  params.push_back({"safety.tilt_on_fault", "neutral_commands"});
+  params.push_back({"safety.max_input_age", 0.2});
+  params.push_back({"safety.input_age_on_fault", "safe"});
+  return params;
+}
+
+TEST_F(RunnerSafetyTest, RunsEveryMonitorCheckAndTheMostSevereWins)
+{
+  configure(two_monitor_checks("/runner_safety_monitor_all"));
+  upside_down();
+  EXPECT_EQ(runner.update_safety(9.9, 10.0), FaultReaction::NEUTRAL_COMMANDS);
+  EXPECT_EQ(runner.update_safety(9.7, 10.0), FaultReaction::SAFE);  // both fail
+}
+
 TEST_F(RunnerSafetyTest, FaultsWhenASourceStopsReceivingForLongerThanItsMaxAge)
 {
   auto params = runner_params("/runner_safety_max_age");
@@ -646,6 +673,31 @@ TEST_F(SafetyStatusTest, ListsALoggedCheckWhileItFails)
   update(0.0, 1.0);
   EXPECT_EQ(back().reaction, "");
   EXPECT_EQ(last(), Statuses{});
+}
+
+TEST_F(SafetyStatusTest, ListsEveryFailingMonitorCheckWithItsOwnReactionAndReason)
+{
+  configure(two_monitor_checks("/runner_status_monitor_all"));
+  subscribe();
+  upside_down();
+  update(9.7, 10.0);  // both fail
+  EXPECT_EQ(back().reaction, "safe");
+  EXPECT_EQ(last(), (Statuses{{"tilt", "neutral_commands"}, {"max_input_age", "safe"}}));
+  ASSERT_EQ(back().statuses.size(), 2u);
+  EXPECT_NE(back().statuses[0].reason.find("tilt"), std::string::npos);
+  EXPECT_NE(back().statuses[1].reason.find("old"), std::string::npos);
+}
+
+TEST_F(SafetyStatusTest, AMilderCheckFailingWhileAStopIsLatchedIsListedToo)
+{
+  configure(safety_params("/runner_status_milder", "log", "safe"));
+  subscribe();
+  set("j1/error_code", 1.0);
+  update(0.0, 1.0);
+  set("j1/temperature", 85.0);
+  update(0.0, 1.0);
+  EXPECT_EQ(back().reaction, "safe");
+  EXPECT_EQ(last(), (Statuses{{"hot", "log"}, {"errors", "safe"}}));
 }
 
 TEST_F(SafetyStatusTest, ASafetyResetClearsTheCauseOfAStopOnceItsCheckPasses)
