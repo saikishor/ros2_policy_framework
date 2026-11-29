@@ -133,7 +133,7 @@ void PdEffortExecutor::write(
   }
 }
 
-void PdEffortExecutor::hold(
+void PdEffortExecutor::write_initial(
   const DataStore & commands, const DataStore & state, std::vector<double> & values, bool start)
 {
   for (size_t i = 0; i < joints_.size(); ++i) {
@@ -160,8 +160,8 @@ void PdEffortExecutor::fault(
 {
   switch (reaction) {
     case FaultReaction::HOLD:
-      hold(commands, state, values, start);
-      // hold() leaves a joint it cannot compute unchanged; after a fault that would keep the
+      write_initial(commands, state, values, start);
+      // write_initial() leaves a joint it cannot compute unchanged; after a fault that would keep the
       // last effort of the policy applied.
       for (auto & v : values) {
         if (std::isnan(v)) {v = 0.0;}

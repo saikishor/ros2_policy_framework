@@ -109,7 +109,7 @@ in the control loop.
   executors run on every update; the policy and the topic sources only every
   ``update_rate / policy_rate`` updates.
 - **Hold until ready.** From activation until the first step returns commands, the
-  executors ``hold()`` the robot instead of following the command store, which may still hold
+  executors hold the robot (``write_initial()``) instead of following the command store, which may still hold
   the previous activation's references.
 - **Safety.** The safety checks run on every update, before the policy. While a reaction is
   latched the policy is neither stepped nor followed: the executors write their fault

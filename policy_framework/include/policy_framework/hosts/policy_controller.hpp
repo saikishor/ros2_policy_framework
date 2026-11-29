@@ -66,7 +66,7 @@ namespace policy_framework
  *
  * Safety: from activation (or a safety reset after a latched stop) until the active policy
  * produced its first commands (it may wait for its inputs, or for its first inference) the
- * executors hold() the robot where it is (PdEffortExecutor: a PD around the position then);
+ * executors write_initial() values that hold the robot where it is (PdEffortExecutor: a PD around the position then);
  * after that, a step waiting for data keeps the last commands applied. On deactivation, when
  * the policy fails, and when a state interface could not be read for more than
  * `max_failed_reads` updates in a row (the previous value is used meanwhile), every executor's
@@ -131,7 +131,7 @@ public:
     double read_sources_time_us = 0.0;  ///< Reading the input sources (policy ticks only).
     double kinematics_time_us = 0.0;    ///< Updating the kinematics from the state.
     double safety_time_us = 0.0;        ///< Evaluating the safety checks.
-    /// The executors computing and writing the command interfaces: write(), hold(), or a
+    /// The executors computing and writing the command interfaces: write(), write_initial(), or a
     /// fault reaction's fault() or safe_values().
     double executors_time_us = 0.0;
   };

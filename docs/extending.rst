@@ -369,7 +369,7 @@ the situations described in the other pages:
      - While configuring: the state entries the executor reads (e.g. the feedback of a PD
        law). They must come from state interfaces: configuration fails if an input source
        provides one.
-   * - ``InterfaceExecutor::hold()``
+   * - ``InterfaceExecutor::write_initial()``
      - Every update from an activation, or a safety reset after a latched stop, until the
        policy's first commands: keep the robot where it is (:doc:`safety`). Use only what
        ``Postprocessor::initial_commands()`` writes, such as gains: after a reset the store
