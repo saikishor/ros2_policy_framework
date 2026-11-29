@@ -74,7 +74,8 @@ Test models and URDF are in `policy_framework/test/fixtures/`.
 One cycle: [controller: state interfaces] → sources → kinematics → safety checks →
 preprocessor → inference → postprocessor → term input ages (`max_age`) → executors. While an
 input was never received the preprocessor skips the step: the node sends nothing, the
-controller keeps the last commands (see Safety). A failing safety check applies its reaction
+controller's executors hold the robot (`write_initial()`) until the first commands, then keep
+the last commands (see Safety). A failing safety check applies its reaction
 (see `docs/safety.rst`); `log` only flags it, and while a stop (`hold`, `damp`, `safe`,
 `error`) is latched the policy is not stepped. A stale term input latches its reaction too, and that step's commands are not
 applied.
@@ -565,7 +566,7 @@ entries, see [#45](https://github.com/saikishor/ros2_policy_framework/issues/45)
   `InterfaceExecutor::write_initial` computes the values that keep the robot still until then.
   `InterfaceExecutor::fault` computes the values of a fault reaction (`HOLD`, `DAMP`, `SAFE`;
   default: the safe values) and `supports_fault_reaction` says which ones the configuration
-  allows (`PolicyController` refuses to configure with one an executor does not support).
+  allows (default: all but `HOLD` and `DAMP`) (`PolicyController` refuses to configure with one an executor does not support).
 - A term that feeds a user command (a velocity command, a motion reference) derives from
   `CommandTerm<Msg>` (below): it handles the `CommandGate` (`safety_entry`, the
   `NEUTRAL_COMMANDS` fault reaction), a `timeout` above zero measured on the receive time (the
