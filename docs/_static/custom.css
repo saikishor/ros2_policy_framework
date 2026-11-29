@@ -1,0 +1,4 @@
+/* The theme caps the page at 800px, which squeezes the diagrams; give them more room. */
+.wy-nav-content { max-width: 1100px; }
+/* A diagram wider than the column scrolls instead of spilling over the page. */
+div.graphviz { overflow-x: auto; }
