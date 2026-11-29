@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -31,6 +33,7 @@
 #include "policy_framework_msgs/srv/list_policies.hpp"
 #include "policy_framework_msgs/srv/switch_policy.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "rcutils/logging.h"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
@@ -698,6 +701,71 @@ TEST_F(SafetyStatusTest, AMilderCheckFailingWhileAStopIsLatchedIsListedToo)
   update(0.0, 1.0);
   EXPECT_EQ(back().reaction, "safe");
   EXPECT_EQ(last(), (Statuses{{"hot", "log"}, {"errors", "safe"}}));
+}
+
+// Messages logged by the runner while an instance lives, with their severity.
+class LogCapture
+{
+public:
+  LogCapture()
+  {
+    lines().clear();
+    previous_ = rcutils_logging_get_output_handler();
+    rcutils_logging_set_output_handler(&LogCapture::handler);
+  }
+  ~LogCapture() {rcutils_logging_set_output_handler(previous_);}
+  static std::vector<std::pair<int, std::string>> & lines()
+  {
+    static std::vector<std::pair<int, std::string>> l;
+    return l;
+  }
+  /// @return How many logged lines contain @p text with the severity @p severity.
+  size_t count(int severity, const std::string & text) const
+  {
+    return static_cast<size_t>(std::count_if(
+      lines().begin(), lines().end(), [&](const auto & l) {
+        return l.first == severity && l.second.find(text) != std::string::npos;
+      }));
+  }
+
+private:
+  static void handler(
+    const rcutils_log_location_t *, int severity, const char *, rcutils_time_point_value_t,
+    const char * format, va_list * args)
+  {
+    char buffer[1024];
+    va_list copy;
+    va_copy(copy, *args);
+    std::vsnprintf(buffer, sizeof(buffer), format, copy);
+    va_end(copy);
+    lines().emplace_back(severity, buffer);
+  }
+  rcutils_logging_output_handler_t previous_;
+};
+
+TEST_F(RunnerSafetyTest, LogsEveryCheckThatStartsFailingOnce)
+{
+  configure(safety_params("/runner_log_every", "log", "safe"));
+  LogCapture log;
+  set("j1/error_code", 1.0);
+  runner.update_safety(0.0, 1.0);
+  set("j1/temperature", 85.0);  // milder than the latched stop
+  runner.update_safety(0.0, 1.0);
+  runner.update_safety(0.0, 1.0);  // still failing: not logged again
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_ERROR, "errors: "), 1u);
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_WARN, "hot: "), 1u);
+}
+
+TEST_F(RunnerSafetyTest, LogsACheckFailingAgainAfterAReset)
+{
+  configure(safety_params("/runner_log_reset", "damp", "error"));
+  LogCapture log;
+  set("j1/temperature", 85.0);
+  runner.update_safety(0.0, 1.0);
+  request_reset();
+  ASSERT_TRUE(runner.apply_safety_reset());
+  runner.update_safety(0.0, 1.0);  // still failing: latched again, and said so
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_ERROR, "hot: "), 2u);
 }
 
 TEST_F(SafetyStatusTest, ASafetyResetClearsTheCauseOfAStopOnceItsCheckPasses)
