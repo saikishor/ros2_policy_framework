@@ -16,7 +16,7 @@ From activation to deactivation
      node [shape=box, style="rounded,filled", fillcolor="#eef3fb", fontname="Helvetica", fontsize=11];
      edge [fontname="Helvetica", fontsize=10];
      start [shape=point];
-     hold [label="Hold\nexecutors keep the robot\nwhere it is", fillcolor="#fff6d9"];
+     hold [label="Hold\nexecutors keep the robot\nwhere it is (write_initial())", fillcolor="#fff6d9"];
      run [label="Run\nexecutors follow\nthe policy's commands", fillcolor="#e8f5e9"];
      safe [label="Safe values\n(zero effort for\nPdEffortExecutor)", fillcolor="#fde8e8"];
      fault [label="Fault reaction\nhold, damp or safe,\nuntil reactivated or reset", fillcolor="#fde8e8"];
@@ -501,6 +501,7 @@ diagram: it changes nothing):
      neutral -> latched [label="a more severe\nreaction"];
      latched -> latched [label="escalates to a more\nsevere one, never back"];
      latched -> ok [label="deactivate and\nactivate", style=dashed];
+     latched -> ok [label="reset_safety,\nevery check passes", style=dashed];
    }
 
 Trying a check: ``log``
