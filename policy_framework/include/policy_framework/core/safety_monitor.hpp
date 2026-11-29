@@ -15,6 +15,7 @@
 #ifndef POLICY_FRAMEWORK__CORE__SAFETY_MONITOR_HPP_
 #define POLICY_FRAMEWORK__CORE__SAFETY_MONITOR_HPP_
 
+#include <array>
 #include <bitset>
 #include <map>
 #include <optional>
@@ -31,7 +32,7 @@ namespace policy_framework
  * @brief Checks the measured state against limits, to stop following a policy that drives the
  *        robot somewhere it must not be (a fall, a joint out of its limits, a dead input).
  *
- * Every check is off by default. check() returns the first violated check. Values that were
+ * Every check is off by default. check() evaluates every enabled check. Values that were
  * never received are not checked: a missing input is the policy's concern (it waits for it),
  * not a violation. configure() registers the state entries the enabled checks read.
  *
@@ -71,6 +72,8 @@ public:
     /// Human readable description. Allocates: for logging the fault, not every cycle.
     std::string describe() const;
   };
+  /// The violation of each check, indexed by bit(); nothing for a check that passes.
+  using Violations = std::array<std::optional<Violation>, 3>;
 
   /**
    * @brief Register the state entries read by the enabled checks. The commanded joints are
@@ -80,14 +83,14 @@ public:
   void configure(const Config & config, const DataStore & commands, DataStore & state);
 
   /**
-   * @return The first violated check, or nothing. Does not allocate unless a check is
-   *         violated (the joint name is copied). To evaluate every check, skip all but one
-   *         per call, as PolicyRunner::update_safety() does.
+   * @return The violation of every check, indexed by bit(); for the joint positions, the first
+   *         joint out of its limits. Does not allocate unless a check is violated (the joint
+   *         name is copied).
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).
    */
-  std::optional<Violation> check(
+  Violations check(
     const DataStore & state, double observation_stamp, double now,
     const Checks & skipped = {}) const;
 

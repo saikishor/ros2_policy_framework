@@ -186,9 +186,12 @@ void PolicyRunner::configure_safety(
   const auto reaction = [](const std::string & name) {return *fault_reaction_from_string(name);};
   policy_failure_reaction_ = reaction(params.on_policy_failure);
   const auto & s = params.safety;
-  tilt_on_fault_ = reaction(s.tilt_on_fault);
-  position_on_fault_ = reaction(s.joint_position_on_fault);
-  input_age_on_fault_ = reaction(s.input_age_on_fault);
+  constexpr size_t tilt = SafetyMonitor::bit(SafetyMonitor::Check::TILT);
+  constexpr size_t position = SafetyMonitor::bit(SafetyMonitor::Check::JOINT_POSITION);
+  constexpr size_t input_age = SafetyMonitor::bit(SafetyMonitor::Check::INPUT_AGE);
+  monitor_on_fault_[tilt] = reaction(s.tilt_on_fault);
+  monitor_on_fault_[position] = reaction(s.joint_position_on_fault);
+  monitor_on_fault_[input_age] = reaction(s.input_age_on_fault);
 
   // After the policies: the monitor checks the joints they command, and the plugins may look
   // for command entries.
@@ -205,9 +208,9 @@ void PolicyRunner::configure_safety(
   }
   monitor_.configure(config, commands_, state_);
   monitor_reactions_.clear();
-  if (s.max_tilt > 0.0) {monitor_reactions_.push_back(tilt_on_fault_);}
-  if (s.joint_position_limits) {monitor_reactions_.push_back(position_on_fault_);}
-  if (s.max_input_age > 0.0) {monitor_reactions_.push_back(input_age_on_fault_);}
+  if (s.max_tilt > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[tilt]);}
+  if (s.joint_position_limits) {monitor_reactions_.push_back(monitor_on_fault_[position]);}
+  if (s.max_input_age > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[input_age]);}
   monitor_enabled_ = !monitor_reactions_.empty();
 
   for (size_t i = 0; i < params.sources.size(); ++i) {
@@ -246,8 +249,10 @@ void PolicyRunner::configure_safety(
   }
   // A check left on `log` after trying it would not protect the robot: say so at every start.
   std::vector<std::string> logged;
-  if (s.max_tilt > 0.0 && tilt_on_fault_ == FaultReaction::LOG) {logged.push_back("tilt");}
-  if (s.joint_position_limits && position_on_fault_ == FaultReaction::LOG) {
+  if (s.max_tilt > 0.0 && monitor_on_fault_[tilt] == FaultReaction::LOG) {
+    logged.push_back("tilt");
+  }
+  if (s.joint_position_limits && monitor_on_fault_[position] == FaultReaction::LOG) {
     logged.push_back("joint_position_limits");
   }
   for (const auto & c : checks_) {
@@ -331,10 +336,8 @@ void PolicyRunner::clear_safety()
   latched_.reset();
   reported_.reset();
   for (auto & c : checks_) {c.check->reset();}
-  // Published by the next update_safety(). Forgetting what was published also logs again a
-  // check that is still failing (see report()).
+  // Published by the next update_safety(), and logged again if still failing (set_fault()).
   for (auto & f : fault_slots_) {f.reaction.reset();}
-  published_slots_.assign(fault_slots_.size(), std::nullopt);
 }
 
 bool PolicyRunner::apply_safety_reset()
@@ -385,23 +388,18 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   // next step, after this, so a new policy's exemptions apply from the cycle after its first
   // step, and the checks it disabled come back from the cycle after the next policy's first step.
   const auto & disabled = policy_safety_[pipeline_->active_index()];
-  // SafetyMonitor::check() stops at the first violation, so each of its checks runs alone: every
-  // failing one fills its own slot, and the most severe wins whatever the order of the checks.
-  const std::pair<SafetyMonitor::Check, FaultReaction> monitor_checks[] = {
-    {SafetyMonitor::Check::TILT, tilt_on_fault_},
-    {SafetyMonitor::Check::JOINT_POSITION, position_on_fault_},
-    {SafetyMonitor::Check::INPUT_AGE, input_age_on_fault_}};
-  for (const auto & [check, reaction] : monitor_checks) {
-    // The slots are in the order of SafetyMonitor::Check.
-    const size_t slot = SafetyMonitor::bit(check);
-    SafetyMonitor::Checks others;
-    others.set().reset(slot);
-    const auto v = disabled.monitor[slot] ? std::nullopt :
-      monitor_.check(state_, observation_stamp, now, others);
+  // Every failing check fills its own slot, logged once; the most severe reaction wins.
+  const auto keep_worst = [&worst](FaultReaction r) {if (!worst || r > *worst) {worst = r;}};
+  const auto violations = monitor_.check(state_, observation_stamp, now, disabled.monitor);
+  // The slots are in the order of SafetyMonitor::Check.
+  for (size_t slot = 0; slot < source_slots_; ++slot) {
+    const auto & v = violations[slot];
+    const auto reaction = monitor_on_fault_[slot];
     if (set_fault(slot, v ? std::optional{reaction} : std::nullopt)) {
       fault_slots_[slot].reason = v->describe();
+      log_fault(slot);
     }
-    if (v && (!worst || reaction > *worst)) {worst = reaction;}
+    if (v) {keep_worst(reaction);}
   }
   for (size_t i = 0; i < source_ages_.size(); ++i) {
     const auto & s = source_ages_[i];
@@ -411,8 +409,9 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
     if (set_fault(source_slots_ + i, stale ? std::optional{s.on_fault} : std::nullopt)) {
       fault_slots_[source_slots_ + i].reason = fmt::format(
         "source '{}': no message for {} s, above its max_age", s.name, now - received);
+      log_fault(source_slots_ + i);
     }
-    if (stale && (!worst || s.on_fault > *worst)) {worst = s.on_fault;}
+    if (stale) {keep_worst(s.on_fault);}
   }
   // Every check runs, also after a failing one: the most severe reaction wins.
   for (size_t i = 0; i < checks_.size(); ++i) {
@@ -437,8 +436,9 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
     const auto r = reaction_of(verdict, c.on_fault, c.declared);
     if (set_fault(check_slots_ + i, r)) {
       fault_slots_[check_slots_ + i].reason.assign(c.name).append(": ").append(check_reason_);
+      log_fault(check_slots_ + i);
     }
-    if (!worst || r > *worst) {worst = r;}
+    keep_worst(r);
   }
   if (worst && is_stop(*worst)) {
     escalate(*worst);
@@ -470,10 +470,12 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
   if (const auto i = stale_input(stamps, now)) {
     const auto & s = stamps[*i];
     escalate(s.max_age_on_fault);
-    const auto reason = fmt::format(
-      "input '{}' of policy '{}': no message for {} s, above its max_age", s.name,
-      pipeline_->active_policy(), now - s.receive_time);
-    if (set_fault(input_slot_, s.max_age_on_fault)) {fault_slots_[input_slot_].reason = reason;}
+    if (set_fault(input_slot_, s.max_age_on_fault)) {
+      fault_slots_[input_slot_].reason = fmt::format(
+        "input '{}' of policy '{}': no message for {} s, above its max_age", s.name,
+        pipeline_->active_policy(), now - s.receive_time);
+      log_fault(input_slot_);
+    }
     report(latched_);
   }
   publish_status();
@@ -485,6 +487,7 @@ FaultReaction PolicyRunner::policy_failure(const std::string & reason)
   escalate(policy_failure_reaction_);
   if (set_fault(failure_slot_, policy_failure_reaction_)) {
     fault_slots_[failure_slot_].reason = reason;
+    log_fault(failure_slot_);
   }
   report(latched_);
   publish_status();
@@ -496,25 +499,25 @@ void PolicyRunner::escalate(FaultReaction reaction)
   if (!latched_ || reaction > *latched_) {latched_ = reaction;}
 }
 
+void PolicyRunner::log_fault(size_t slot) const
+{
+  // ponytail: logs from the control cycle when a fault appears or changes only (rare), like
+  // report(); not real-time safe.
+  // Every fault, also one milder than the reaction in effect: report() names only that one.
+  const auto & f = fault_slots_[slot];
+  const bool stop = is_stop(*f.reaction);
+  RCLCPP_ERROR_EXPRESSION(
+    logger_, stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
+    to_string(*f.reaction));
+  RCLCPP_WARN_EXPRESSION(
+    logger_, !stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
+    to_string(*f.reaction));
+}
+
 void PolicyRunner::report(std::optional<FaultReaction> effective)
 {
   // ponytail: logs from the control cycle on changes only (rare), like step(); not real-time
   // safe.
-  // Every check that starts failing, or whose reaction changes, also one milder than the
-  // reaction in effect. published_slots_ is what was logged: publish_status() follows.
-  for (size_t i = 0; i < fault_slots_.size(); ++i) {
-    const auto & f = fault_slots_[i];
-    if (!f.reaction || f.reaction == published_slots_[i]) {continue;}
-    if (is_stop(*f.reaction)) {
-      RCLCPP_ERROR(
-        logger_, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
-        to_string(*f.reaction));
-    } else {
-      RCLCPP_WARN(
-        logger_, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
-        to_string(*f.reaction));
-    }
-  }
   if (effective == reported_) {return;}
   if (effective && is_stop(*effective)) {
     RCLCPP_ERROR(logger_, "Safety: reaction in effect: %s", to_string(*effective));

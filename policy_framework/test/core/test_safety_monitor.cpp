@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -52,6 +53,19 @@ protected:
 
   SafetyMonitor::Config config;
   SafetyMonitor monitor;
+  /// @return The violation of @p check, see SafetyMonitor::check().
+  std::optional<SafetyMonitor::Violation> violated(
+    SafetyMonitor::Check check, double observation_stamp, double now)
+  {
+    return monitor.check(state, observation_stamp, now)[SafetyMonitor::bit(check)];
+  }
+  /// @return true when no check is violated.
+  bool passes(double observation_stamp, double now)
+  {
+    const auto v = monitor.check(state, observation_stamp, now);
+    return std::none_of(v.begin(), v.end(), [](const auto & c) {return c.has_value();});
+  }
+
   DataStore commands;
   DataStore state;
 };
@@ -62,7 +76,7 @@ TEST_F(SafetyMonitorTest, EveryCheckIsOffByDefault)
 {
   configure();
   EXPECT_EQ(state.size(), 0u);  // reads nothing
-  EXPECT_FALSE(monitor.check(state, 1.0, 1000.0));
+  EXPECT_TRUE(passes(1.0, 1000.0));
 }
 
 TEST_F(SafetyMonitorTest, DetectsATiltAboveTheLimit)
@@ -71,12 +85,12 @@ TEST_F(SafetyMonitorTest, DetectsATiltAboveTheLimit)
   config.imu = "imu";
   configure();
   EXPECT_TRUE(state.find("imu/orientation.w").has_value());
-  EXPECT_FALSE(monitor.check(state, 0.0, 0.0));  // no orientation yet: nothing to check
+  EXPECT_TRUE(passes(0.0, 0.0));  // no orientation yet: nothing to check
 
   tilt_imu(0.4);
-  EXPECT_FALSE(monitor.check(state, 0.0, 0.0));
+  EXPECT_TRUE(passes(0.0, 0.0));
   tilt_imu(-0.6);
-  const auto v = monitor.check(state, 0.0, 0.0);
+  const auto v = violated(SafetyMonitor::Check::TILT, 0.0, 0.0);
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::TILT);
   EXPECT_NEAR(v->value, 0.6, 1e-9);
@@ -99,9 +113,9 @@ TEST_F(SafetyMonitorTest, DetectsAJointPositionOutsideItsLimitsMinusTheMargin)
   EXPECT_FALSE(state.find("j3/position").has_value());
 
   set("j1/position", 0.85);
-  EXPECT_FALSE(monitor.check(state, 0.0, 0.0));
+  EXPECT_TRUE(passes(0.0, 0.0));
   set("j1/position", -0.95);
-  const auto v = monitor.check(state, 0.0, 0.0);
+  const auto v = violated(SafetyMonitor::Check::JOINT_POSITION, 0.0, 0.0);
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::JOINT_POSITION);
   EXPECT_EQ(v->joint, "j1");
@@ -111,12 +125,29 @@ TEST_F(SafetyMonitorTest, DetectsAnObservationOlderThanTheLimit)
 {
   config.max_input_age = 0.2;
   configure();
-  EXPECT_FALSE(monitor.check(state, 0.0, 10.0));  // no step yet: unknown age
-  EXPECT_FALSE(monitor.check(state, 9.9, 10.0));
-  const auto v = monitor.check(state, 9.7, 10.0);
+  EXPECT_TRUE(passes(0.0, 10.0));  // no step yet: unknown age
+  EXPECT_TRUE(passes(9.9, 10.0));
+  const auto v = violated(SafetyMonitor::Check::INPUT_AGE, 9.7, 10.0);
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::INPUT_AGE);
   EXPECT_NEAR(v->value, 0.3, 1e-9);
+}
+
+TEST_F(SafetyMonitorTest, ReportsEveryViolatedCheckAtOnce)
+{
+  config.max_tilt = 0.5;
+  config.imu = "imu";
+  config.max_input_age = 0.2;
+  configure();
+  tilt_imu(0.6);
+  const auto v = monitor.check(state, 9.7, 10.0);
+  EXPECT_TRUE(v[SafetyMonitor::bit(SafetyMonitor::Check::TILT)]);
+  EXPECT_FALSE(v[SafetyMonitor::bit(SafetyMonitor::Check::JOINT_POSITION)]);
+  EXPECT_TRUE(v[SafetyMonitor::bit(SafetyMonitor::Check::INPUT_AGE)]);
+  // A skipped check is not evaluated.
+  SafetyMonitor::Checks skipped;
+  skipped.set(SafetyMonitor::bit(SafetyMonitor::Check::TILT));
+  EXPECT_FALSE(monitor.check(state, 9.7, 10.0, skipped)[0]);
 }
 
 TEST(SafetyMonitor, ReadsTheJointLimitsOfARobotDescription)

@@ -69,9 +69,10 @@ void SafetyMonitor::configure(const Config & config, const DataStore & commands,
   }
 }
 
-std::optional<SafetyMonitor::Violation> SafetyMonitor::check(
+SafetyMonitor::Violations SafetyMonitor::check(
   const DataStore & state, double observation_stamp, double now, const Checks & skipped) const
 {
+  Violations v;
   if (!skipped[bit(Check::TILT)] && !orientation_.empty() && state.all_received(orientation_)) {
     const double x = state.get(orientation_[0]);
     const double y = state.get(orientation_[1]);
@@ -82,21 +83,24 @@ std::optional<SafetyMonitor::Violation> SafetyMonitor::check(
       // z component of the IMU z axis in the world: the cosine of the tilt.
       const double c = std::clamp(1.0 - 2.0 * (x * x + y * y) / norm2, -1.0, 1.0);
       const double tilt = std::acos(c);
-      if (tilt > config_.max_tilt) {return Violation{Check::TILT, tilt, ""};}
+      if (tilt > config_.max_tilt) {v[bit(Check::TILT)] = Violation{Check::TILT, tilt, ""};}
     }
   }
   for (const auto & j : positions_) {
     if (skipped[bit(Check::JOINT_POSITION)]) {break;}
     if (!state.received(j.index)) {continue;}
     const double q = state.get(j.index);
-    if (q < j.lower || q > j.upper) {return Violation{Check::JOINT_POSITION, q, j.name};}
+    if (q < j.lower || q > j.upper) {
+      v[bit(Check::JOINT_POSITION)] = Violation{Check::JOINT_POSITION, q, j.name};
+      break;
+    }
   }
   if (!skipped[bit(Check::INPUT_AGE)] && config_.max_input_age > 0.0 &&
     observation_stamp > 0.0 && now - observation_stamp > config_.max_input_age)
   {
-    return Violation{Check::INPUT_AGE, now - observation_stamp, ""};
+    v[bit(Check::INPUT_AGE)] = Violation{Check::INPUT_AGE, now - observation_stamp, ""};
   }
-  return std::nullopt;
+  return v;
 }
 
 std::map<std::string, std::pair<double, double>> SafetyMonitor::joint_limits(
