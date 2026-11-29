@@ -259,8 +259,9 @@ Safety monitor
 --------------
 
 Besides the plugins, ``SafetyMonitor`` has built-in checks of the measured state, each off
-until it is given a limit. The first one violated is reported; a value that was never
-received is not checked. The name in the first column is the one
+until it is given a limit. Every one of them runs on every cycle and a violated one is
+reported on its own (for ``joint_position_limits``, the first joint out of its limits); a value
+that was never received is not checked. The name in the first column is the one
 ``disabled_safety_checks`` uses (see `Checks per policy`_).
 
 .. list-table::
@@ -477,8 +478,9 @@ too fast is better stopped at once. The reactions, from the most control kept to
        safe values) and activates its ``fallback_controllers``
      - same
 
-On every cycle the runner runs every check, takes the most severe reaction among the failing
-ones, and applies it; only ``log`` and neutral commands recover by themselves (``log``, the
+On every cycle the runner runs every check, also after a failing one and while a reaction is
+latched: each failing check is logged and listed with its own reaction (see `Following faults
+from outside`_), and the most severe reaction among them is the one applied; only ``log`` and neutral commands recover by themselves (``log``, the
 least severe, is left out of the diagram: it changes nothing):
 
 .. graphviz::
@@ -540,7 +542,10 @@ data: a failed step (``on_policy_failure``) and stale inputs (``<source>.max_age
 Following faults from outside
 -----------------------------
 
-Every change is logged, and the failing checks are published on the ``~/safety_status`` topic
+Every fault is logged when it appears, with its reason and its own reaction, also one milder
+than the reaction in effect (a warning for ``log`` and ``neutral_commands``, an error for a
+stop), and so is every change of the reaction in effect. A check still failing after a reset is
+logged again. The failing checks are published on the ``~/safety_status`` topic
 (``policy_framework_msgs/msg/SafetyStatusArray``), e.g. for a user interface to show a fault
 as it happens. Each entry names what failed (a ``safety_checks`` name, a source name, ``tilt``,
 ``joint_position_limits``, ``max_input_age``, ``policy_input`` for a stale policy input or
