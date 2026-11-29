@@ -53,14 +53,18 @@ struct ModelInfo
  * @brief What a host does about a fault (a failed safety check, a failed policy step...).
  *
  * Ordered from the most control kept to the least: a host only ever escalates to a later
- * reaction. NEUTRAL_COMMANDS lifts as soon as no fault asks for it any more; every other
- * reaction is latched until the host is reactivated or its safety is reset (`~/reset_safety`,
+ * reaction. LOG and NEUTRAL_COMMANDS lift as soon as no fault asks for them any more; every
+ * other reaction (is_stop()) is latched until the host is reactivated or its safety is reset (`~/reset_safety`,
  * PolicyRunner::apply_safety_reset()). PolicyRunner::update_safety() applies
  * them; policy_node stops its commands on a latched one, PolicyController makes its executors
  * apply it (InterfaceExecutor::fault()) or returns an error.
  */
 enum class FaultReaction
 {
+  /// Nothing is done: the fault is only logged and listed in `~/safety_status`, while it
+  /// lasts. Meant to try a new check or tune its limits on the robot before giving it a
+  /// reaction that acts.
+  LOG,
   /// The policy keeps running, with neutral user commands (e.g. zero velocity, see
   /// CommandGate): the executors keep following it.
   NEUTRAL_COMMANDS,
@@ -71,11 +75,19 @@ enum class FaultReaction
 };
 
 /**
- * @return The reaction named @p name in a configuration (`neutral_commands`, `hold`, `damp`,
- *         `safe`, `error`), or nothing for any other name.
+ * @return true when @p reaction stops following the policy (HOLD and above): it is latched
+ *         until the host is reactivated or its safety is reset. LOG and NEUTRAL_COMMANDS keep
+ *         the policy running and last only while a fault asks for them.
+ */
+inline bool is_stop(FaultReaction reaction) {return reaction > FaultReaction::NEUTRAL_COMMANDS;}
+
+/**
+ * @return The reaction named @p name in a configuration (`log`, `neutral_commands`, `hold`,
+ *         `damp`, `safe`, `error`), or nothing for any other name.
  */
 inline std::optional<FaultReaction> fault_reaction_from_string(const std::string & name)
 {
+  if (name == "log") {return FaultReaction::LOG;}
   if (name == "neutral_commands") {return FaultReaction::NEUTRAL_COMMANDS;}
   if (name == "hold") {return FaultReaction::HOLD;}
   if (name == "damp") {return FaultReaction::DAMP;}
@@ -88,6 +100,7 @@ inline std::optional<FaultReaction> fault_reaction_from_string(const std::string
 inline const char * to_string(FaultReaction reaction)
 {
   switch (reaction) {
+    case FaultReaction::LOG: return "log";
     case FaultReaction::NEUTRAL_COMMANDS: return "neutral_commands";
     case FaultReaction::HOLD: return "hold";
     case FaultReaction::DAMP: return "damp";

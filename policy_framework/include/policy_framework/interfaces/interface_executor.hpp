@@ -98,18 +98,18 @@ public:
   /**
    * @return true when fault() can apply @p reaction with this configuration (e.g. DAMP needs a
    *         damping). Meant for hosts to refuse, while configuring, a reaction that their
-   *         configuration uses but an executor cannot apply. Default: NEUTRAL_COMMANDS (the
-   *         executor keeps following the policy), SAFE and ERROR.
+   *         configuration uses but an executor cannot apply. Default: LOG and NEUTRAL_COMMANDS
+   *         (the executor keeps following the policy), SAFE and ERROR.
    */
   virtual bool supports_fault_reaction(FaultReaction reaction) const
   {
-    return reaction == FaultReaction::NEUTRAL_COMMANDS || reaction == FaultReaction::SAFE ||
+    return !is_stop(reaction) || reaction == FaultReaction::SAFE ||
            reaction == FaultReaction::ERROR;
   }
 
   /**
    * @brief Values written on every update while a host is faulted with an internal reaction
-   *        (HOLD, DAMP or SAFE; with NEUTRAL_COMMANDS the host keeps calling write(), with
+   *        (HOLD, DAMP or SAFE; with LOG or NEUTRAL_COMMANDS the host keeps calling write(), with
    *        ERROR it is deactivated, which writes safe_values()). Called from the control loop,
    *        only with a supported reaction.
    *        Default: safe_values().
