@@ -203,7 +203,8 @@ entry. ``persist`` works as for ``EncoderMismatchCheck``. A bool state interface
 It covers what ``rl_safety_controller`` watches, the actuators in error and the hardware's
 safety flag, with ``neutral_commands`` and ``persist`` for its "ignore the operator until
 reactivated". Unlike it, the latch is per host (it clears when that host is reactivated or
-reset), and every actuator is listed in ``prefixes`` (no regular expression):
+reset). Like its ``mode_interfaces``, ``prefix_patterns`` (see `Prefix patterns`_) covers every
+actuator without listing them:
 
 .. code-block:: yaml
 
@@ -211,7 +212,7 @@ reset), and every actuator is listed in ``prefixes`` (no regular expression):
    actuators:
      type: policy_framework/StateValueCheck
      on_fault: neutral_commands
-     prefixes: [leg_left_1_actuator, leg_left_2_actuator]
+     prefix_patterns: ["[^/]+_actuator"]
      interfaces: [mode]
      mode: {fault_values: [103]}   # other modes, e.g. while a drive switches, are fine
      persist: true
@@ -254,6 +255,34 @@ fault again at once:
 
 Remove it from the configuration outside of testing: anyone who can publish on its topic can
 stop the robot.
+
+Prefix patterns
+~~~~~~~~~~~~~~~
+
+``StateBoundsCheck``, ``JumpCheck`` and ``StateValueCheck`` also take ``prefix_patterns``:
+regular expressions (ECMAScript) matching a whole prefix, for example ``.*_actuator`` for every
+actuator, so that the configuration does not have to list them and follows the hardware. A
+check needs ``prefixes``, ``prefix_patterns`` or both. Only ``PolicyController`` resolves them:
+
+- It claims its state interfaces with ``interface_configuration_type::REGEX``: the exact names
+  (escaped) and ``(?:<pattern>)/<interface>`` for every pattern and interface.
+- On activation, the state interfaces the controller manager matched are registered in the
+  checks. Activation fails when a pattern matches no state interface (the check would silently
+  check nothing) or when an exact state interface is missing (a REGEX claim does not refuse it,
+  unlike an individual one).
+- A pattern also matches the state interfaces other controllers export: keep it narrow enough
+  (``[^/]+_actuator`` rather than ``.*``).
+
+``policy_node`` refuses ``prefix_patterns`` at configure: its state comes from topics, so
+nothing tells which entries a pattern matches.
+
+.. code-block:: yaml
+
+   motors:
+     type: policy_framework/StateBoundsCheck
+     prefix_patterns: ["[^/]+_actuator"]
+     interfaces: [temperature]
+     temperature: {max: 85.0}
 
 Safety monitor
 --------------
