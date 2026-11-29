@@ -67,7 +67,7 @@ One step
      read [label="1. Read inputs\ntopic sources\n(+ state interfaces, controller)"];
      state [label="State store", shape=cylinder, fillcolor="#fff6d9"];
      kin [label="2. Kinematics\n(if enabled)"];
-     safety [label="3. Safety checks\nmonitor + SafetyCheck plugins", fillcolor="#fff6d9"];
+     safety [label="3. Safety checks\nmonitor, source max_age,\nSafetyCheck plugins", fillcolor="#fff6d9"];
      fault [label="Fault reaction\n(see Safety)", fillcolor="#fde8e8"];
      start [label="Start of the step\napply a pending switch, clear / activate\nthe active policy, other policies observe()", fillcolor="#f2f2f2"];
      pre [label="4. Preprocessor\nobservation terms + history"];
@@ -86,6 +86,7 @@ One step
      inf -> post [label="output tensors"];
      inf -> fault [label="step fails\n(or non-finite output)"];
      post -> fault [label="step fails"];
+     pre -> fault [label="throws"];
      post -> commands -> ages -> exec -> robot;
      ages -> fault [label="an input is stale:\ncommands not applied"];
      inf -> pre [label="previous outputs\n(next step)", style=dashed, constraint=false];
@@ -95,7 +96,8 @@ One step
    controller, the state interfaces are copied too.
 #. **Kinematics.** When enabled, the robot model is updated from the joint entries
    (:doc:`kinematics`).
-#. **Safety checks.** They look at the state before the policy acts on it; a failing one
+#. **Safety checks.** The monitor, each input source's ``max_age`` and the ``SafetyCheck``
+   plugins look at the state before the policy acts on it; a failing one
    applies its reaction (:doc:`safety`). While a reaction other than neutral commands is
    latched, the policy is not stepped: the node sends nothing, the controller's executors
    apply the reaction.
@@ -194,7 +196,8 @@ but on its own topic instead of the controller manager's shared
        sources (policy ticks only), updating the kinematics, the safety checks, and the
        executors writing the command interfaces (including a fault reaction); 0 for an item
        that did not run: the input sources between policy ticks, and the sources, kinematics
-       and safety checks after the state interfaces could not be read
+       and safety checks after the state interfaces could not be read for more than
+       ``max_failed_reads`` updates
 
 The registry also adds its own ``topic_stats.*`` entries, e.g. how many asynchronous
 publications were attempted and failed.
