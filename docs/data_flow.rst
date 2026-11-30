@@ -214,7 +214,7 @@ These values are published on three topics, under the controller's namespace (e.
 Prefer ``names`` and ``values`` for plotting and recording: they carry far less data than
 ``full`` at the update rate.
 
-Visualizing with PlotJuggler
+Visualising with PlotJuggler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 `PlotJuggler <https://github.com/facontidavide/PlotJuggler>`_ plots these values live or from
