@@ -155,12 +155,8 @@ metadata joints minus ``excluded_joints``)::
 
 ``position_interface`` and ``velocity_interface`` default to ``position`` and ``velocity``.
 
-``uncommanded_joints`` lists driven joints that get no commands and no gains: the policy still
-outputs their action, which is ignored, so no executor claims or sends anything for them. It is
-meant for joints the policy was trained with but the robot does not have, e.g. the pelvis of a
-Kangaroo policy run on a Kangaroo without one. Feed their state with a ``ConstantSource``
-(``entries: [pelvis_1_joint/position, pelvis_1_joint/velocity, ...]``, ``values: [0.0, ...]``),
-which the controller then does not claim as state interfaces either.
+Joints listed in ``uncommanded_joints`` get nothing written: see
+:ref:`missing-joints`.
 
 These are *references* for a joint PD loop. The gains of that loop are part of the policy
 (``joint_stiffness``, ``joint_damping`` in the metadata) and reach it in one of two ways:
@@ -198,6 +194,44 @@ These are *references* for a joint PD loop. The gains of that loop are part of t
    becomes active. They are sent from a 0.5 s timer, which waits for that controller's
    parameter services; only the latest request is sent, and a rejected parameter is logged,
    not retried. Until they arrive, the new references run with the previous gains.
+
+.. _missing-joints:
+
+Joints the robot does not have
+------------------------------
+
+A policy trained on a robot with more joints can run on one without them when those joints can
+be held fixed. For example, a Kangaroo policy trained with the pelvis (``pelvis_1_joint``,
+``pelvis_2_joint``) runs on a Kangaroo without one, with the pelvis held at zero::
+
+   sources: [cmd_vel, fixed_pelvis]
+   fixed_pelvis:
+     type: policy_framework/ConstantSource
+     entries: [pelvis_1_joint/position, pelvis_1_joint/velocity,
+               pelvis_2_joint/position, pelvis_2_joint/velocity]
+     values: [0.0, 0.0, 0.0, 0.0]
+   loco:
+     postprocessor: policy_framework_mjlab/MjlabPostprocessor
+     uncommanded_joints: [pelvis_1_joint, pelvis_2_joint]
+
+Both halves are needed:
+
+The state the policy observes
+   ``ConstantSource`` writes the fixed values on every cycle, stamped now, so they are never
+   stale. Like any input source, its entries are not claimed as state interfaces by the
+   controller, so the missing joints are never asked of the robot.
+
+The commands the policy produces
+   The policy still outputs an action for each of these joints, as in training (its
+   ``actions`` observation keeps them), but ``uncommanded_joints`` makes the postprocessor
+   ignore it: no ``<joint>/position``, ``<joint>/velocity``, stiffness or damping entries,
+   and no ``gains_controller`` parameters. With no command entry, no executor claims or sends
+   anything for these joints, in the node or the controller. Each one must be a joint the
+   policy drives, so a typo fails the configuration.
+
+A joint fed by ``ConstantSource`` but left out of ``uncommanded_joints`` also fails the
+configuration: ``PdEffortExecutor`` needs real feedback for its PD law and refuses a joint
+whose state an input source provides, instead of driving it blind.
 
 The Kangaroo example
 --------------------
