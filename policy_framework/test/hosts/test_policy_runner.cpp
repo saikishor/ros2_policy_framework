@@ -225,6 +225,21 @@ TEST_F(PolicyRunnerTest, ReportsStateEntriesNoSourceProvides)
   EXPECT_EQ(runner.unprovided_state(), StringArray{"j3/position"});
 }
 
+TEST_F(PolicyRunnerTest, StateEntriesOfAConstantSourceAreNotClaimed)
+{
+  // j3 does not exist on this robot: the policy sees it fixed, the controller claims nothing.
+  auto params = runner_params("/runner_js_constant");
+  for (auto & p : params) {
+    if (p.get_name() == "sources") {p = {"sources", StringArray{"js", "fixed"}};}
+  }
+  params.push_back({"js.joints", StringArray{"j1", "j2"}});
+  params.push_back({"fixed.type", "policy_framework/ConstantSource"});
+  params.push_back({"fixed.entries", StringArray{"j3/position"}});
+  params.push_back({"fixed.values", std::vector<double>{0.5}});
+  configure(params);
+  EXPECT_TRUE(runner.unprovided_state().empty());
+}
+
 // Two StateBoundsCheck instances on entries no source provides, set directly in the state.
 std::vector<rclcpp::Parameter> safety_params(
   const std::string & topic, const std::string & hot_reaction, const std::string & error_reaction)
