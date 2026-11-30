@@ -64,6 +64,7 @@ foreach(path IN ITEMS
     params/plugins/safety/mock_safety_check_parameters.yaml
     params/plugins/safety/state_bounds_check_parameters.yaml
     params/plugins/safety/state_value_check_parameters.yaml
+    params/plugins/sources/constant_source_parameters.yaml
     params/plugins/sources/imu_source_parameters.yaml
     params/plugins/sources/joint_state_source_parameters.yaml
     params/plugins/sources/topic_parameters.yaml
@@ -82,6 +83,7 @@ add_library(${PROJECT_NAME} SHARED
   src/plugins/safety/safety_checks.cpp
   src/core/safety_monitor.cpp
   src/plugins/inference/onnx_inference.cpp
+  src/plugins/sources/constant_source.cpp
   src/plugins/sources/topic_sources.cpp
   src/plugins/executors/multi_dof_command_executor.cpp
   src/plugins/stages/generic_stages.cpp

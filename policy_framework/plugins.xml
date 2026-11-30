@@ -5,6 +5,9 @@
   <class name="policy_framework/JointStateSource" type="policy_framework::JointStateSource" base_class_type="policy_framework::InputSource">
     <description>sensor_msgs/JointState topic to joint position/velocity/effort entries.</description>
   </class>
+  <class name="policy_framework/ConstantSource" type="policy_framework::ConstantSource" base_class_type="policy_framework::InputSource">
+    <description>Fixed values written to state entries, e.g. the joints a policy has but the robot does not.</description>
+  </class>
   <class name="policy_framework/ImuSource" type="policy_framework::ImuSource" base_class_type="policy_framework::InputSource">
     <description>sensor_msgs/Imu topic to IMU orientation/angular_velocity/linear_acceleration entries.</description>
   </class>
