@@ -66,8 +66,8 @@ Three things are worth knowing about this layout:
 - **History length.** For mjlab exports it is the same for every term, deduced from the size
   of the input. pal_mjlab exports give one length per term.
 
-The terms
----------
+Observation terms
+-----------------
 
 .. list-table::
    :header-rows: 1
