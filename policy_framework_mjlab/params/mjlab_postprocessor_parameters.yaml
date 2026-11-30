@@ -6,6 +6,13 @@ mjlab_postprocessor:
     read_only: true
     validation:
       unique<>: null
+  uncommanded_joints:
+    type: string_array
+    default_value: []
+    description: "Actuated joints that get no commands and no gains: their action is computed and ignored (e.g. joints the policy was trained with but the robot does not have)."
+    read_only: true
+    validation:
+      unique<>: null
   position_interface:
     type: string
     default_value: "position"

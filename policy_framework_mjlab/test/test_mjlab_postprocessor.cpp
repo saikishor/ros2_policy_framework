@@ -250,6 +250,65 @@ TEST(MjlabPostprocessor, OnlyTheLatestActivatedPolicyGainsAreSent)
   EXPECT_DOUBLE_EQ(pid->get_parameter("gains.a.p").as_double(), 10.0);
 }
 
+TEST(MjlabPostprocessor, UncommandedJointsKeepTheirActionButGetNoCommands)
+{
+  // E.g. a policy trained with a pelvis, run on a robot without one: the policy still outputs
+  // the pelvis action, but nothing may be sent to the missing joint.
+  const auto m = model();
+  DataStore commands;
+  MjlabPostprocessor post;
+  post.configure(
+    make_context({{"p.uncommanded_joints", StringArray{"a"}}, {"p.gains_as_commands", true}}),
+    m, commands);
+  EXPECT_EQ(commands.names(), (StringArray{"c/position", "c/velocity", "c/stiffness", "c/damping"}));
+
+  auto out = m.outputs;
+  out["actions"].data = {1.0F, -1.0F};
+  ASSERT_TRUE(post.compute(out, 0.0, commands));
+  // c keeps its own action, scale and offset: the second ones.
+  EXPECT_NEAR(commands.get(commands.index("c/position")), 3.0 * -1.0 + 0.3, 1e-6);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("c/stiffness")), 30.0);
+}
+
+TEST(MjlabPostprocessor, UncommandedJointsMustBeActuatedJoints)
+{
+  DataStore commands;
+  MjlabPostprocessor post;
+  // 'passive' is excluded (has no action), 'typo' does not exist.
+  for (const auto & j : {"passive", "typo"}) {
+    EXPECT_THROW(
+      post.configure(make_context({{"p.uncommanded_joints", StringArray{j}}}), model(), commands),
+      std::runtime_error) << j;
+  }
+}
+
+TEST(MjlabPostprocessor, UncommandedJointsGetNoControllerGains)
+{
+  // The controller has no gains for the uncommanded joint. This fake accepts any parameter, so
+  // that gains sent for it show up.
+  auto pid = std::make_shared<rclcpp::Node>(
+    "fake_pid_uncommanded", rclcpp::NodeOptions().allow_undeclared_parameters(true));
+  for (const auto * n : {"gains.c.p", "gains.c.d"}) {pid->declare_parameter<double>(n, 0.0);}
+  DataStore commands;
+  MjlabPostprocessor post;
+  const auto ctx = make_context(
+    {{"p.gains_controller", "/fake_pid_uncommanded"}, {"p.uncommanded_joints", StringArray{"a"}}});
+  post.configure(ctx, model(), commands);
+  post.activate();
+
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(pid);
+  exec.add_node(ctx.node->get_node_base_interface());
+  for (int i = 0; i < 300 && pid->get_parameter("gains.c.d").as_double() < 1.0; ++i) {
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  EXPECT_DOUBLE_EQ(pid->get_parameter("gains.c.p").as_double(), 30.0);
+  EXPECT_DOUBLE_EQ(pid->get_parameter("gains.c.d").as_double(), 3.0);
+  EXPECT_FALSE(pid->has_parameter("gains.a.p"));
+  EXPECT_FALSE(pid->has_parameter("gains.a.d"));
+}
+
 int main(int argc, char ** argv)
 {
   ::testing::InitGoogleTest(&argc, argv);
