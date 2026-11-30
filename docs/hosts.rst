@@ -128,8 +128,8 @@ in the control loop.
   input source provides, a command interface claimed by two executors, and a fault reaction
   in the safety configuration that an executor cannot apply.
 
-Two rates
----------
+Control rate and policy rate
+----------------------------
 
 A policy is trained at a low rate, typically 50 Hz. A joint PD loop wants a high rate,
 typically 1 kHz. The controller runs both in the same loop::
