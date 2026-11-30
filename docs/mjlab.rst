@@ -134,18 +134,34 @@ that name. An input with neither fails the configuration, unless
    * - ``time_step``
      - ``policy_framework_mjlab/TimeStepInput``
      - The steps since the policy became active
-   * - ``obstacle_height``
-     - ``policy_framework_mjlab/DoubleParameterInput``
-     - ``<policy>.extra_inputs.obstacle_height.value``; unset: the ``reference_obstacle_height``
-       metadata
 
-``DoubleParameterInput`` fits any scalar input (parameters ``value`` and ``metadata_default``,
-default ``reference_<input>``). Its value is taken when the policy becomes active, so a running motion
-keeps it and a change at runtime applies to the next one:
+Shipped plugins, usable for any input through ``<policy>.extra_inputs.<input>.type``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Plugin
+     - Value
+   * - ``policy_framework_mjlab/TimeStepInput``
+     - The steps since the policy became active
+   * - ``policy_framework_mjlab/DoubleParameterInput``
+     - ``<policy>.extra_inputs.<input>.value``; unset: the ``reference_<input>`` metadata
+       (``metadata_default`` to change the key)
+
+``DoubleParameterInput`` fits any scalar input. Its value is taken when the policy becomes
+active, so a running motion keeps it and a change at runtime applies to the next one:
+
+.. code-block:: yaml
+
+   imitation_v30:
+     extra_inputs:
+       <input>:
+         type: policy_framework_mjlab/DoubleParameterInput
 
 .. code-block:: bash
 
-   ros2 param set /policy_node imitation_v30.extra_inputs.obstacle_height.value 0.45
+   ros2 param set /policy_node imitation_v30.extra_inputs.<input>.value 0.45
 
 pal_mjlab exports
 -----------------
