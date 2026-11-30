@@ -137,8 +137,8 @@ handles their timeout. Every change of the signal is logged once.
 Without ``safety_entry`` commands are accepted unless the ``NEUTRAL_COMMANDS`` reaction is
 active.
 
-Safety checks
--------------
+Safety check plugins
+--------------------
 
 Checks specific to a robot, such as an actuator reporting an error or a motor running hot,
 are ``SafetyCheck`` plugins. Each one registers the state entries it reads in ``configure()``
@@ -258,8 +258,8 @@ fault again at once:
 Remove it from the configuration outside of testing: anyone who can publish on its topic can
 stop the robot.
 
-Safety monitor
---------------
+Built-in state checks
+---------------------
 
 Besides the plugins, ``SafetyMonitor`` has built-in checks of the measured state, each off
 until it is given a limit. Every one of them runs on every cycle and a violated one is
