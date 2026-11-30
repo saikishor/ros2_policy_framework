@@ -487,8 +487,8 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - same
 
 On every cycle the runner runs every check, also after a failing one and while a reaction is
-latched: each failing check is logged and listed with its own reaction (see `Following faults
-from outside`_), and the most severe reaction among them is the one applied; only ``log``
+latched: each failing check is logged and listed with its own reaction (see `Fault logs and
+status`_), and the most severe reaction among them is the one applied; only ``log``
 and neutral commands recover by themselves (``log``, the least severe, is left out of the
 diagram: it changes nothing):
 
@@ -550,8 +550,8 @@ data: a failed step (``on_policy_failure``) and stale inputs (``<source>.max_age
 ``safety.input_age_on_fault``, a term's ``max_age_on_fault``) and a ``StateBoundsCheck``'s
 ``escalation.on_fault``.
 
-The plugin decides *whether*, the configuration decides *what*
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A reaction per check
+~~~~~~~~~~~~~~~~~~~~
 
 A safety check only says whether the state is unsafe, and why. The reaction is set in the
 configuration, per instance of a check, next to its ``type`` (``on_fault``, default
@@ -694,8 +694,8 @@ Unreadable state interfaces in the controller still return an error.
   manager deactivates the controller and activates its ``fallback_controllers``. With
   ``async_inference`` a step still running is ignored.
 
-Following faults from outside
------------------------------
+Fault logs and status
+---------------------
 
 Every fault is logged when it appears, with its reason and its own reaction, also one milder
 than the reaction in effect (a warning for ``log`` and ``neutral_commands``, an error for a
