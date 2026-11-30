@@ -449,7 +449,7 @@ TEST(MjlabPreprocessor, ExtraInputPluginFillsAnyInput)
   MjlabPreprocessor pre;
   pre.configure(
     make_context({
-      {"p.extra_inputs.box_height.type", "policy_framework_mjlab/ParameterInput"},
+      {"p.extra_inputs.box_height.type", "policy_framework_mjlab/DoubleParameterInput"},
       {"p.extra_inputs.box_height.value", 0.25}}),
     model, state);
   pre.activate();

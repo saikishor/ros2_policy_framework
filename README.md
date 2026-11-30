@@ -439,9 +439,9 @@ is `<policy>.extra_inputs.<input>.type` when set, else the built-in one of that 
 | Input | Built-in | Value |
 |-------|----------|-------|
 | `time_step` | `policy_framework_mjlab/TimeStepInput` | steps since activation |
-| `obstacle_height` | `policy_framework_mjlab/ParameterInput` | `<policy>.extra_inputs.obstacle_height.value`, default the `reference_obstacle_height` metadata |
+| `obstacle_height` | `policy_framework_mjlab/DoubleParameterInput` | `<policy>.extra_inputs.obstacle_height.value`, default the `reference_obstacle_height` metadata |
 
-`ParameterInput` works for any scalar input: parameters `value` (unset or `.nan`: the metadata
+`DoubleParameterInput` works for any scalar input: parameters `value` (unset or `.nan`: the metadata
 default) and `metadata_default` (default `reference_<input>`). It is latched on activation, so a
 runtime change (`ros2 param set <node> <policy>.extra_inputs.<input>.value <v>`) applies to the
 next motion. Any other input fails the configuration, unless `<policy>.unknown_extra_inputs` is

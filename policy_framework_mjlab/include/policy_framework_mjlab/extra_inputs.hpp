@@ -39,14 +39,15 @@ namespace policy_framework_mjlab
  * compute(). Plugins of this class are listed under the base class package
  * `policy_framework_mjlab`.
  */
-// ponytail: nothing here is mjlab-specific (ExtraInput, TimeStepInput, ParameterInput and
-// ExtraInputs only use policy_framework types). If another preprocessor needs model inputs
+// ponytail: nothing here is mjlab-specific (ExtraInput, TimeStepInput, DoubleParameterInput
+// and ExtraInputs only use policy_framework types). If another preprocessor needs model inputs
 // besides its observation, move them to policy_framework/interfaces next to ObservationTerm,
 // with the plugin base class package changed to `policy_framework` (ClassLoader in
 // ExtraInputs::configure(), pluginlib_export_plugin_description_file in CMakeLists.txt) and
 // the plugin names to `policy_framework/...`. That breaks configurations that set
-// `extra_inputs.<input>.type`. The `reference_<input>` metadata default of ParameterInput is a
-// pal_mjlab convention: keep it configurable (`metadata_default`) if moved.
+// `extra_inputs.<input>.type`. The `reference_<input>` metadata default of
+// DoubleParameterInput is a pal_mjlab convention: keep it configurable (`metadata_default`) if
+// moved.
 class ExtraInput
 {
 public:
@@ -94,8 +95,8 @@ private:
 };
 
 /**
- * @brief `policy_framework_mjlab/ParameterInput`: a scalar from a parameter, changeable at
- *        runtime, latched at reset() so that a running motion keeps its value.
+ * @brief `policy_framework_mjlab/DoubleParameterInput`: a scalar from a double parameter,
+ *        changeable at runtime, latched at reset() so that a running motion keeps its value.
  *
  * Parameters (under `<policy>.extra_inputs.<input>.`):
  * - `value` (double, default NaN: unset): the value; unset (or set to `.nan`) uses the metadata
@@ -107,7 +108,7 @@ private:
  * @throws std::runtime_error in configure() when neither `value` nor the metadata default is
  *         set, or the input has more than one value.
  */
-class ParameterInput : public ExtraInput
+class DoubleParameterInput : public ExtraInput
 {
 public:
   void configure(
@@ -134,7 +135,7 @@ private:
  * The ExtraInput of input `<input>`: the plugin `<policy>.extra_inputs.<input>.type` when set,
  * otherwise the built-in one of that name:
  * - `time_step`: TimeStepInput
- * - `obstacle_height`: ParameterInput (default: the `reference_obstacle_height` metadata)
+ * - `obstacle_height`: DoubleParameterInput (default: the `reference_obstacle_height` metadata)
  *
  * An input with neither is an error unless @p ignore_unknown (then it stays at zero).
  */

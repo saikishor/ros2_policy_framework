@@ -53,7 +53,7 @@ void require_size(const ModelInfo & model, const std::string & input, size_t siz
 std::shared_ptr<ExtraInput> builtin(const std::string & name)
 {
   if (name == "time_step") {return std::make_shared<TimeStepInput>();}
-  if (name == "obstacle_height") {return std::make_shared<ParameterInput>();}
+  if (name == "obstacle_height") {return std::make_shared<DoubleParameterInput>();}
   return nullptr;
 }
 
@@ -70,7 +70,7 @@ void TimeStepInput::compute(const DataStore &, const TensorMap &, float * out)
   out[0] = static_cast<float>(step_++);
 }
 
-void ParameterInput::configure(
+void DoubleParameterInput::configure(
   const PluginContext & ctx, const ModelInfo & model, const std::string & input, DataStore &)
 {
   logger_ = ctx.node->get_logger().get_child("extra_inputs");
@@ -119,13 +119,13 @@ void ParameterInput::configure(
     input.c_str(), static_cast<double>(value_), default_);
 }
 
-void ParameterInput::reset()
+void DoubleParameterInput::reset()
 {
   const double v = value_param_.load();
   value_ = static_cast<float>(std::isnan(v) ? default_ : v);
 }
 
-void ParameterInput::compute(const DataStore &, const TensorMap &, float * out)
+void DoubleParameterInput::compute(const DataStore &, const TensorMap &, float * out)
 {
   out[0] = value_;
 }
@@ -191,4 +191,5 @@ void ExtraInputs::compute(
 }  // namespace policy_framework_mjlab
 
 PLUGINLIB_EXPORT_CLASS(policy_framework_mjlab::TimeStepInput, policy_framework_mjlab::ExtraInput)
-PLUGINLIB_EXPORT_CLASS(policy_framework_mjlab::ParameterInput, policy_framework_mjlab::ExtraInput)
+PLUGINLIB_EXPORT_CLASS(
+  policy_framework_mjlab::DoubleParameterInput, policy_framework_mjlab::ExtraInput)
