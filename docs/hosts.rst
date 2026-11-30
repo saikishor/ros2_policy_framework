@@ -206,8 +206,8 @@ the model is slower than ``policy_rate``. A tick can also be skipped, rarely, wh
 happens to hold its lock at that instant (the control loop never waits for it); the next tick
 steps again.
 
-Choosing
---------
+Choosing a host
+---------------
 
 .. list-table::
    :header-rows: 1
