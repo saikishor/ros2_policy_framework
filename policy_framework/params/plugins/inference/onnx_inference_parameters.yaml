@@ -12,3 +12,8 @@ onnx_inference:
     read_only: true
     validation:
       gt<>: [0]
+  warm_start:
+    type: bool
+    default_value: false
+    description: "Run the model once on zeroed inputs in configure, so the first control step does not pay ONNX Runtime's one-off initialisation."
+    read_only: true
