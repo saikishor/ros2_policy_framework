@@ -53,8 +53,8 @@ blocks of ``float32`` values the model takes and returns, keyed by the model's i
 output names (``TensorMap``). A typical policy has one input tensor ``obs`` and one output
 tensor ``actions``.
 
-One step
---------
+One policy step
+---------------
 
 .. graphviz::
 
