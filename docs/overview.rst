@@ -103,8 +103,8 @@ The packages
 To support another training framework you would write a package like
 ``policy_framework_mjlab``, without changing ``policy_framework``.
 
-Where the files are
--------------------
+Repository layout
+-----------------
 
 ``policy_framework`` groups its files by the role they play. The same folders appear under
 ``include/policy_framework/`` (headers), ``src/`` (sources), ``test/`` (tests) and
