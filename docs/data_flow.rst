@@ -126,8 +126,8 @@ The dashed arrow is the feedback many policies need: the preprocessor also recei
 outputs of the *previous* step of the same policy. That is how the "last action" observation
 term works, and how a motion policy feeds its own predicted reference back to itself.
 
-Time stamps
------------
+Timestamps
+----------
 
 Every entry carries the time its data was produced. The stamps travel with the data:
 
