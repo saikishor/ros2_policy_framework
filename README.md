@@ -354,6 +354,33 @@ it reads; `PolicyController::kinematics()` keeps following the state interfaces 
 Limits: no base position or linear velocity in the world (needs a state estimator); joints
 must be revolute, continuous or prismatic (lock the others).
 
+### Joints the robot does not have
+
+A policy trained on a robot with more joints can run on one without them when those joints can
+be held fixed, e.g. a Kangaroo policy trained with the pelvis (`pelvis_1_joint`,
+`pelvis_2_joint`) on a Kangaroo without one, with the pelvis at zero:
+
+```yaml
+sources: [cmd_vel, fixed_pelvis]
+fixed_pelvis:
+  type: policy_framework/ConstantSource
+  entries: [pelvis_1_joint/position, pelvis_1_joint/velocity,
+            pelvis_2_joint/position, pelvis_2_joint/velocity]
+  values: [0.0, 0.0, 0.0, 0.0]
+loco:
+  postprocessor: policy_framework_mjlab/MjlabPostprocessor
+  uncommanded_joints: [pelvis_1_joint, pelvis_2_joint]
+```
+
+- `ConstantSource` writes the fixed state the policy observes; as for any input source, the
+  controller does not claim its entries as state interfaces.
+- `uncommanded_joints` keeps the policy's actions for these joints but writes no commands (and
+  no gains) for them, so no executor claims or sends anything for them.
+
+`PdEffortExecutor` refuses a joint whose state an input source provides (its PD law needs the
+real feedback), so a joint left out of `uncommanded_joints` fails the configuration instead of
+being driven blind.
+
 ### Plugins
 
 | Plugin | Type | Parameters (under `<name>.`) |
@@ -363,6 +390,7 @@ must be revolute, continuous or prismatic (lock the others).
 | `policy_framework/ImuSource` | InputSource | `topic`, `sensor_name` (source name) → `<sensor>/orientation.*`, `angular_velocity.*`, `linear_acceleration.*` |
 | `policy_framework/TwistSource` | InputSource | `topic`, `timeout` (1.0 s, above zero; on the receive time) → `<name>/linear.*`, `angular.*`, stamped now; zero when absent, stale or gated (`safety_entry`, `neutral_commands`) |
 | `policy_framework/OdometrySource` | InputSource | `topic` → `<name>/position.*`, `orientation.*`, `linear.*`, `angular.*` |
+| `policy_framework/ConstantSource` | InputSource | `entries` (required), `values` (one per entry) → the entries, stamped now on every cycle; e.g. a joint the policy has but the robot does not (see [Joints the robot does not have](#joints-the-robot-does-not-have)) |
 | `policy_framework/MultiDofCommandExecutor` | Executor (node) | `topic`, `values_interface` (`position`), `values_dot_interface` (`velocity`, empty: 0); drops a message while the previous one is being published |
 | `policy_framework/PdEffortExecutor` | InterfaceExecutor | `joints` (default: every `<joint>/position` command), `effort_interface` (`effort`), `stiffness`/`damping` (per joint, used when the policy writes no `<joint>/stiffness`/`damping` commands), `effort_limits` (per joint, 0 or empty: none), `fault_damping` (per joint, default empty; the `DAMP` fault reaction writes `-fault_damping · velocity` within the effort limits, supported only when every value is above zero). Fault reactions: `HOLD` PD around the position at the fault, `DAMP`, `SAFE` zero effort; in `HOLD` and `DAMP` a joint with a missing value gets zero effort. Outside faults a joint with a missing or non-finite value is left unchanged |
 | `policy_framework/StateBoundsCheck` | SafetyCheck | `prefixes`, `interfaces` → `<prefix>/<interface>`, `<interface>.min`/`.max` (at least one), `<interface>.hysteresis` (0: once failed, passes again only within the bounds narrowed by it), `trigger_cycles` (1), `escalation.count` (0: never) / `escalation.on_fault` (`error`): from that many entries failing at once, asks for that reaction instead of its `on_fault`; a non-finite value is out of bounds, an entry never received is not checked |
@@ -374,7 +402,7 @@ must be revolute, continuous or prismatic (lock the others).
 | `policy_framework/ConcatPreprocessor` | Preprocessor | `input_tensor` (`obs`), `input_entries`: entries copied as-is |
 | `policy_framework/SplitPostprocessor` | Postprocessor | `output_tensor` (`actions`), `output_entries`: values written as-is |
 | `policy_framework_mjlab/MjlabPreprocessor` | Preprocessor | `imu_name` (`imu`), `imu_frame` (URDF link of the IMU, for the base terms of pal_mjlab exports), `velocity_command_name` (`cmd_vel`), `odometry_name` (`odom`), `observation_input` (`obs`), `terms.<term>.type` |
-| `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
+| `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (actuated joints given no commands and no gains, see [Joints the robot does not have](#joints-the-robot-does-not-have)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
 | `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time) → linear.x, linear.y, angular.z, stamped with its receive time; zero (stamped now) when absent, stale or gated; a user command |
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
@@ -429,7 +457,9 @@ the IMU).
 Writes `<joint>/position = action_scale · action + default_joint_pos` (and `<joint>/velocity =
 0`) for the metadata joints minus `excluded_joints` (e.g. passive joints). pal_mjlab exports
 name the actuated joints themselves (`action_joint_names`; `excluded_joints` is then not used)
-and their offsets (`action_offset`, else their default positions). The policy's
+and their offsets (`action_offset`, else their default positions). `uncommanded_joints` are
+actuated joints whose action is ignored: no command and no gains are written for them (see
+[Joints the robot does not have](#joints-the-robot-does-not-have)). The policy's
 `joint_stiffness`/`joint_damping` metadata gains are either
 - written as `<joint>/stiffness` and `<joint>/damping` commands on every step
   (`gains_as_commands`, for `PdEffortExecutor`: they follow policy switches immediately, and
