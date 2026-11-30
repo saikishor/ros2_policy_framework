@@ -381,7 +381,7 @@ loco:
 real feedback), so a joint left out of `uncommanded_joints` fails the configuration instead of
 being driven blind.
 
-### Plugins
+### Built-in plugins
 
 | Plugin | Type | Parameters (under `<name>.`) |
 |--------|------|------------------------------|
