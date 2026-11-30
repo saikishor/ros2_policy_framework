@@ -85,6 +85,29 @@ TEST(OnnxInference, RejectsANonPositiveThreadCount)
         "p"}));
 }
 
+TEST(OnnxInference, WarmStartRunsOnceInConfigureAndKeepsTheModelZeroed)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{"p.model_path", kModel}, {"p.warm_start", true}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx_warm", opts);
+  OnnxInference inf;
+  inf.configure({node, "p"});
+  EXPECT_TRUE(node->get_parameter("p.warm_start").as_bool());
+  // The warm-up runs on copies: the model description keeps its zeroed templates.
+  for (const auto & [name, t] : inf.model().outputs) {
+    for (float v : t.data) {EXPECT_EQ(v, 0.0F) << name;}
+  }
+  // A real step after the warm-up binds the caller's buffers and computes normally.
+  auto in = inf.model().inputs;
+  auto out = inf.model().outputs;
+  in["obs"].data = {1.0F, 2.0F, 3.0F};
+  in["time_step"].data = {7.0F};
+  ASSERT_TRUE(inf.run(in, out));
+  EXPECT_FLOAT_EQ(out["actions"].data[0], 4.5F);
+  EXPECT_FLOAT_EQ(out["actions"].data[1], 6.5F);
+  EXPECT_FLOAT_EQ(out["echo"].data[0], 7.0F);
+}
+
 TEST(OnnxInference, ModelPathCanBeADirectory)
 {
   OnnxInference inf;

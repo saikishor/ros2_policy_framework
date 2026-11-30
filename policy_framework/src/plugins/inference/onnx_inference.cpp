@@ -168,6 +168,23 @@ void OnnxInference::configure(const PluginContext & ctx)
   for (const auto & [name, t] : model_.outputs) {
     RCLCPP_INFO(logger_, "  output '%s': %zu values", name.c_str(), t.data.size());
   }
+
+  if (params.warm_start) {
+    // ORT allocates its arena and initialises kernels lazily on the first Run(), which makes the
+    // first control step much slower than the rest. Pay that cost here instead, on copies so
+    // model_ keeps its zeroed templates.
+    auto inputs = model_.inputs;
+    auto outputs = model_.outputs;
+    if (!run(inputs, outputs)) {
+      throw std::runtime_error("ONNX warm-start inference failed");
+    }
+    // The cached bindings point at the copies, which die here: force a rebind on the next run().
+    s.bound_inputs.clear();
+    s.bound_outputs.clear();
+    s.input_values.clear();
+    s.output_values.clear();
+    RCLCPP_INFO(logger_, "Warm-start inference done");
+  }
 }
 
 bool OnnxInference::run(const TensorMap & inputs, TensorMap & outputs)
