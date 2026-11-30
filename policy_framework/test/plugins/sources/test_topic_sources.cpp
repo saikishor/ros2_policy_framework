@@ -20,6 +20,7 @@
 #include <thread>
 #include <vector>
 
+#include "policy_framework/plugins/sources/constant_source.hpp"
 #include "policy_framework/plugins/sources/topic_sources.hpp"
 #include "rclcpp/rclcpp.hpp"
 
@@ -235,6 +236,45 @@ TEST_F(TopicSourcesTest, OdometryWritesPoseAndTwist)
   src.read(store, 0.0);
   EXPECT_DOUBLE_EQ(store.get(vx), 0.7);
   EXPECT_DOUBLE_EQ(store.get(pz), 1.1);
+}
+
+TEST_F(TopicSourcesTest, ConstantWritesItsFixedValuesOnEveryRead)
+{
+  make_node({
+      {"fixed.entries", std::vector<std::string>{"pelvis_1_joint/position", "pelvis_1_joint/velocity"}},
+      {"fixed.values", std::vector<double>{0.25, 0.0}}});
+  policy_framework::ConstantSource src;
+  src.configure({node, "fixed"});
+  EXPECT_TRUE(src.provides("pelvis_1_joint/position"));
+  EXPECT_TRUE(src.provides("pelvis_1_joint/velocity"));
+  EXPECT_FALSE(src.provides("pelvis_2_joint/position"));
+  EXPECT_EQ(src.receive_time(), 0.0);
+
+  // Only registered entries are written (here only the position).
+  const auto pos = store.add("pelvis_1_joint/position");
+  src.read(store, 3.0);
+  EXPECT_TRUE(store.received(pos));
+  EXPECT_DOUBLE_EQ(store.get(pos), 0.25);
+  EXPECT_DOUBLE_EQ(store.stamp(pos), 3.0);  // always fresh
+  EXPECT_DOUBLE_EQ(src.receive_time(), 3.0);
+  EXPECT_FALSE(store.find("pelvis_1_joint/velocity"));
+
+  store.set(pos, 1.0, 3.5);
+  src.read(store, 4.0);
+  EXPECT_DOUBLE_EQ(store.get(pos), 0.25);
+  EXPECT_DOUBLE_EQ(src.receive_time(), 4.0);
+}
+
+TEST_F(TopicSourcesTest, ConstantRefusesMismatchedOrEmptyEntries)
+{
+  make_node({
+      {"bad.entries", std::vector<std::string>{"a/position", "b/position"}},
+      {"bad.values", std::vector<double>{0.0}},
+      {"empty.values", std::vector<double>{0.0}}});
+  policy_framework::ConstantSource bad;
+  EXPECT_ANY_THROW(bad.configure({node, "bad"}));
+  policy_framework::ConstantSource empty;
+  EXPECT_ANY_THROW(empty.configure({node, "empty"}));
 }
 
 int main(int argc, char ** argv)

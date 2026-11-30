@@ -1,0 +1,12 @@
+constant_source:
+  entries:
+    type: string_array
+    description: "State entries written by this source, e.g. pelvis_1_joint/position."
+    read_only: true
+    validation:
+      not_empty<>: null
+      unique<>: null
+  values:
+    type: double_array
+    description: "Value of each entry, in the order of entries."
+    read_only: true
