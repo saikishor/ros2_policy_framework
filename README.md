@@ -385,7 +385,7 @@ being driven blind.
 
 | Plugin | Type | Parameters (under `<name>.`) |
 |--------|------|------------------------------|
-| `policy_framework/OnnxInference` | Inference | `model_path` (file, or directory: its first `.onnx` by name), `num_threads` (1), `warm_start` (false: run once on zeroed inputs at configure so the first step has no initialisation peak); float32 tensors, dynamic dimensions fixed to 1 |
+| `policy_framework/OnnxInference` | Inference | `model_path` (file, or directory: its first `.onnx` by name), `num_threads` (1), `execution_provider` (`cpu`; `openvino` runs on the OpenVINO EP of `onnxruntime_ep_openvino_vendor`, without CPU EP fallback, when it is found at build time), `openvino_device` (`CPU`; or `GPU`, `NPU`, or `GPU.0`, `GPU.1` when OpenCL exposes several GPUs: must be present), `openvino_config` (empty; OpenVINO properties as JSON per device for the plugin's `load_config`, e.g. `{"CPU": {"INFERENCE_NUM_THREADS": "1"}}`, keyed by `openvino_device` exactly: properties under another key, e.g. `GPU` for `GPU.0`, are silently ignored; OpenVINO ignores `num_threads`), `warm_start` (false: run once on zeroed inputs at configure so the first step has no initialisation peak); float32 tensors, dynamic dimensions fixed to 1 |
 | `policy_framework/JointStateSource` | InputSource | `topic`, `joints` (empty = any) → `<joint>/position\|velocity\|effort` |
 | `policy_framework/ImuSource` | InputSource | `topic`, `sensor_name` (source name) → `<sensor>/orientation.*`, `angular_velocity.*`, `linear_acceleration.*` |
 | `policy_framework/TwistSource` | InputSource | `topic`, `timeout` (1.0 s, above zero; on the receive time) → `<name>/linear.*`, `angular.*`, stamped now; zero when absent, stale or gated (`safety_entry`, `neutral_commands`) |
