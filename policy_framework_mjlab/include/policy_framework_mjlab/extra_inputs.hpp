@@ -26,14 +26,15 @@
 #include "policy_framework/plugin_interfaces.hpp"
 
 /// @file extra_inputs.hpp
-/// @brief Model inputs other than the observation (time_step, obstacle_height...), as plugins.
+/// @brief Model inputs other than the observation (time_step, a task parameter...), as
+///        plugins.
 
 namespace policy_framework_mjlab
 {
 
 /**
  * @brief Fills one model input that is not the observation, e.g. the `time_step` of an
- *        imitation policy or the `obstacle_height` of a box-drop policy.
+ *        imitation policy or a task parameter given at runtime.
  *
  * Unlike an ObservationTerm it has no history: it writes the whole input tensor on every
  * compute(). Plugins of this class are listed under the base class package
@@ -135,7 +136,6 @@ private:
  * The ExtraInput of input `<input>`: the plugin `<policy>.extra_inputs.<input>.type` when set,
  * otherwise the built-in one of that name:
  * - `time_step`: TimeStepInput
- * - `obstacle_height`: DoubleParameterInput (default: the `reference_obstacle_height` metadata)
  *
  * An input with neither is an error unless @p ignore_unknown (then it stays at zero).
  */
