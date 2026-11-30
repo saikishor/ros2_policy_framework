@@ -37,6 +37,8 @@ find_package(ament_cmake REQUIRED)
 # Prints a stack trace on crashes of every executable built here (policy_node, tests).
 find_package(backward_ros REQUIRED)
 find_package(onnxruntime_vendor REQUIRED)
+# Optional OpenVINO EP plugin (Linux x86_64 only): without it, execution_provider openvino throws.
+find_package(onnxruntime_ep_openvino_vendor QUIET)
 find_package(generate_parameter_library REQUIRED)
 find_package(Eigen3 REQUIRED)
 # String formatting of messages (std::format needs C++20); kept out of the public headers.
@@ -105,6 +107,10 @@ ament_target_dependencies(${PROJECT_NAME} PUBLIC ${THIS_PACKAGE_DEPENDS})
 target_link_libraries(${PROJECT_NAME}
   PUBLIC Eigen3::Eigen
   PRIVATE onnxruntime::onnxruntime pinocchio::pinocchio fmt::fmt ${PARAMETER_LIBRARIES})
+if(TARGET onnxruntime_ep_openvino::onnxruntime_ep_openvino)
+  # Defines ONNXRUNTIME_EP_OPENVINO_LIBRARY, the plugin path OnnxInference registers.
+  target_link_libraries(${PROJECT_NAME} PRIVATE onnxruntime_ep_openvino::onnxruntime_ep_openvino)
+endif()
 
 add_executable(policy_node src/hosts/policy_node_main.cpp)
 target_link_libraries(policy_node ${PROJECT_NAME} policy_node_parameters)
@@ -157,6 +163,10 @@ if(BUILD_TESTING)
     target_compile_definitions(${test} PRIVATE TEST_MODELS_DIR="${TEST_MODELS_DIR}"
       TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/urdf/test_robot.urdf")
   endforeach()
+  if(TARGET onnxruntime_ep_openvino::onnxruntime_ep_openvino)
+    # Lets the test see ONNXRUNTIME_EP_OPENVINO_LIBRARY, to skip the OpenVINO run without it.
+    target_link_libraries(test_onnx_inference onnxruntime_ep_openvino::onnxruntime_ep_openvino)
+  endif()
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
