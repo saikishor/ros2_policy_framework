@@ -184,6 +184,8 @@ pal_mjlab adds metadata that the stages recognise:
      - The history length of each term
    * - ``goal_root_body``
      - The link the policy calls its *base*
+   * - ``reference_<input>``
+     - The default of a ``DoubleParameterInput`` input whose ``value`` is unset
 
 The last one matters because the IMU is not always mounted on the base. With
 ``goal_root_body`` set, the terms ``base_ang_vel`` and ``base_projected_gravity`` describe
