@@ -17,3 +17,22 @@ onnx_inference:
     default_value: false
     description: "Run the model once on zeroed inputs in configure, so the first control step does not pay ONNX Runtime's one-off initialisation."
     read_only: true
+  execution_provider:
+    type: string
+    default_value: "cpu"
+    description: "cpu: ONNX Runtime's CPU EP. openvino: the OpenVINO EP plugin of onnxruntime_ep_openvino_vendor, without CPU EP fallback."
+    read_only: true
+    validation:
+      one_of<>: [["cpu", "openvino"]]
+  openvino_device:
+    type: string
+    default_value: "CPU"
+    description: "OpenVINO device with execution_provider openvino, as the plugin names it (CPU, GPU, NPU; GPU.0, GPU.1 when OpenCL exposes several GPUs); must be present on the host."
+    read_only: true
+    validation:
+      not_empty<>: null
+  openvino_config:
+    type: string
+    default_value: ""
+    description: "With execution_provider openvino: OpenVINO properties as JSON per device, passed to the plugin's load_config, e.g. {\"CPU\": {\"INFERENCE_NUM_THREADS\": \"1\"}}. The key must be openvino_device exactly (GPU.0, not GPU): other keys are ignored. Empty: OpenVINO's defaults."
+    read_only: true

@@ -15,6 +15,7 @@
 #include "policy_framework/plugins/inference/onnx_inference.hpp"
 
 #include <onnxruntime_cxx_api.h>
+#include <onnxruntime_session_options_config_keys.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -22,6 +23,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include <fmt/format.h>
 
@@ -40,6 +42,53 @@ Ort::Env & ort_env()
   // One environment per process, shared by every policy.
   static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "policy_framework");
   return env;
+}
+
+/// Adds the OpenVINO EP on @p device to @p options, registering the plugin on first use.
+/// @p config is the plugin's load_config (OpenVINO properties as JSON per device), or empty.
+/// @throws std::runtime_error when the plugin was not built in or @p device is not present;
+///   Ort::Exception when OpenVINO rejects @p config.
+void append_openvino(
+  Ort::SessionOptions & options, const std::string & device, const std::string & config)
+{
+#ifdef ONNXRUNTIME_EP_OPENVINO_LIBRARY
+  auto & env = ort_env();
+  // OpenVINO devices named @p device; @p available collects every OpenVINO device seen.
+  auto find = [&](std::string & available) {
+      std::vector<Ort::ConstEpDevice> out;
+      for (const auto & d : env.GetEpDevices()) {
+        const char * dev = d.EpMetadata().GetValue("ov_device");
+        if (std::string(d.EpName()) != "OpenVINOExecutionProvider" || !dev) {continue;}
+        available += fmt::format(" {}", dev);
+        if (device == dev) {out.push_back(d);}
+      }
+      return out;
+    };
+  std::string available;
+  find(available);
+  // The EP registry is process-wide: another library in this process (e.g. another controller)
+  // may have registered the plugin already, and registering the same name twice throws.
+  if (available.empty()) {
+    env.RegisterExecutionProviderLibrary("openvino", ONNXRUNTIME_EP_OPENVINO_LIBRARY);
+  }
+  available.clear();
+  const auto devices = find(available);
+  if (devices.empty()) {
+    throw std::runtime_error(
+      fmt::format("OpenVINO device '{}' is not present (available:{})", device, available));
+  }
+  // OpenVINO runs its own thread pool, which SetIntraOpNumThreads does not limit: its thread
+  // count (INFERENCE_NUM_THREADS) can only be set through load_config.
+  std::unordered_map<std::string, std::string> ep_options;
+  if (!config.empty()) {ep_options["load_config"] = config;}
+  options.AppendExecutionProvider_V2(env, devices, ep_options);
+  // Fail at load instead of silently running unsupported nodes on ORT's CPU EP.
+  options.AddConfigEntry(kOrtSessionOptionsDisableCPUEPFallback, "1");
+#else
+  (void)options; (void)device; (void)config;
+  throw std::runtime_error(
+    "execution_provider 'openvino': built without onnxruntime_ep_openvino_vendor");
+#endif
 }
 
 Tensor make_tensor(const Ort::TypeInfo & info, const std::string & name)
@@ -136,6 +185,9 @@ void OnnxInference::configure(const PluginContext & ctx)
   Ort::SessionOptions options;
   options.SetIntraOpNumThreads(static_cast<int>(num_threads));
   options.SetInterOpNumThreads(1);
+  if (params.execution_provider == "openvino") {
+    append_openvino(options, params.openvino_device, params.openvino_config);
+  }
   impl_ = std::make_unique<Impl>();
   auto & s = *impl_;
   s.session = std::make_unique<Ort::Session>(ort_env(), model_path.c_str(), options);
@@ -161,7 +213,9 @@ void OnnxInference::configure(const PluginContext & ctx)
   for (const auto & n : s.input_names) {s.input_cnames.push_back(n.c_str());}
   for (const auto & n : s.output_names) {s.output_cnames.push_back(n.c_str());}
 
-  RCLCPP_INFO(logger_, "Loaded ONNX model %s", model_path.c_str());
+  const auto ep = params.execution_provider == "openvino" ?
+    fmt::format("OpenVINO {}", params.openvino_device) : std::string("the ONNX Runtime CPU EP");
+  RCLCPP_INFO(logger_, "Loaded ONNX model %s on %s", model_path.c_str(), ep.c_str());
   for (const auto & [name, t] : model_.inputs) {
     RCLCPP_INFO(logger_, "  input  '%s': %zu values", name.c_str(), t.data.size());
   }

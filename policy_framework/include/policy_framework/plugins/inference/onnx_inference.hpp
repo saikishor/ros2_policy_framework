@@ -25,12 +25,22 @@ namespace policy_framework
 {
 
 /**
- * @brief Inference stage running an ONNX model with ONNX Runtime (CPU).
+ * @brief Inference stage running an ONNX model with ONNX Runtime (CPU EP, or the OpenVINO EP).
  *
  * Parameters (under `<policy>.`):
  * - `model_path` (string, required): `.onnx` file, or a directory whose first `.onnx` file (in
  *   lexicographic order) is used.
- * - `num_threads` (int, default 1): intra-op threads. 1 keeps the timing deterministic.
+ * - `num_threads` (int, default 1): ONNX Runtime intra-op threads. 1 keeps the timing
+ *   deterministic. OpenVINO ignores it: set INFERENCE_NUM_THREADS in `openvino_config`.
+ * - `execution_provider` (string, default `cpu`): `cpu`, or `openvino` for the OpenVINO EP plugin
+ *   of onnxruntime_ep_openvino_vendor, registered process-wide on first use. The CPU EP fallback
+ *   is disabled on that path, so a model OpenVINO cannot fully run fails at configure.
+ * - `openvino_device` (string, default `CPU`): OpenVINO device with `openvino`, as the plugin
+ *   names it: CPU, GPU, NPU, or GPU.0, GPU.1 when OpenCL exposes several GPUs.
+ * - `openvino_config` (string, default empty): OpenVINO properties as JSON per device, passed to
+ *   the plugin's `load_config`, e.g. `{"CPU": {"INFERENCE_NUM_THREADS": "1"}}`. Malformed JSON
+ *   fails at configure. The key must be `openvino_device` exactly (`GPU.0`, not `GPU`): OpenVINO
+ *   silently ignores properties under another key.
  * - `warm_start` (bool, default false): run the model once on zeroed inputs in configure(), so
  *   the first control step does not show ONNX Runtime's one-off initialisation peak.
  *
@@ -47,7 +57,8 @@ public:
   ~OnnxInference() override;
 
   /// @throws std::runtime_error when the model cannot be found/loaded or is not float32, or
-  ///         when the `warm_start` inference fails.
+  ///   with `openvino` when the plugin was not built in or the device is not present, or
+  ///   when the `warm_start` inference fails.
   void configure(const PluginContext & ctx) override;
   const ModelInfo & model() const override {return model_;}
   bool run(const TensorMap & inputs, TensorMap & outputs) override;

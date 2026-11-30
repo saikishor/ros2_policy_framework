@@ -108,6 +108,77 @@ TEST(OnnxInference, WarmStartRunsOnceInConfigureAndKeepsTheModelZeroed)
   EXPECT_FLOAT_EQ(out["echo"].data[0], 7.0F);
 }
 
+PluginContext make_context(
+  const std::string & node_name, const std::vector<rclcpp::Parameter> & extra)
+{
+  rclcpp::NodeOptions opts;
+  std::vector<rclcpp::Parameter> params{{"p.model_path", kModel}};
+  params.insert(params.end(), extra.begin(), extra.end());
+  opts.parameter_overrides(params);
+  return {std::make_shared<rclcpp_lifecycle::LifecycleNode>(node_name, opts), "p"};
+}
+
+TEST(OnnxInference, RejectsAnUnknownExecutionProvider)
+{
+  OnnxInference inf;
+  EXPECT_ANY_THROW(inf.configure(make_context("test_onnx_ep", {{"p.execution_provider", "tpu"}})));
+}
+
+TEST(OnnxInference, RejectsAnOpenVinoDeviceThatIsNotPresent)
+{
+  OnnxInference inf;
+  EXPECT_ANY_THROW(
+    inf.configure(
+      make_context(
+        "test_onnx_ov_dev",
+        {{"p.execution_provider", "openvino"}, {"p.openvino_device", "NO_SUCH_DEVICE"}})));
+}
+
+TEST(OnnxInference, RunsOnOpenVinoCpu)
+{
+#ifndef ONNXRUNTIME_EP_OPENVINO_LIBRARY
+  GTEST_SKIP() << "Built without onnxruntime_ep_openvino_vendor";
+#endif
+  // The CPU EP fallback is disabled on this path, so this only passes on OpenVINO itself.
+  OnnxInference inf;
+  inf.configure(make_context("test_onnx_ov_cpu", {{"p.execution_provider", "openvino"}}));
+  auto in = inf.model().inputs;
+  auto out = inf.model().outputs;
+  in["obs"].data = {1.0F, 2.0F, 3.0F};
+  in["time_step"].data = {7.0F};
+  ASSERT_TRUE(inf.run(in, out));
+  EXPECT_FLOAT_EQ(out["actions"].data[0], 4.5F);
+  EXPECT_FLOAT_EQ(out["actions"].data[1], 6.5F);
+}
+
+TEST(OnnxInference, PassesOpenVinoConfigToThePlugin)
+{
+#ifndef ONNXRUNTIME_EP_OPENVINO_LIBRARY
+  GTEST_SKIP() << "Built without onnxruntime_ep_openvino_vendor";
+#endif
+  // Malformed JSON only fails if the config actually reaches OpenVINO's load_config parser.
+  OnnxInference bad;
+  EXPECT_ANY_THROW(
+    bad.configure(
+      make_context(
+        "test_onnx_ov_bad_cfg",
+        {{"p.execution_provider", "openvino"}, {"p.openvino_config", "{not json"}})));
+
+  OnnxInference good;
+  good.configure(
+    make_context(
+      "test_onnx_ov_cfg",
+      {{"p.execution_provider", "openvino"},
+        {"p.openvino_config",
+          R"({"CPU": {"PERFORMANCE_HINT": "LATENCY", "NUM_STREAMS": "1",)"
+          R"( "INFERENCE_NUM_THREADS": "1", "INFERENCE_PRECISION_HINT": "f32"}})"}}));
+  auto in = good.model().inputs;
+  auto out = good.model().outputs;
+  in["obs"].data = {1.0F, 2.0F, 3.0F};
+  ASSERT_TRUE(good.run(in, out));
+  EXPECT_FLOAT_EQ(out["actions"].data[0], 4.5F);
+}
+
 TEST(OnnxInference, ModelPathCanBeADirectory)
 {
   OnnxInference inf;
