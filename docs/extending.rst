@@ -41,8 +41,9 @@ Which plugin to write
      - It turns
      - Examples in the framework
    * - ``InputSource``
-     - a topic into state entries
-     - ``JointStateSource``, ``ImuSource``, ``TwistSource``, ``OdometrySource``
+     - a topic (or fixed values) into state entries
+     - ``JointStateSource``, ``ImuSource``, ``TwistSource``, ``OdometrySource``,
+       ``ConstantSource``
    * - ``Preprocessor``
      - state entries into the model's input tensors
      - ``MjlabPreprocessor``, ``ConcatPreprocessor``

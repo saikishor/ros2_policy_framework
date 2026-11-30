@@ -155,6 +155,13 @@ metadata joints minus ``excluded_joints``)::
 
 ``position_interface`` and ``velocity_interface`` default to ``position`` and ``velocity``.
 
+``uncommanded_joints`` lists driven joints that get no commands and no gains: the policy still
+outputs their action, which is ignored, so no executor claims or sends anything for them. It is
+meant for joints the policy was trained with but the robot does not have, e.g. the pelvis of a
+Kangaroo policy run on a Kangaroo without one. Feed their state with a ``ConstantSource``
+(``entries: [pelvis_1_joint/position, pelvis_1_joint/velocity, ...]``, ``values: [0.0, ...]``),
+which the controller then does not claim as state interfaces either.
+
 These are *references* for a joint PD loop. The gains of that loop are part of the policy
 (``joint_stiffness``, ``joint_damping`` in the metadata) and reach it in one of two ways:
 
