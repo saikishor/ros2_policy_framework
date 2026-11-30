@@ -137,8 +137,8 @@ handles their timeout. Every change of the signal is logged once.
 Without ``safety_entry`` commands are accepted unless the ``NEUTRAL_COMMANDS`` reaction is
 active.
 
-Safety checks
--------------
+Safety check plugins
+--------------------
 
 Checks specific to a robot, such as an actuator reporting an error or a motor running hot,
 are ``SafetyCheck`` plugins. Each one registers the state entries it reads in ``configure()``
@@ -258,8 +258,8 @@ fault again at once:
 Remove it from the configuration outside of testing: anyone who can publish on its topic can
 stop the robot.
 
-Safety monitor
---------------
+Built-in state checks
+---------------------
 
 Besides the plugins, ``SafetyMonitor`` has built-in checks of the measured state, each off
 until it is given a limit. Every one of them runs on every cycle and a violated one is
@@ -487,8 +487,8 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - same
 
 On every cycle the runner runs every check, also after a failing one and while a reaction is
-latched: each failing check is logged and listed with its own reaction (see `Following faults
-from outside`_), and the most severe reaction among them is the one applied; only ``log``
+latched: each failing check is logged and listed with its own reaction (see `Fault logs and
+status`_), and the most severe reaction among them is the one applied; only ``log``
 and neutral commands recover by themselves (``log``, the least severe, is left out of the
 diagram: it changes nothing):
 
@@ -550,35 +550,8 @@ data: a failed step (``on_policy_failure``) and stale inputs (``<source>.max_age
 ``safety.input_age_on_fault``, a term's ``max_age_on_fault``) and a ``StateBoundsCheck``'s
 ``escalation.on_fault``.
 
-Following faults from outside
------------------------------
-
-Every fault is logged when it appears, with its reason and its own reaction, also one milder
-than the reaction in effect (a warning for ``log`` and ``neutral_commands``, an error for a
-stop), and so is every change of the reaction in effect. A check still failing after a reset is
-logged again. The failing checks are published on the ``~/safety_status`` topic
-(``policy_framework_msgs/msg/SafetyStatusArray``), e.g. for a user interface to show a fault
-as it happens. Each entry names what failed (a ``safety_checks`` name, a source name, ``tilt``,
-``joint_position_limits``, ``max_input_age``, ``policy_input`` for the stale inputs of the
-policy or ``policy_failure``), with its own reaction and the logged reason (every joint out of
-its limits, every stale input with its age); the message adds its ``stamp``, the
-``active_policy`` and the reaction in effect, the most severe one, empty when every check passes.
-
-It follows the diagram above: a ``log`` or ``neutral_commands`` entry leaves when its check
-passes again,
-an entry with a latched reaction stays until the host is reactivated or its safety is reset,
-also once its check passes, so that the cause of the stop stays visible. The topic is latched
-(transient local, depth 1) and published on changes only: an entry appearing or leaving, its
-reaction changing, or the joints or stale inputs its reason names changing while it fails (the
-reason is then renewed and logged again). A value in a reason, e.g. the age of a stale input, is
-not updated otherwise.
-
-.. code-block:: bash
-
-   ros2 topic echo --qos-durability transient_local /policy_controller/safety_status
-
-The plugin decides *whether*, the configuration decides *what*
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A reaction per check
+~~~~~~~~~~~~~~~~~~~~
 
 A safety check only says whether the state is unsafe, and why. The reaction is set in the
 configuration, per instance of a check, next to its ``type`` (``on_fault``, default
@@ -720,6 +693,33 @@ Unreadable state interfaces in the controller still return an error.
   or, for ``error``, their safe values, and ``update()`` returns an error: the controller
   manager deactivates the controller and activates its ``fallback_controllers``. With
   ``async_inference`` a step still running is ignored.
+
+Fault logs and status
+---------------------
+
+Every fault is logged when it appears, with its reason and its own reaction, also one milder
+than the reaction in effect (a warning for ``log`` and ``neutral_commands``, an error for a
+stop), and so is every change of the reaction in effect. A check still failing after a reset is
+logged again. The failing checks are published on the ``~/safety_status`` topic
+(``policy_framework_msgs/msg/SafetyStatusArray``), e.g. for a user interface to show a fault
+as it happens. Each entry names what failed (a ``safety_checks`` name, a source name, ``tilt``,
+``joint_position_limits``, ``max_input_age``, ``policy_input`` for the stale inputs of the
+policy or ``policy_failure``), with its own reaction and the logged reason (every joint out of
+its limits, every stale input with its age); the message adds its ``stamp``, the
+``active_policy`` and the reaction in effect, the most severe one, empty when every check passes.
+
+It follows the diagram above: a ``log`` or ``neutral_commands`` entry leaves when its check
+passes again,
+an entry with a latched reaction stays until the host is reactivated or its safety is reset,
+also once its check passes, so that the cause of the stop stays visible. The topic is latched
+(transient local, depth 1) and published on changes only: an entry appearing or leaving, its
+reaction changing, or the joints or stale inputs its reason names changing while it fails (the
+reason is then renewed and logged again). A value in a reason, e.g. the age of a stale input, is
+not updated otherwise.
+
+.. code-block:: bash
+
+   ros2 topic echo --qos-durability transient_local /policy_controller/safety_status
 
 What the framework does not do
 ------------------------------

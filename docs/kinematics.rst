@@ -114,8 +114,8 @@ then keeps two models:
 A term therefore never has to think about threads: the model it was given always matches the
 state it is given.
 
-Limits
-------
+Current limitations
+-------------------
 
 - No position or linear velocity of the base in the world. That needs a state estimator.
 - Joints must be revolute, continuous or prismatic. Lock the others by leaving them out of

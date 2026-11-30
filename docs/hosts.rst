@@ -128,8 +128,8 @@ in the control loop.
   input source provides, a command interface claimed by two executors, and a fault reaction
   in the safety configuration that an executor cannot apply.
 
-Two rates
----------
+Control rate and policy rate
+----------------------------
 
 A policy is trained at a low rate, typically 50 Hz. A joint PD loop wants a high rate,
 typically 1 kHz. The controller runs both in the same loop::
@@ -206,8 +206,8 @@ the model is slower than ``policy_rate``. A tick can also be skipped, rarely, wh
 happens to hold its lock at that instant (the control loop never waits for it); the next tick
 steps again.
 
-Choosing
---------
+Choosing a host
+---------------
 
 .. list-table::
    :header-rows: 1

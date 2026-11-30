@@ -104,8 +104,8 @@ throwing an exception: the host then fails to configure, with the message.
 Here a plugin only uses the indices it kept. It must not allocate memory, wait on a lock,
 look anything up by name, or log on every call.
 
-Parameters
-~~~~~~~~~~
+Context and parameters
+~~~~~~~~~~~~~~~~~~~~~~
 
 A plugin receives a ``PluginContext``: the node, its own name, the kinematics if enabled,
 and the name of the safety entry (executors get only the node and their name; input sources

@@ -53,8 +53,8 @@ blocks of ``float32`` values the model takes and returns, keyed by the model's i
 output names (``TensorMap``). A typical policy has one input tensor ``obs`` and one output
 tensor ``actions``.
 
-One step
---------
+One policy step
+---------------
 
 .. graphviz::
 
@@ -126,8 +126,8 @@ The dashed arrow is the feedback many policies need: the preprocessor also recei
 outputs of the *previous* step of the same policy. That is how the "last action" observation
 term works, and how a motion policy feeds its own predicted reference back to itself.
 
-Time stamps
------------
+Timestamps
+----------
 
 Every entry carries the time its data was produced. The stamps travel with the data:
 
@@ -214,7 +214,7 @@ These values are published on three topics, under the controller's namespace (e.
 Prefer ``names`` and ``values`` for plotting and recording: they carry far less data than
 ``full`` at the update rate.
 
-Visualizing with PlotJuggler
+Visualising with PlotJuggler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 `PlotJuggler <https://github.com/facontidavide/PlotJuggler>`_ plots these values live or from
