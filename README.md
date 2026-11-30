@@ -358,7 +358,7 @@ must be revolute, continuous or prismatic (lock the others).
 
 | Plugin | Type | Parameters (under `<name>.`) |
 |--------|------|------------------------------|
-| `policy_framework/OnnxInference` | Inference | `model_path` (file, or directory: its first `.onnx` by name), `num_threads` (1); float32 tensors, dynamic dimensions fixed to 1 |
+| `policy_framework/OnnxInference` | Inference | `model_path` (file, or directory: its first `.onnx` by name), `num_threads` (1), `warm_start` (false: run once on zeroed inputs at configure so the first step has no initialisation peak); float32 tensors, dynamic dimensions fixed to 1 |
 | `policy_framework/JointStateSource` | InputSource | `topic`, `joints` (empty = any) → `<joint>/position\|velocity\|effort` |
 | `policy_framework/ImuSource` | InputSource | `topic`, `sensor_name` (source name) → `<sensor>/orientation.*`, `angular_velocity.*`, `linear_acceleration.*` |
 | `policy_framework/TwistSource` | InputSource | `topic`, `timeout` (1.0 s, above zero; on the receive time) → `<name>/linear.*`, `angular.*`, stamped now; zero when absent, stale or gated (`safety_entry`, `neutral_commands`) |
