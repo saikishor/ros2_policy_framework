@@ -155,8 +155,8 @@ Easy to extend
 
 See :doc:`extending`.
 
-Current limits
---------------
+Current limitations
+-------------------
 
 - Camera images are not supported as model inputs yet.
 - The kinematics has no base position or linear velocity in the world (that needs a state
