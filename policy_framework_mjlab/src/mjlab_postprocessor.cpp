@@ -176,12 +176,25 @@ void MjlabPostprocessor::configure(
               "'excluded_joints' to the joints the policy does not drive",
               actions->second.data.size(), scale_.size(), actuated.size()));
   }
+  for (const auto & j : params.uncommanded_joints) {
+    if (std::find(actuated.begin(), actuated.end(), j) == actuated.end()) {
+      throw std::runtime_error(
+              fmt::format("uncommanded_joints: '{}' is not an actuated joint of the policy", j));
+    }
+  }
+  // Uncommanded joints keep their place in the actions (the policy was trained with them) but
+  // get no command entry, so that no executor claims or sends anything for them.
+  action_idx_.clear();
+  for (size_t i = 0; i < actuated.size(); ++i) {
+    const auto & u = params.uncommanded_joints;
+    if (std::find(u.begin(), u.end(), actuated[i]) == u.end()) {action_idx_.push_back(i);}
+  }
   position_idx_.clear();
   velocity_idx_.clear();
-  for (const auto & j : actuated) {
-    position_idx_.push_back(commands.add(j + "/" + params.position_interface));
+  for (const auto i : action_idx_) {
+    position_idx_.push_back(commands.add(actuated[i] + "/" + params.position_interface));
     if (!params.velocity_interface.empty()) {
-      velocity_idx_.push_back(commands.add(j + "/" + params.velocity_interface));
+      velocity_idx_.push_back(commands.add(actuated[i] + "/" + params.velocity_interface));
     }
   }
   const auto stiffness = md.count("joint_stiffness") ?
@@ -191,7 +204,16 @@ void MjlabPostprocessor::configure(
   std::vector<rclcpp::Parameter> gain_parameters;
   std::string gains_error;  // why the metadata gains are unusable, empty when they are fine
   try {
-    gain_parameters = make_gain_parameters(actuated, stiffness, damping);
+    // Validated on every actuated joint, then sent for the commanded ones only.
+    make_gain_parameters(actuated, stiffness, damping);
+    std::vector<std::string> names;
+    std::vector<double> kp, kd;
+    for (const auto i : action_idx_) {
+      names.push_back(actuated[i]);
+      kp.push_back(stiffness[i]);
+      kd.push_back(damping[i]);
+    }
+    gain_parameters = make_gain_parameters(names, kp, kd);
   } catch (const std::invalid_argument & e) {
     gains_error = e.what();
   }
@@ -202,7 +224,7 @@ void MjlabPostprocessor::configure(
       throw std::runtime_error(
               fmt::format("gains_as_commands: model metadata gains: {}", gains_error));
     }
-    for (size_t i = 0; i < actuated.size(); ++i) {
+    for (const auto i : action_idx_) {
       gain_idx_.push_back(commands.add(actuated[i] + "/stiffness"));
       gain_values_.push_back(stiffness[i]);
       gain_idx_.push_back(commands.add(actuated[i] + "/damping"));
@@ -246,8 +268,9 @@ bool MjlabPostprocessor::compute(
   const policy_framework::TensorMap & outputs, double stamp, DataStore & commands)
 {
   const auto & a = outputs.at("actions").data;
-  for (size_t i = 0; i < position_idx_.size(); ++i) {
-    commands.set(position_idx_[i], scale_[i] * a[i] + offset_[i], stamp);
+  for (size_t k = 0; k < position_idx_.size(); ++k) {
+    const auto i = action_idx_[k];
+    commands.set(position_idx_[k], scale_[i] * a[i] + offset_[i], stamp);
   }
   for (const auto i : velocity_idx_) {commands.set(i, 0.0, stamp);}
   for (size_t i = 0; i < gain_idx_.size(); ++i) {commands.set(gain_idx_[i], gain_values_[i], stamp);}

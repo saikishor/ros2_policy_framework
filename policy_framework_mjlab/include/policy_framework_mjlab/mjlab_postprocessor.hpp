@@ -67,7 +67,13 @@ std::vector<rclcpp::Parameter> make_gain_parameters(
  * (policy_framework/PdEffortExecutor): gains then follow policy switches with no parameter
  * service involved. They are also the policy's initial commands, known before its first step. Missing metadata gains are then a configuration error.
  *
+ * `uncommanded_joints` are actuated joints (they have an action) that get no command entry and
+ * no gains, e.g. joints the policy was trained with but the robot does not have: the policy
+ * still computes their action, which is ignored, and no executor claims or sends anything for
+ * them. Feed their state with a policy_framework/ConstantSource. Each must be an actuated joint.
+ *
  * Parameters (under `<policy>.`): `excluded_joints` (string array, default empty),
+ * `uncommanded_joints` (string array, default empty),
  * `position_interface` (default `position`), `velocity_interface` (default `velocity`),
  * `gains_controller` (default empty: gains are not sent), `gains_as_commands` (default
  * false).
@@ -77,7 +83,8 @@ class MjlabPostprocessor : public policy_framework::Postprocessor
 public:
   ~MjlabPostprocessor() override;
 
-  /// @throws std::runtime_error on missing metadata or size mismatch.
+  /// @throws std::runtime_error on missing metadata, size mismatch, or an uncommanded joint
+  ///         that is not actuated.
   void configure(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     policy_framework::DataStore & commands) override;
@@ -91,6 +98,7 @@ public:
 
 private:
   std::vector<double> scale_, offset_;
+  std::vector<size_t> action_idx_;     ///< Action of each commanded joint.
   std::vector<size_t> position_idx_;
   std::vector<size_t> velocity_idx_;
   std::vector<size_t> gain_idx_;       ///< stiffness, damping entries per actuated joint.
