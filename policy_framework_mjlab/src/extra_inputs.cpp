@@ -53,7 +53,6 @@ void require_size(const ModelInfo & model, const std::string & input, size_t siz
 std::shared_ptr<ExtraInput> builtin(const std::string & name)
 {
   if (name == "time_step") {return std::make_shared<TimeStepInput>();}
-  if (name == "obstacle_height") {return std::make_shared<DoubleParameterInput>();}
   return nullptr;
 }
 

@@ -86,11 +86,9 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
  * motion command is re-seeded from the robot state after activate().
  *
  * Every other model input is filled by an ExtraInput (see ExtraInputs): built in, `time_step`
- * (the steps since reset()) and `obstacle_height` (pal_mjlab box-drop tracking: the parameter
- * `<policy>.extra_inputs.obstacle_height.value` as it was at reset(), default the
- * `reference_obstacle_height` metadata); any input with `<policy>.extra_inputs.<input>.type`
- * set, that ExtraInput plugin. Others fail the configuration unless `unknown_extra_inputs` is
- * `ignore`.
+ * (the steps since reset()); any input with `<policy>.extra_inputs.<input>.type` set, that
+ * ExtraInput plugin (e.g. DoubleParameterInput for a runtime parameter). Others fail the
+ * configuration unless `unknown_extra_inputs` is `ignore`.
  *
  * Parameters (under `<policy>.`): `imu_name` (default `imu`), `imu_frame`, `velocity_command_name`
  * (default `cmd_vel`), `odometry_name` (default `odom`), `observation_input` (default `obs`),

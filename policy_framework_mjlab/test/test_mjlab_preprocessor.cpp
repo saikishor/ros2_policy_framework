@@ -370,7 +370,7 @@ TEST(MjlabPreprocessor, MotionCommandIsSeededFromRobotThenFedFromOutputs)
   EXPECT_FLOAT_EQ(in["time_step"].data[0], 0.0F);
 }
 
-TEST(MjlabPreprocessor, ObstacleHeightIsLatchedAtReset)
+TEST(MjlabPreprocessor, DoubleParameterInputIsLatchedAtReset)
 {
   auto model = motion_model();
   model.inputs["obstacle_height"] = zeros(1);
@@ -378,18 +378,26 @@ TEST(MjlabPreprocessor, ObstacleHeightIsLatchedAtReset)
   DataStore state = motion_state();
   TensorMap in = model.inputs;
   const auto * value = "p.extra_inputs.obstacle_height.value";
+  const rclcpp::Parameter type{
+    "p.extra_inputs.obstacle_height.type", "policy_framework_mjlab/DoubleParameterInput"};
 
-  // Default: the reference height of the metadata.
+  // Not a built-in: without a type it is an unknown input.
   {
     MjlabPreprocessor pre;
-    pre.configure(make_context(), model, state);
+    EXPECT_THROW(pre.configure(make_context(), model, state), std::runtime_error);
+  }
+
+  // Default: the reference value of the metadata.
+  {
+    MjlabPreprocessor pre;
+    pre.configure(make_context({type}), model, state);
     pre.activate();
     ASSERT_TRUE(pre.compute(state, model.outputs, in));
     EXPECT_FLOAT_EQ(in["obstacle_height"].data[0], 0.59F);
   }
 
   // Set: used from configure(); a runtime change waits for the next reset().
-  const auto ctx = make_context({{value, 0.4}});
+  const auto ctx = make_context({type, {value, 0.4}});
   MjlabPreprocessor pre;
   pre.configure(ctx, model, state);
   pre.activate();
@@ -410,8 +418,8 @@ TEST(MjlabPreprocessor, ObstacleHeightIsLatchedAtReset)
   // Without metadata the parameter is required, and cannot be unset at runtime.
   model.metadata.erase("reference_obstacle_height");
   MjlabPreprocessor no_ref;
-  EXPECT_THROW(no_ref.configure(make_context(), model, state), std::runtime_error);
-  const auto set_ctx = make_context({{value, 0.3}});
+  EXPECT_THROW(no_ref.configure(make_context({type}), model, state), std::runtime_error);
+  const auto set_ctx = make_context({type, {value, 0.3}});
   no_ref.configure(set_ctx, model, state);
   EXPECT_FALSE(set_ctx.node->set_parameter({value, std::nan("")}).successful);
 }
