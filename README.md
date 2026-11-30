@@ -505,7 +505,7 @@ term-major history copied every cycle neither matches stacked image layouts nor 
 and image decoding does not belong in the control loop. Planned: a per-term model input
 (`terms.<term>.input`) with its own layout and history, and a `uint8` tensor type.
 
-### Kangaroo
+### Kangaroo example
 
 ```bash
 # simulation (arm_type:=no-arm for robot_type:=lower_body)
