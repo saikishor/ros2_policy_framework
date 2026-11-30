@@ -358,16 +358,10 @@ void MjlabPreprocessor::clear()
   prev_obs_stamp_ = 0.0;
 }
 
-void MjlabPreprocessor::reset_obstacle_height()
-{
-  const double h = obstacle_height_param_.load();
-  obstacle_height_ = static_cast<float>(h < 0.0 ? default_obstacle_height_ : h);
-}
-
 void MjlabPreprocessor::activate()
 {
   step_ = 0;
-  if (has_obstacle_height_) {reset_obstacle_height();}
+  extra_inputs_.reset();
   for (auto & t : terms_) {t.term->activate();}
 }
 
