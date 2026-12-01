@@ -2,7 +2,7 @@ Features
 ========
 
 What the framework gives you, in short. Each section links to the page that explains it, and
-the ``README.md`` at the root of the repository lists every parameter.
+the parameters are listed in :doc:`parameters`.
 
 One configuration, two hosts
 ----------------------------
