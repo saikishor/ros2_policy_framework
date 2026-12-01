@@ -1,0 +1,31 @@
+# Context for the generate_parameter_library_details directive of mjlab_preprocessor (parameters.rst):
+# parameters declared in code, because their names come from the model. Each key is rendered as
+# a parameter entry; a key matching no generated parameter is appended after them.
+"terms.<term>.type (string)": |
+  ObservationTerm plugin class computing the term <term> of the model's observation_names.
+  Unset: the built-in term of that name. Declared when the policy is configured.
+"terms.<term>.topic (string)": |
+  TopicTerm: topic it subscribes to.
+  Default:  set by the term
+"terms.<term>.max_age (double)": |
+  TopicTerm: fault when its latest message arrived longer ago than this, in s, on the receive
+  time, checked after each step of its policy. Refused by a CommandTerm (it has its timeout).
+  Default:  0.0 (off)
+"terms.<term>.max_age_on_fault (string)": |
+  TopicTerm: reaction to a max_age fault.
+  Default:  error
+  Constraints: one of [hold, damp, safe, error]
+"terms.<term>.timeout (double)": |
+  CommandTerm: time without a usable command after which the term writes its neutral command, in s.
+  Default:  set by the term
+  Constraints: greater than 0.0
+"extra_inputs.<input>.type (string)": |
+  ExtraInput plugin class filling the model input <input>, e.g.
+  policy_framework_mjlab/DoubleParameterInput. Unset: the built-in filler of that name
+  (time_step), else unknown_extra_inputs applies.
+"extra_inputs.<input>.value (double)": |
+  DoubleParameterInput: value of the input, latched when the policy is activated.
+  Default:  unset (.nan): the metadata default
+"extra_inputs.<input>.metadata_default (string)": |
+  DoubleParameterInput: model metadata key holding the default value; empty: no default.
+  Default:  reference_<input>
