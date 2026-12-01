@@ -1,7 +1,14 @@
-# Sphinx configuration: `sphinx-build -b html docs docs/_build/html` (needs Graphviz's `dot`).
+# Sphinx configuration: `sphinx-build -b html docs docs/_build/html` (needs Graphviz's `dot`
+# and generate_parameter_library_py, see .github/workflows/docs.yml).
 project = "ros2_policy_framework"
 copyright = "2026, PAL Robotics S.L."
-extensions = ["sphinx.ext.graphviz"]
+import os
+import sys
+
+# Local extensions: generate_parameter_library renders the params/ YAML files (parameters.rst).
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "_ext"))
+
+extensions = ["sphinx.ext.graphviz", "generate_parameter_library"]
 graphviz_output_format = "svg"
 exclude_patterns = ["_build"]
 html_theme = "sphinx_rtd_theme"  # pip install sphinx-rtd-theme
