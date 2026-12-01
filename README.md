@@ -215,6 +215,8 @@ All parameters are declared and validated with
 the observation term parameters (`<policy>.terms.<term>.type`, `.max_age`, `.max_age_on_fault`,
 `.timeout`, ...), which are declared when the term is configured and checked by its code. Invalid
 values fail configuration with the parameter name. Write floating point values with a decimal point (`50.0`).
+The [Parameters page](docs/parameters.rst) of the docs is generated from these YAML files and lists
+every declared parameter with its type, default and constraints.
 
 | Parameter | Description |
 |-----------|-------------|
