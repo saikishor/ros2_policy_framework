@@ -216,7 +216,8 @@ the observation term parameters (`<policy>.terms.<term>.type`, `.max_age`, `.max
 `.timeout`, ...), which are declared when the term is configured and checked by its code. Invalid
 values fail configuration with the parameter name. Write floating point values with a decimal point (`50.0`).
 The [Parameters page](docs/parameters.rst) of the docs is generated from these YAML files and lists
-every declared parameter with its type, default and constraints.
+every declared parameter with its type, default and constraints, each plugin's defaults as a
+parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared in code.
 
 | Parameter | Description |
 |-----------|-------------|
