@@ -62,7 +62,10 @@ source provides as state interfaces and the node expects them from an input sour
 those entries: the controller on every update, the node on every tick, once every joint
 position and velocity has been received.
 
-If only some joints have a state, list them in ``joints``; the others are locked at zero.
+If only some joints have a state, either list them in ``joints`` or list the others in
+``excluded_joints``, whichever is shorter; set one, not both. Joints left out are locked at
+zero: the links past them are placed as if the joint were at zero, so only exclude joints
+whose links no policy reads, or that really stay at zero.
 
 Who reads it
 ------------
@@ -119,5 +122,5 @@ Current limitations
 -------------------
 
 - No position or linear velocity of the base in the world. That needs a state estimator.
-- Joints must be revolute, continuous or prismatic. Lock the others by leaving them out of
-  ``joints``.
+- Joints must be revolute, continuous or prismatic. Lock the others by adding them to
+  ``excluded_joints`` (or by leaving them out of ``joints``).
