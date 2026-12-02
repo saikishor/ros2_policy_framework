@@ -46,6 +46,8 @@ foreach(dep IN ITEMS ${THIS_PACKAGE_DEPENDS})
 endforeach()
 
 find_package(pinocchio REQUIRED)
+# Reads the URDF mimic joints for the kinematics (kinematics.use_mimic).
+find_package(urdfdom REQUIRED)
 
 # Parameter declaration and validation, generated from params/**/*.yaml (header-only targets,
 # named after the file: params/hosts/policy_node_parameters.yaml -> policy_node_parameters).
@@ -100,11 +102,12 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 # Internal headers shared by the sources (not installed).
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 ament_target_dependencies(${PROJECT_NAME} PUBLIC ${THIS_PACKAGE_DEPENDS})
-# ONNX Runtime, Pinocchio and fmt are implementation details: they do not appear in the public
+# ONNX Runtime, Pinocchio, urdfdom and fmt are implementation details: they do not appear in the public
 # headers.
 target_link_libraries(${PROJECT_NAME}
   PUBLIC Eigen3::Eigen
-  PRIVATE onnxruntime::onnxruntime pinocchio::pinocchio fmt::fmt ${PARAMETER_LIBRARIES})
+  PRIVATE onnxruntime::onnxruntime pinocchio::pinocchio urdfdom::urdfdom_model fmt::fmt
+    ${PARAMETER_LIBRARIES})
 
 add_executable(policy_node src/hosts/policy_node_main.cpp)
 target_link_libraries(policy_node ${PROJECT_NAME} policy_node_parameters)
