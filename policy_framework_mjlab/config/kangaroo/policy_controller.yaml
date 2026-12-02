@@ -18,13 +18,13 @@ policy_controller:
     pd:
       type: policy_framework/PdEffortExecutor
       fault_damping:
-        leg_left_1_joint: 60.0
-        leg_left_2_joint: 60.0
-        leg_left_4_joint: 60.0
-        leg_left_5_joint: 60.0
-        leg_left_length_joint: 400.0
-        leg_right_1_joint: 60.0
-        leg_right_2_joint: 60.0
-        leg_right_4_joint: 60.0
-        leg_right_5_joint: 60.0
-        leg_right_length_joint: 400.0
+        leg_left_1_joint: 30.0
+        leg_left_2_joint: 30.0
+        leg_left_4_joint: 10.0
+        leg_left_5_joint: 10.0
+        leg_left_length_joint: 500.0
+        leg_right_1_joint: 30.0
+        leg_right_2_joint: 30.0
+        leg_right_4_joint: 10.0
+        leg_right_5_joint: 10.0
+        leg_right_length_joint: 500.0
