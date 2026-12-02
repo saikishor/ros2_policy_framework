@@ -299,8 +299,9 @@ def generate_launch_description():
                               description='Comma-separated imitation versions (default: none)'),
         DeclareLaunchArgument('imitation_frames', default_value='',
                               description='Comma-separated steps of each imitation before '
-                                          'returning to the policy it interrupted (the frame count of '
-                                          'each motion), required with imitation_models'),
+                                          'returning to the policy it interrupted (the frame '
+                                          'count of each motion), required with '
+                                          'imitation_models'),
         DeclareLaunchArgument('config', default_value='',
                               description='Policy config, a path or relative to '
                                           'config/kangaroo/ (e.g. examples/'
