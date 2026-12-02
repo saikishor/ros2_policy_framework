@@ -58,9 +58,14 @@ Eigen::Isometry3d to_isometry(const pinocchio::SE3 & t)
 
 }  // namespace
 
-Kinematics::Kinematics(const std::string & robot_description, const std::vector<std::string> & joints)
+Kinematics::Kinematics(
+  const std::string & robot_description, const std::vector<std::string> & joints,
+  const std::vector<std::string> & excluded_joints)
 : model_(std::make_unique<Model>())
 {
+  if (!joints.empty() && !excluded_joints.empty()) {
+    throw std::invalid_argument("Kinematics: give either joints or excluded_joints, not both");
+  }
   if (robot_description.empty()) {throw std::runtime_error("Kinematics: empty robot description");}
   pinocchio::Model full;
   try {
@@ -69,19 +74,21 @@ Kinematics::Kinematics(const std::string & robot_description, const std::vector<
     throw std::runtime_error(std::string("Kinematics: cannot parse the robot description: ") + e.what());
   }
   auto & m = *model_;
-  if (joints.empty()) {
+  // Selected joints lock every joint not listed; excluded joints lock the ones listed.
+  const bool selected = !joints.empty();
+  const auto & listed = selected ? joints : excluded_joints;
+  for (const auto & j : listed) {
+    if (!full.existJointName(j)) {
+      throw std::runtime_error(fmt::format("Kinematics: unknown joint '{}'", j));
+    }
+  }
+  if (listed.empty()) {
     m.model = full;
   } else {
-    for (const auto & j : joints) {
-      if (!full.existJointName(j)) {
-        throw std::runtime_error(fmt::format("Kinematics: unknown joint '{}'", j));
-      }
-    }
     std::vector<pinocchio::JointIndex> locked;
     for (pinocchio::JointIndex j = 1; j < static_cast<pinocchio::JointIndex>(full.njoints); ++j) {
-      if (std::find(joints.begin(), joints.end(), full.names[j]) == joints.end()) {
-        locked.push_back(j);
-      }
+      const bool in_list = std::find(listed.begin(), listed.end(), full.names[j]) != listed.end();
+      if (in_list != selected) {locked.push_back(j);}
     }
     // Locked at the neutral configuration: zero angle / displacement.
     m.model = pinocchio::buildReducedModel(full, locked, pinocchio::neutral(full));
@@ -92,7 +99,7 @@ Kinematics::Kinematics(const std::string & robot_description, const std::vector<
       throw std::runtime_error(
               fmt::format(
                 "Kinematics: joint '{}' is not revolute, continuous or prismatic: leave it out of "
-                "the joints", m.model.names[j]));
+                "the joints or add it to the excluded_joints", m.model.names[j]));
     }
     m.joint_names.push_back(m.model.names[j]);
     m.idx_q.push_back(m.model.idx_qs[j]);

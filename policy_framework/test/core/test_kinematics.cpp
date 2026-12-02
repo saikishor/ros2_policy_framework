@@ -123,6 +123,17 @@ TEST(Kinematics, JointsNotSelectedAreLockedAtZero)
   EXPECT_TRUE(kin.transform(side).linear().isIdentity(1e-12));
 }
 
+TEST(Kinematics, ExcludedJointsAreLockedAtZero)
+{
+  Kinematics kin(read_urdf(), {}, {"j3"});
+  auto names = kin.joint_names();
+  std::sort(names.begin(), names.end());
+  EXPECT_EQ(names, (StringArray{"j1", "j2"}));
+  const auto side = kin.frame("side_link");
+  ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.5}}), by_name(kin, {}), 1.0));
+  EXPECT_TRUE(kin.transform(side).linear().isIdentity(1e-12));
+}
+
 TEST(Kinematics, WorldOrientationComposesAnImuOrientationWithTheBody)
 {
   Kinematics kin(read_urdf());
@@ -192,6 +203,9 @@ TEST(Kinematics, RejectsInvalidInputs)
 {
   EXPECT_THROW(Kinematics(""), std::runtime_error);
   EXPECT_THROW(Kinematics(read_urdf(), {"j1", "no_such_joint"}), std::runtime_error);
+  EXPECT_THROW(Kinematics(read_urdf(), {}, {"no_such_joint"}), std::runtime_error);
+  // joints and excluded_joints are mutually exclusive
+  EXPECT_THROW(Kinematics(read_urdf(), {"j1"}, {"j3"}), std::invalid_argument);
   Kinematics kin(read_urdf());
   EXPECT_THROW(kin.frame("no_such_link"), std::runtime_error);
   EXPECT_THROW(kin.frame("j1"), std::runtime_error);  // a joint, not a link
