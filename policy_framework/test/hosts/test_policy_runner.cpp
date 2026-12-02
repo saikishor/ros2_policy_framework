@@ -1074,6 +1074,24 @@ TEST_F(PolicyRunnerTest, BuildsTheKinematicsWithoutTheExcludedJoints)
   EXPECT_EQ(names, (StringArray{"j1", "j2"}));
 }
 
+TEST_F(PolicyRunnerTest, BuildsTheKinematicsWithMimicJointsFollowingTheirJoint)
+{
+  auto params = runner_params("/runner_js_mimic");
+  params.push_back({"kinematics.enabled", true});
+  params.push_back({"kinematics.use_mimic", true});
+  std::ifstream f(MIMIC_URDF);
+  std::stringstream urdf;
+  urdf << f.rdbuf();
+  configure(params, urdf.str());
+  auto kin = runner.kinematics();
+  ASSERT_NE(kin, nullptr);
+  auto names = kin->joint_names();
+  std::sort(names.begin(), names.end());
+  EXPECT_EQ(names, (StringArray{"j1", "j2"}));
+  // The mimic joint follows j1: no state entry of its own.
+  for (const auto & n : runner.state().names()) {EXPECT_EQ(n.rfind("jm/", 0), std::string::npos);}
+}
+
 TEST_F(PolicyRunnerTest, UpdatesTheKinematicsOnceEveryJointWasReceived)
 {
   auto params = runner_params("/runner_js3");
