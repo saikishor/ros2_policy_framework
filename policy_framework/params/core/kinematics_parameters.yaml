@@ -21,5 +21,5 @@ kinematics:
   use_mimic:
     type: bool
     default_value: false
-    description: "Model the URDF mimic joints as following their joint (multiplier and offset): they need no state, are locked with their joint, and cannot be listed in joints. False: a mimic joint is an ordinary joint, updated from its own state."
+    description: "Model the URDF mimic joints as following their joint (multiplier and offset): they need no state, are locked with their joint (at their offset, also when excluded themselves), cannot be listed in joints, and cannot mimic a mimic joint. False: a mimic joint is an ordinary joint, updated from its own state."
     read_only: true
