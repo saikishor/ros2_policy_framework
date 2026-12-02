@@ -44,9 +44,11 @@ namespace policy_framework
  * - `effort_interface` (default `effort`)
  * - `stiffness`, `damping` (double arrays, one per joint): fallback gains
  * - `effort_limits` (double array, one per joint, default empty = no clamping): |effort| bound
- * - `fault_damping` (double array, one per joint, default empty): the DAMP fault reaction
- *   writes effort = -fault_damping * velocity, within the effort limits (zero effort for a joint
- *   without a valid velocity); DAMP is only supported when every value is above zero
+ * - `fault_damping.<joint>` (double per joint name, default 0; no `joints` list needed): the
+ *   DAMP fault reaction writes effort = -fault_damping * velocity, within the effort limits
+ *   (zero effort for a joint without a valid velocity); DAMP is only supported when every joint
+ *   has a value above zero. A negative value, or a name that is not a driven joint, throws from
+ *   configure()
  *
  * Fault reactions: HOLD runs the PD law of write_initial() around the position at the fault (zero
  * effort for a joint without gains or position), DAMP the fault damping, SAFE zero effort.

@@ -610,7 +610,7 @@ TEST_F(ControllerSafetyTest, AResetFollowsThePolicyAgainWithoutReactivation)
   // With max_input_age: the observation of the last step before the fault is old by now, which
   // must not fault again after the reset.
   init_checked("damp", {
-    {"pd.fault_damping", std::vector<double>{2.0, 2.0}}, {"safety.max_input_age", 0.1},
+    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"safety.max_input_age", 0.1},
     {"safety.input_age_on_fault", "damp"}});
   start();
   set_state("j1/velocity", 20.0);
@@ -627,7 +627,7 @@ TEST_F(ControllerSafetyTest, AResetFollowsThePolicyAgainWithoutReactivation)
 
 TEST_F(ControllerSafetyTest, AResetWhileTheCheckStillFailsKeepsTheReaction)
 {
-  init_checked("damp", {{"pd.fault_damping", std::vector<double>{2.0, 2.0}}});
+  init_checked("damp", {{"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}});
   start();
   set_state("j1/velocity", 20.0);
   EXPECT_EQ(update(), controller_interface::return_type::OK);
@@ -639,7 +639,7 @@ TEST_F(ControllerSafetyTest, AResetWhileTheCheckStillFailsKeepsTheReaction)
 TEST_F(ControllerSafetyTest, AResetWithAsyncInferenceDropsAStepFromBeforeTheFault)
 {
   init_checked("damp", {
-    {"pd.fault_damping", std::vector<double>{2.0, 2.0}}, {"async_inference", true}});
+    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"async_inference", true}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -682,7 +682,7 @@ TEST_F(ControllerSafetyTest, ErrorWritesTheSafeValuesAndReturnsAnError)
 
 TEST_F(ControllerSafetyTest, DampDampsOnEveryUpdateUntilReactivated)
 {
-  init_checked("damp", {{"pd.fault_damping", std::vector<double>{2.0, 2.0}}});
+  init_checked("damp", {{"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}});
   start();
   set_state("j1/velocity", 20.0);
   EXPECT_EQ(update(), controller_interface::return_type::OK);  // the controller stays active
@@ -731,7 +731,7 @@ TEST_F(ControllerSafetyTest, LogKeepsFollowingThePolicy)
 TEST_F(ControllerSafetyTest, AFailedStepUsesOnPolicyFailure)
 {
   init_checked("error", {
-    {"pd.fault_damping", std::vector<double>{2.0, 2.0}}, {"on_policy_failure", "damp"}});
+    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"on_policy_failure", "damp"}});
   start();
   set_state("j1/position", std::nan(""));  // the model answers NaN: the step fails
   set_state("j1/velocity", 1.0);
@@ -742,7 +742,7 @@ TEST_F(ControllerSafetyTest, AFailedStepUsesOnPolicyFailure)
 TEST_F(ControllerSafetyTest, ReactsAtOnceWithAsyncInference)
 {
   init_checked("damp", {
-    {"pd.fault_damping", std::vector<double>{2.0, 2.0}}, {"async_inference", true}});
+    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"async_inference", true}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);

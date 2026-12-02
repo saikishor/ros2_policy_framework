@@ -42,6 +42,27 @@ std::optional<double> valid(const DataStore & store, size_t i)
   return std::isfinite(v) ? std::optional<double>(v) : std::nullopt;
 }
 
+/**
+ * Refuses a `<name>.fault_damping.<joint>` parameter whose joint is not driven. The values are
+ * declared per joint in configure() (the joints may come from the command entries, so
+ * generate_parameter_library cannot know the names), and an undeclared one would be ignored: a
+ * typo would leave the real joint undamped, which DAMP only reports as unsupported.
+ */
+void check_fault_damping_names(const PluginContext & ctx, const std::vector<std::string> & joints)
+{
+  const auto prefix = ctx.name + ".fault_damping.";
+  const auto overrides =
+    ctx.node->get_node_parameters_interface()->get_parameter_overrides();
+  for (const auto & [name, value] : overrides) {
+    if (name.rfind(prefix, 0) != 0) {continue;}
+    const auto joint = name.substr(prefix.size());
+    if (std::find(joints.begin(), joints.end(), joint) == joints.end()) {
+      throw std::runtime_error(
+              fmt::format("{}: fault_damping for {}, which is not a driven joint", ctx.name, joint));
+    }
+  }
+}
+
 }  // namespace
 
 void PdEffortExecutor::configure(
@@ -68,8 +89,7 @@ void PdEffortExecutor::configure(
   check_size(kp, "stiffness");
   check_size(kd, "damping");
   check_size(limits, "effort_limits");
-  const auto & fault_kd = params.fault_damping;
-  check_size(fault_kd, "fault_damping");
+  check_fault_damping_names(ctx, names);
 
   joints_.clear();
   interfaces_.clear();
@@ -94,7 +114,11 @@ void PdEffortExecutor::configure(
     joint.kp = joint.has_kp ? kp[i] : 0.0;
     joint.kd = joint.has_kd ? kd[i] : 0.0;
     joint.limit = limits.empty() ? 0.0 : limits[i];
-    joint.fault_kd = fault_kd.empty() ? 0.0 : fault_kd[i];
+    joint.fault_kd = get_parameter<double>(ctx, "fault_damping." + j, 0.0);
+    if (joint.fault_kd < 0.0) {
+      throw std::runtime_error(
+              fmt::format("{}: fault_damping.{} is {}, below zero", ctx.name, j, joint.fault_kd));
+    }
     joints_.push_back(joint);
     interfaces_.push_back(j + "/" + effort);
     feedback_.push_back(j + "/position");

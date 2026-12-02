@@ -1,0 +1,22 @@
+# DAMP fault reaction of the policy_controller PdEffortExecutor for the lower_body joints (those of
+# lower_body_impedance.yaml): effort = -fault_damping * velocity. PdEffortExecutor refuses a
+# joint it does not drive and supports DAMP only with a value above zero for every joint it
+# drives, so each robot type has its own file, loaded by kangaroo_mjlab.launch.py.
+policy_controller:
+  ros__parameters:
+    pd:
+      fault_damping:
+        leg_left_1_joint: 30.0
+        leg_left_2_joint: 30.0
+        leg_left_3_joint: 30.0
+        leg_left_4_joint: 10.0
+        leg_left_5_joint: 10.0
+        leg_left_length_joint: 500.0
+        leg_right_1_joint: 30.0
+        leg_right_2_joint: 30.0
+        leg_right_3_joint: 30.0
+        leg_right_4_joint: 10.0
+        leg_right_5_joint: 10.0
+        leg_right_length_joint: 500.0
+        pelvis_1_joint: 15.0
+        pelvis_2_joint: 15.0

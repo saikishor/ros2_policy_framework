@@ -476,7 +476,7 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - not supported
    * - ``DAMP``
      - ``effort = -fault_damping * velocity`` within ``effort_limits``; needs a
-       ``fault_damping`` above zero on every joint
+       ``fault_damping.<joint>`` above zero on every joint
      - not supported
    * - ``SAFE``
      - zero effort
@@ -603,7 +603,7 @@ Why the reaction is set in the configuration rather than chosen by the plugins:
   matters on a robot.
 - **It is checked at startup**: every reaction in use is known while configuring, so a
   reaction an executor does not support with its configuration (for example ``DAMP`` without
-  a ``fault_damping``) will be refused then, not discovered during a fall.
+  a ``fault_damping.<joint>`` on every joint) will be refused then, not discovered during a fall.
 - **Plugins stay simple and reusable**: they only answer "is this unsafe, and why"; the same
   ``StateBoundsCheck`` serves every joint group with a different reaction.
 

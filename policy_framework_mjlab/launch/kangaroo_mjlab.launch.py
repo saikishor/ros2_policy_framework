@@ -22,7 +22,8 @@ mode:=controller        policy_controller in the controller manager loop: policy
 mode:=controller_async  the same with async_inference: true: inference in its own real-time
                         thread, the PD law stays in the 1 kHz control loop
 
-robot_type:=full_body_4dof | lower_body selects the models and the impedance configuration.
+robot_type:=full_body_4dof | lower_body selects the models, the impedance configuration
+and, in the controller modes, the DAMP fault damping (<robot_type>_fault_damping.yaml).
 The models are in models_dir, by default the joint-level (simple) models of pal_rl_policies;
 without loco_models, full_body_4dof runs loco v1741 alone, and lower_body has no default.
 use_sim_time:=true in simulation, in every mode: in the controller modes it skips the safety
@@ -269,11 +270,13 @@ def launch_setup(context):
 
     controller = render(os.path.join(config, 'policy_controller.yaml'), {
         'ASYNC_INFERENCE': 'true' if mode == 'controller_async' else 'false'})
+    # Per robot type: PdEffortExecutor refuses a fault_damping for a joint it does not drive.
+    fault_damping = os.path.join(config, f'{robot_type}_fault_damping.yaml')
     return [
         Node(
             package='controller_manager', executable='spawner', output='screen',
             arguments=['policy_controller', '--param-file', policies,
-                       '--param-file', controller]
+                       '--param-file', controller, '--param-file', fault_damping]
             + [a for f in safety for a in ('--param-file', f)] + activation,
         ),
     ]
@@ -296,8 +299,9 @@ def generate_launch_description():
                               description='Comma-separated imitation versions (default: none)'),
         DeclareLaunchArgument('imitation_frames', default_value='',
                               description='Comma-separated steps of each imitation before '
-                                          'returning to the policy it interrupted (the frame count of '
-                                          'each motion), required with imitation_models'),
+                                          'returning to the policy it interrupted (the frame '
+                                          'count of each motion), required with '
+                                          'imitation_models'),
         DeclareLaunchArgument('config', default_value='',
                               description='Policy config, a path or relative to '
                                           'config/kangaroo/ (e.g. examples/'
