@@ -7,7 +7,14 @@ kinematics:
   joints:
     type: string_array
     default_value: []
-    description: "Joints updated from the state; the other movable joints are locked at zero. Empty: every movable joint of the robot description."
+    description: "Joints updated from the state; the other movable joints are locked at zero. Empty: every movable joint of the robot description not in excluded_joints. Not with excluded_joints."
+    read_only: true
+    validation:
+      unique<>: null
+  excluded_joints:
+    type: string_array
+    default_value: []
+    description: "Joints locked at zero (frames past them are computed as if the joint were at zero); every other movable joint is updated from the state. E.g. a joint that is not revolute, continuous or prismatic. Not with joints."
     read_only: true
     validation:
       unique<>: null
