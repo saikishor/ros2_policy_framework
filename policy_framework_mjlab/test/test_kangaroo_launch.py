@@ -135,6 +135,33 @@ def test_controller_loads_the_safety_checks_on_the_real_robot(models, mode):
     assert not loads_safety('true')
 
 
+@pytest.mark.parametrize('robot_type', sorted(launch.LOCO_DEFAULTS))
+def test_fault_damping_covers_exactly_the_joints_of_its_robot_type(robot_type):
+    # PdEffortExecutor refuses a fault_damping for a joint it does not drive, and supports DAMP
+    # only with one for every joint it drives: the joints of the impedance configuration.
+    with open(os.path.join(CONFIG, f'{robot_type}_impedance.yaml')) as f:
+        joints = yaml.safe_load(f)['rl_impedance_controller']['ros__parameters']['dof_names']
+    with open(os.path.join(CONFIG, f'{robot_type}_fault_damping.yaml')) as f:
+        damping = yaml.safe_load(f)['policy_controller']['ros__parameters']['pd']['fault_damping']
+    assert sorted(damping) == sorted(joints)
+    assert all(v > 0.0 for v in damping.values())
+
+
+def test_shared_controller_configuration_has_no_fault_damping():
+    # Shared by every robot type, each with its own joints.
+    params = host_parameters('policy_controller.yaml')['policy_controller']['ros__parameters']
+    assert 'fault_damping' not in params['pd']
+
+
+@pytest.mark.parametrize('robot_type', sorted(launch.LOCO_DEFAULTS))
+def test_controller_loads_the_fault_damping_of_its_robot_type(models, robot_type):
+    os.makedirs(os.path.join(models, robot_type, 'loco', 'loco_v1_mjlab'), exist_ok=True)
+    [spawner] = launch_actions('controller', 'true', models, robot_type=robot_type,
+                               imitation_models='', imitation_frames='')
+    files = [os.path.basename(a) for a in spawner._Node__arguments]
+    assert f'{robot_type}_fault_damping.yaml' in files
+
+
 def test_policy_node_has_no_safety_checks(models):
     # No source of the node feeds <joint>/absolute_position or <actuator>/mode yet.
     _, node = launch_actions('node', 'false', models)
