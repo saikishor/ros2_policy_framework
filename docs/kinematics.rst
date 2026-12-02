@@ -10,7 +10,8 @@ shared model.
 
    kinematics:
      enabled: true
-     joints: []      # empty: every movable joint
+     joints: []           # empty: every movable joint not in excluded_joints
+     excluded_joints: []  # joints locked at zero; not with joints
 
 What it is
 ----------
