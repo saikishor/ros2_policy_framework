@@ -1058,6 +1058,22 @@ TEST_F(PolicyRunnerTest, SetsNeutralCommandsInTheStateUntilRestarted)
   EXPECT_DOUBLE_EQ(runner.state().get(*i), 0.0);
 }
 
+TEST_F(PolicyRunnerTest, BuildsTheKinematicsWithoutTheExcludedJoints)
+{
+  auto params = runner_params("/runner_js3_excluded");
+  params.push_back({"kinematics.enabled", true});
+  params.push_back({"kinematics.excluded_joints", StringArray{"j3"}});
+  std::ifstream f(TEST_URDF);
+  std::stringstream urdf;
+  urdf << f.rdbuf();
+  configure(params, urdf.str());
+  auto kin = runner.kinematics();
+  ASSERT_NE(kin, nullptr);
+  auto names = kin->joint_names();
+  std::sort(names.begin(), names.end());
+  EXPECT_EQ(names, (StringArray{"j1", "j2"}));
+}
+
 TEST_F(PolicyRunnerTest, UpdatesTheKinematicsOnceEveryJointWasReceived)
 {
   auto params = runner_params("/runner_js3");
