@@ -82,8 +82,9 @@ namespace policy_framework
  * - `on_policy_failure` (string, default `error`): reaction to a failed policy step (hold, damp,
  *   safe or error).
  * - `executors` (string array): executor names; each needs `<executor>.type` (plugin class).
- * - `kinematics.enabled`, `kinematics.joints` / `kinematics.excluded_joints`: optional whole-body Kinematics model, fed from
- *   the `<joint>/position` and `<joint>/velocity` state entries (registered here). The host
+ * - `kinematics.enabled`, `kinematics.joints` / `kinematics.excluded_joints`,
+ *   `kinematics.use_mimic`: optional whole-body Kinematics model, fed from the
+ *   `<joint>/position` and `<joint>/velocity` state entries (registered here). The host
  *   updates kinematics() with update_kinematics(). The policies' plugins get
  *   policy_kinematics() in PluginContext::kinematics, which always matches the state their step
  *   reads: the same model when the step runs in the host's thread, a second one updated by
