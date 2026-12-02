@@ -354,7 +354,8 @@ be left out through one of them.
 
 With `use_mimic: true`, a URDF mimic joint is placed at `multiplier * joint + offset` from the
 joint it mimics: it is not in `joint_names()` and has no state entry, it is locked with its joint
-(at its offset), and listing it in `joints` is refused (list its joint). With the default `false`,
+(at its offset), and listing it in `joints` is refused (list its joint), as is a mimic of a mimic
+joint. With the default `false`,
 a mimic joint is an ordinary joint that needs its own position and velocity.
 
 A [Pinocchio](https://github.com/stack-of-tasks/pinocchio) model of the whole robot (fixed base
