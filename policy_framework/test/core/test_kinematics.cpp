@@ -159,8 +159,31 @@ TEST(Kinematics, MimicJointsFollowTheirJointWithUseMimic)
 {
   Kinematics kin(read_urdf(MIMIC_URDF), {}, {}, true);
   EXPECT_EQ(sorted_joint_names(kin), (StringArray{"j1", "j2"}));
+  ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.3}}), by_name(kin, {{"j1", 0.5}}), 1.0));
+  EXPECT_NEAR(yaw(kin, "mimic_link"), 2.0 * 0.3 + 0.1, 1e-9);
+  const auto v = kin.velocity(kin.frame("mimic_link"), Kinematics::Reference::ROOT_ALIGNED);
+  EXPECT_NEAR(v[5], 2.0 * 0.5, 1e-9);  // angular z
+}
+
+TEST(Kinematics, MimicJointNamedBeforeItsJointFollowsIt)
+{
+  // Siblings may be parsed in name order: a mimic joint sorting first must still work.
+  auto urdf = read_urdf(MIMIC_URDF);
+  for (auto at = urdf.find("\"jm\""); at != std::string::npos; at = urdf.find("\"jm\"")) {
+    urdf.replace(at, 4, "\"a_mimic\"");
+  }
+  Kinematics kin(urdf, {}, {}, true);
+  EXPECT_EQ(sorted_joint_names(kin), (StringArray{"j1", "j2"}));
   ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.3}}), by_name(kin, {}), 1.0));
   EXPECT_NEAR(yaw(kin, "mimic_link"), 2.0 * 0.3 + 0.1, 1e-9);
+}
+
+TEST(Kinematics, ExcludingAMimicJointLocksItAtItsOffset)
+{
+  Kinematics kin(read_urdf(MIMIC_URDF), {}, {"jm"}, true);
+  EXPECT_EQ(sorted_joint_names(kin), (StringArray{"j1", "j2"}));
+  ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.3}}), by_name(kin, {}), 1.0));
+  EXPECT_NEAR(yaw(kin, "mimic_link"), 0.1, 1e-9);
 }
 
 TEST(Kinematics, MimicJointFollowsWhenOnlyItsJointIsSelected)
@@ -182,6 +205,14 @@ TEST(Kinematics, ExcludingAJointLocksItsMimicJointAtTheOffset)
 TEST(Kinematics, RejectsASelectedMimicJointWithUseMimic)
 {
   EXPECT_THROW(Kinematics(read_urdf(MIMIC_URDF), {"jm"}, {}, true), std::runtime_error);
+}
+
+TEST(Kinematics, RejectsAMimicOfAMimicJointWithUseMimic)
+{
+  auto urdf = read_urdf(MIMIC_URDF);
+  urdf.replace(urdf.find("<mimic joint=\"j1\""), 18, "<mimic joint=\"jm\"");  // jm mimics itself
+  EXPECT_THROW(Kinematics(urdf, {}, {}, true), std::runtime_error);
+  EXPECT_NO_THROW(Kinematics{urdf});  // without use_mimic, an ordinary joint
 }
 
 TEST(Kinematics, WorldOrientationComposesAnImuOrientationWithTheBody)

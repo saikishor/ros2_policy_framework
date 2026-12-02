@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <stdexcept>
 #include <fmt/format.h>
 
@@ -24,6 +25,7 @@
 #include "pinocchio/algorithm/kinematics.hpp"
 #include "pinocchio/algorithm/model.hpp"
 #include "pinocchio/parsers/urdf.hpp"
+#include "urdf_parser/urdf_parser.h"
 
 namespace policy_framework
 {
@@ -37,6 +39,15 @@ struct Kinematics::Model
   std::vector<Eigen::Index> idx_q;
   std::vector<Eigen::Index> idx_v;
   std::vector<bool> unbounded;
+  /// A mimic joint of the model, set from an exposed joint by update().
+  struct Follower
+  {
+    Eigen::Index idx_q, idx_v;
+    bool unbounded;
+    size_t source;  ///< Index in joint_names() of the joint it mimics
+    double multiplier, offset;
+  };
+  std::vector<Follower> followers;
   Eigen::VectorXd q;  ///< Pinocchio configuration (nq)
   Eigen::VectorXd v;  ///< Pinocchio velocity (nv)
   bool ready = false;
@@ -56,11 +67,35 @@ Eigen::Isometry3d to_isometry(const pinocchio::SE3 & t)
   return out;
 }
 
-/// @return The joint that joint @p j of @p model mimics, or 0 when @p j is not a mimic joint.
-pinocchio::JointIndex mimicked(const pinocchio::Model & model, pinocchio::JointIndex j)
+/// Joint angle / displacement @p x written into Pinocchio's configuration @p q at @p idx.
+void set_position(Eigen::VectorXd & q, Eigen::Index idx, bool unbounded, double x)
 {
-  const auto * mimic = boost::get<pinocchio::JointModelMimic>(&model.joints[j]);
-  return mimic ? mimic->jmodel().id() : 0;
+  if (unbounded) {
+    q[idx] = std::cos(x);
+    q[idx + 1] = std::sin(x);
+  } else {
+    q[idx] = x;
+  }
+}
+
+struct Mimic
+{
+  std::string source;
+  double multiplier, offset;
+};
+
+/// @return The mimic joints of @p urdf by name.
+std::map<std::string, Mimic> mimic_joints(const std::string & urdf)
+{
+  const auto tree = ::urdf::parseURDF(urdf);
+  if (!tree) {throw std::runtime_error("Kinematics: cannot parse the robot description");}
+  std::map<std::string, Mimic> out;
+  for (const auto & [name, joint] : tree->joints_) {
+    if (joint->mimic) {
+      out[name] = {joint->mimic->joint_name, joint->mimic->multiplier, joint->mimic->offset};
+    }
+  }
+  return out;
 }
 
 }  // namespace
@@ -76,10 +111,28 @@ Kinematics::Kinematics(
   if (robot_description.empty()) {throw std::runtime_error("Kinematics: empty robot description");}
   pinocchio::Model full;
   try {
-    pinocchio::urdf::buildModelFromXML(robot_description, full, false, use_mimic);
+    // Mimic joints are parsed as ordinary joints and set from their joint by update(), rather
+    // than with Pinocchio's own mimic joints (buildModelFromXML(..., mimic = true)): Pinocchio
+    // 4.0 refuses a mimic joint added before the joint it mimics ("The parent joint of the mimic
+    // joint is not in the kinematic tree"), and siblings appear to be added in name order, e.g.
+    // a left_finger mimicking a right_finger. See docs/kinematics.rst before switching back.
+    pinocchio::urdf::buildModelFromXML(robot_description, full);
   } catch (const std::exception & e) {
     throw std::runtime_error(std::string("Kinematics: cannot parse the robot description: ") + e.what());
   }
+  const auto mimics = use_mimic ? mimic_joints(robot_description) : std::map<std::string, Mimic>{};
+  for (const auto & [name, mimic] : mimics) {
+    if (mimics.count(mimic.source) || !full.existJointName(mimic.source)) {
+      throw std::runtime_error(
+              fmt::format(
+                "Kinematics: joint '{}' mimics '{}', which is unknown or a mimic joint itself",
+                name, mimic.source));
+    }
+  }
+  const auto mimic_of = [&](pinocchio::JointIndex j) {
+      const auto it = mimics.find(full.names[j]);
+      return it == mimics.end() ? nullptr : &it->second;
+    };
   auto & m = *model_;
   // Selected joints lock every joint not listed; excluded joints lock the ones listed.
   const bool selected = !joints.empty();
@@ -88,34 +141,37 @@ Kinematics::Kinematics(
     if (!full.existJointName(j)) {
       throw std::runtime_error(fmt::format("Kinematics: unknown joint '{}'", j));
     }
+    if (selected && mimics.count(j)) {
+      throw std::runtime_error(
+              fmt::format(
+                "Kinematics: joint '{}' mimics '{}': select '{}' instead", j,
+                mimics.at(j).source, mimics.at(j).source));
+    }
   }
   if (listed.empty()) {
     m.model = full;
   } else {
-    std::vector<bool> lock(full.joints.size(), false);
+    const auto in_list = [&](const std::string & name) {
+        return std::find(listed.begin(), listed.end(), name) != listed.end();
+      };
+    // Locked at zero angle / displacement; a mimic joint at its offset, as its joint is at zero
+    // or it is excluded itself.
+    Eigen::VectorXd reference = pinocchio::neutral(full);
     std::vector<pinocchio::JointIndex> locked;
     for (pinocchio::JointIndex j = 1; j < static_cast<pinocchio::JointIndex>(full.njoints); ++j) {
-      const bool in_list = std::find(listed.begin(), listed.end(), full.names[j]) != listed.end();
-      const auto source = mimicked(full, j);
-      if (source == 0) {
-        lock[j] = in_list != selected;
-      } else if (selected && in_list) {
-        throw std::runtime_error(
-                fmt::format(
-                  "Kinematics: joint '{}' mimics '{}': select '{}' instead", full.names[j],
-                  full.names[source], full.names[source]));
-      } else {
-        // A mimic joint follows its joint (parsed before it), so it is locked with it: Pinocchio
-        // cannot keep a mimic joint whose joint was locked. Excluding it alone locks it too.
-        lock[j] = lock[source] || (!selected && in_list);
+      const auto * mimic = mimic_of(j);
+      const bool lock = mimic ?
+        in_list(mimic->source) != selected || (!selected && in_list(full.names[j])) :
+        in_list(full.names[j]) != selected;
+      if (!lock) {continue;}
+      locked.push_back(j);
+      if (mimic && full.nvs[j] == 1) {
+        set_position(reference, full.idx_qs[j], full.nqs[j] == 2, mimic->offset);
       }
-      if (lock[j]) {locked.push_back(j);}
     }
-    // Locked at the neutral configuration: zero angle / displacement.
-    m.model = pinocchio::buildReducedModel(full, locked, pinocchio::neutral(full));
+    m.model = pinocchio::buildReducedModel(full, locked, reference);
   }
   for (pinocchio::JointIndex j = 1; j < static_cast<pinocchio::JointIndex>(m.model.njoints); ++j) {
-    if (mimicked(m.model, j) != 0) {continue;}  // no coordinates: reads its joint's
     const int nq = m.model.nqs[j];
     if (m.model.nvs[j] != 1 || (nq != 1 && nq != 2)) {
       throw std::runtime_error(
@@ -123,10 +179,22 @@ Kinematics::Kinematics(
                 "Kinematics: joint '{}' is not revolute, continuous or prismatic: leave it out of "
                 "the joints or add it to the excluded_joints", m.model.names[j]));
     }
+    if (mimics.count(m.model.names[j])) {continue;}  // a follower, added below
     m.joint_names.push_back(m.model.names[j]);
     m.idx_q.push_back(m.model.idx_qs[j]);
     m.idx_v.push_back(m.model.idx_vs[j]);
     m.unbounded.push_back(nq == 2);  // continuous joint: (cos, sin)
+  }
+  for (pinocchio::JointIndex j = 1; j < static_cast<pinocchio::JointIndex>(m.model.njoints); ++j) {
+    const auto it = mimics.find(m.model.names[j]);
+    if (it == mimics.end()) {continue;}
+    // Kept only when its joint is kept (see the locks above), so the joint is exposed.
+    const auto source = static_cast<size_t>(
+      std::find(m.joint_names.begin(), m.joint_names.end(), it->second.source) -
+      m.joint_names.begin());
+    m.followers.push_back(
+      {m.model.idx_qs[j], m.model.idx_vs[j], m.model.nqs[j] == 2, source, it->second.multiplier,
+        it->second.offset});
   }
   m.data = pinocchio::Data(m.model);
   m.q = pinocchio::neutral(m.model);
@@ -157,13 +225,13 @@ bool Kinematics::update(const Eigen::VectorXd & q, const Eigen::VectorXd & v, do
   if (!lock.owns_lock()) {return false;}
   for (Eigen::Index i = 0; i < n; ++i) {
     const auto j = static_cast<size_t>(i);
-    if (m.unbounded[j]) {
-      m.q[m.idx_q[j]] = std::cos(q[i]);
-      m.q[m.idx_q[j] + 1] = std::sin(q[i]);
-    } else {
-      m.q[m.idx_q[j]] = q[i];
-    }
+    set_position(m.q, m.idx_q[j], m.unbounded[j], q[i]);
     m.v[m.idx_v[j]] = v[i];
+  }
+  for (const auto & f : m.followers) {
+    const auto i = static_cast<Eigen::Index>(f.source);
+    set_position(m.q, f.idx_q, f.unbounded, f.multiplier * q[i] + f.offset);
+    m.v[f.idx_v] = f.multiplier * v[i];
   }
   pinocchio::forwardKinematics(m.model, m.data, m.q, m.v);
   pinocchio::updateFramePlacements(m.model, m.data);
