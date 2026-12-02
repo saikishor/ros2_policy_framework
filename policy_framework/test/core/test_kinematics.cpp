@@ -32,12 +32,26 @@ using StringArray = std::vector<std::string>;
 namespace
 {
 
-std::string read_urdf()
+std::string read_urdf(const char * path = TEST_URDF)
 {
-  std::ifstream f(TEST_URDF);
+  std::ifstream f(path);
   std::stringstream ss;
   ss << f.rdbuf();
   return ss.str();
+}
+
+StringArray sorted_joint_names(const Kinematics & kin)
+{
+  auto names = kin.joint_names();
+  std::sort(names.begin(), names.end());
+  return names;
+}
+
+/// Rotation about z of @p link, from the root link.
+double yaw(const Kinematics & kin, const std::string & link)
+{
+  const Eigen::Isometry3d t = kin.transform(kin.frame(link));
+  return std::atan2(t.linear()(1, 0), t.linear()(0, 0));
 }
 
 /// Vector in the order of kin.joint_names() from values by joint name (0 when absent).
@@ -132,6 +146,42 @@ TEST(Kinematics, ExcludedJointsAreLockedAtZero)
   const auto side = kin.frame("side_link");
   ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.5}}), by_name(kin, {}), 1.0));
   EXPECT_TRUE(kin.transform(side).linear().isIdentity(1e-12));
+}
+
+// mimic_robot.urdf: jm mimics j1 as 2 * j1 + 0.1.
+TEST(Kinematics, MimicJointsAreOrdinaryJointsByDefault)
+{
+  Kinematics kin(read_urdf(MIMIC_URDF));
+  EXPECT_EQ(sorted_joint_names(kin), (StringArray{"j1", "j2", "jm"}));
+}
+
+TEST(Kinematics, MimicJointsFollowTheirJointWithUseMimic)
+{
+  Kinematics kin(read_urdf(MIMIC_URDF), {}, {}, true);
+  EXPECT_EQ(sorted_joint_names(kin), (StringArray{"j1", "j2"}));
+  ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.3}}), by_name(kin, {}), 1.0));
+  EXPECT_NEAR(yaw(kin, "mimic_link"), 2.0 * 0.3 + 0.1, 1e-9);
+}
+
+TEST(Kinematics, MimicJointFollowsWhenOnlyItsJointIsSelected)
+{
+  Kinematics kin(read_urdf(MIMIC_URDF), {"j1"}, {}, true);
+  EXPECT_EQ(kin.joint_names(), (StringArray{"j1"}));
+  ASSERT_TRUE(kin.update(by_name(kin, {{"j1", 0.3}}), by_name(kin, {}), 1.0));
+  EXPECT_NEAR(yaw(kin, "mimic_link"), 2.0 * 0.3 + 0.1, 1e-9);
+}
+
+TEST(Kinematics, ExcludingAJointLocksItsMimicJointAtTheOffset)
+{
+  Kinematics kin(read_urdf(MIMIC_URDF), {}, {"j1"}, true);
+  EXPECT_EQ(kin.joint_names(), (StringArray{"j2"}));
+  ASSERT_TRUE(kin.update(by_name(kin, {{"j2", 0.5}}), by_name(kin, {}), 1.0));
+  EXPECT_NEAR(yaw(kin, "mimic_link"), 0.1, 1e-9);
+}
+
+TEST(Kinematics, RejectsASelectedMimicJointWithUseMimic)
+{
+  EXPECT_THROW(Kinematics(read_urdf(MIMIC_URDF), {"jm"}, {}, true), std::runtime_error);
 }
 
 TEST(Kinematics, WorldOrientationComposesAnImuOrientationWithTheBody)

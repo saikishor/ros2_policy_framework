@@ -56,11 +56,18 @@ Eigen::Isometry3d to_isometry(const pinocchio::SE3 & t)
   return out;
 }
 
+/// @return The joint that joint @p j of @p model mimics, or 0 when @p j is not a mimic joint.
+pinocchio::JointIndex mimicked(const pinocchio::Model & model, pinocchio::JointIndex j)
+{
+  const auto * mimic = boost::get<pinocchio::JointModelMimic>(&model.joints[j]);
+  return mimic ? mimic->jmodel().id() : 0;
+}
+
 }  // namespace
 
 Kinematics::Kinematics(
   const std::string & robot_description, const std::vector<std::string> & joints,
-  const std::vector<std::string> & excluded_joints)
+  const std::vector<std::string> & excluded_joints, bool use_mimic)
 : model_(std::make_unique<Model>())
 {
   if (!joints.empty() && !excluded_joints.empty()) {
@@ -69,7 +76,7 @@ Kinematics::Kinematics(
   if (robot_description.empty()) {throw std::runtime_error("Kinematics: empty robot description");}
   pinocchio::Model full;
   try {
-    pinocchio::urdf::buildModelFromXML(robot_description, full);
+    pinocchio::urdf::buildModelFromXML(robot_description, full, false, use_mimic);
   } catch (const std::exception & e) {
     throw std::runtime_error(std::string("Kinematics: cannot parse the robot description: ") + e.what());
   }
@@ -85,15 +92,30 @@ Kinematics::Kinematics(
   if (listed.empty()) {
     m.model = full;
   } else {
+    std::vector<bool> lock(full.joints.size(), false);
     std::vector<pinocchio::JointIndex> locked;
     for (pinocchio::JointIndex j = 1; j < static_cast<pinocchio::JointIndex>(full.njoints); ++j) {
       const bool in_list = std::find(listed.begin(), listed.end(), full.names[j]) != listed.end();
-      if (in_list != selected) {locked.push_back(j);}
+      const auto source = mimicked(full, j);
+      if (source == 0) {
+        lock[j] = in_list != selected;
+      } else if (selected && in_list) {
+        throw std::runtime_error(
+                fmt::format(
+                  "Kinematics: joint '{}' mimics '{}': select '{}' instead", full.names[j],
+                  full.names[source], full.names[source]));
+      } else {
+        // A mimic joint follows its joint (parsed before it), so it is locked with it: Pinocchio
+        // cannot keep a mimic joint whose joint was locked. Excluding it alone locks it too.
+        lock[j] = lock[source] || (!selected && in_list);
+      }
+      if (lock[j]) {locked.push_back(j);}
     }
     // Locked at the neutral configuration: zero angle / displacement.
     m.model = pinocchio::buildReducedModel(full, locked, pinocchio::neutral(full));
   }
   for (pinocchio::JointIndex j = 1; j < static_cast<pinocchio::JointIndex>(m.model.njoints); ++j) {
+    if (mimicked(m.model, j) != 0) {continue;}  // no coordinates: reads its joint's
     const int nq = m.model.nqs[j];
     if (m.model.nvs[j] != 1 || (nq != 1 && nq != 2)) {
       throw std::runtime_error(
