@@ -346,6 +346,26 @@ TEST_F(RunnerSafetyTest, AResetLiftsPersistingNeutralCommandsWithoutRestartingTh
   EXPECT_DOUBLE_EQ(neutral(), 0.0);
 }
 
+TEST_F(RunnerSafetyTest, RejectsPersistWithLog)
+{
+  // Persisting a fault that is only logged would report it long after its cause is gone.
+  const auto params = [this](const std::string & ns, bool persist) {
+      auto p = runner_params(ns);
+      const std::vector<rclcpp::Parameter> more = {
+        {"safety_checks", StringArray{"encoders"}},
+        {"encoders.type", "policy_framework/EncoderMismatchCheck"},
+        {"encoders.joints", StringArray{"j1"}},
+        {"encoders.tolerance", 0.1},
+        {"encoders.persist", persist},
+        {"encoders.on_fault", "log"},
+      };
+      p.insert(p.end(), more.begin(), more.end());
+      return p;
+    };
+  EXPECT_ANY_THROW(configure(params("/runner_persist_log", true)));
+  EXPECT_NO_THROW(configure(params("/runner_no_persist_log", false)));
+}
+
 TEST_F(RunnerSafetyTest, LoadsAStateValueCheckWatchingActuatorModesAndTheHardwareSafeFlag)
 {
   // What rl_safety_controller watched: an actuator mode in error or a false robot/is_safe.

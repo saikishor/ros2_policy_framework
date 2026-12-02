@@ -241,6 +241,14 @@ void PolicyRunner::configure_safety(
     c.check = safety_check_loader_->createSharedInstance(entry.type);
     c.check->configure({node, name, kinematics_.model, params.safety_entry}, commands_, state_);
     c.on_fault = reaction(entry.on_fault);
+    // `persist` is a check's own parameter, declared by its configure(): a persisting fault that
+    // is only logged would be reported long after its cause is gone, until a reset.
+    if (c.on_fault == FaultReaction::LOG && node->has_parameter(name + ".persist") &&
+      node->get_parameter(name + ".persist").as_bool())
+    {
+      throw std::runtime_error(
+              fmt::format("{}: persist is refused with on_fault: log, set it to false", name));
+    }
     c.declared = c.check->possible_reactions();
     RCLCPP_INFO(
       logger_, "Safety check '%s' (%s), on_fault: %s", name.c_str(), entry.type.c_str(),
