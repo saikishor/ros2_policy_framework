@@ -113,7 +113,8 @@ private:
  * - `tolerance` (double, required, > 0): largest allowed difference
  * - `persist` (bool, default false): once failed, keep failing until reset() (see
  *   SafetyCheck::reset()), even when the positions agree again. Only changes something for
- *   `on_fault: neutral_commands`, the one reaction that recovers by itself.
+ *   `on_fault: neutral_commands`, the one reaction that recovers by itself; the stops stay on
+ *   until reset anyway, and hosts refuse it with `on_fault: log`.
  *
  * A non-finite position fails; a joint is not checked until both entries were received. Values
  * that wrap differently (a continuous joint reported in [0, 2 pi] by one and [-pi, pi] by the
