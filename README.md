@@ -590,7 +590,9 @@ spawned active) when the policy node exits. Configuration in `policy_framework_m
 (settings per policy kind, shared by both hosts; the launch makes one policy per version and,
 in the controller modes, sets `gains_controller` to empty and `gains_as_commands` to true),
 `policy_controller.yaml`, `policy_node.yaml`,
-`<robot_type>_impedance.yaml` (pid_controller, node mode), `safety.yaml` (leg encoder
+`<robot_type>_impedance.yaml` (pid_controller, node mode), `<robot_type>_fault_damping.yaml`
+(`PdEffortExecutor` damping of the `DAMP` fault reaction for the joints of that robot type,
+controller modes), `safety.yaml` (leg encoder
 mismatch and actuator error or idle checks of the real robot, loaded in the controller modes
 unless `use_sim_time:=true`; not in node mode yet, as no source of `policy_node` feeds these
 entries, see [#45](https://github.com/saikishor/ros2_policy_framework/issues/45)).
