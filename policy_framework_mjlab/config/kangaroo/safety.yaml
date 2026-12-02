@@ -4,7 +4,7 @@
 # its sources feeds these entries.
 /**:
   ros__parameters:
-    safety_checks: [leg_encoders, leg_actuators, mock]
+    safety_checks: [leg_encoders, leg_4_5_encoders, leg_actuators, mock]
     # The absolute and the incremental encoder of every leg joint must agree.
     leg_encoders:
       type: policy_framework/EncoderMismatchCheck
@@ -16,6 +16,13 @@
         leg_right_length_joint]
       tolerance: 0.05   # rad, m for the length joints; tune on the robot
       persist: true     # a wrong homing does not fix itself: ignore the operator until reset
+    leg_4_5_encoders:
+      type: policy_framework/EncoderMismatchCheck
+      on_fault: log
+      joints: [
+        leg_left_4_joint, leg_left_5_joint,
+        leg_right_4_joint, leg_right_5_joint]
+      tolerance: 0.05   # rad, m for the length joints; tune on the robot
     # No leg actuator in error (mode 103) or idle (mode 50)
     leg_actuators:
       type: policy_framework/StateValueCheck
