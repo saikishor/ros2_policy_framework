@@ -186,8 +186,9 @@ of a joint differ more than ``tolerance``, for example a slipping incremental en
 wrong homing, or when one of them is not finite. A joint is checked once both were received.
 With ``neutral_commands``, the only reaction that acts and still recovers by itself, the robot gets the
 operator's commands back once the positions agree again; ``persist: true`` keeps the check
-failing until reactivation or a reset (`Resetting the safety`_) instead. The reason names the
-joint and both values:
+failing until reactivation or a reset (`Resetting the safety`_) instead. The stops stay on
+until a reset anyway, and hosts refuse ``persist: true`` with ``on_fault: log``, where it would
+report a fault long after its cause is gone. The reason names the joint and both values:
 
 .. code-block:: yaml
 
