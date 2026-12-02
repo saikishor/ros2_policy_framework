@@ -12,6 +12,7 @@ shared model.
      enabled: true
      joints: []           # empty: every movable joint not in excluded_joints
      excluded_joints: []  # joints locked at zero; not with joints
+     use_mimic: false     # true: mimic joints follow their joint
 
 What it is
 ----------
@@ -66,6 +67,12 @@ If only some joints have a state, either list them in ``joints`` or list the oth
 ``excluded_joints``, whichever is shorter; set one, not both. Joints left out are locked at
 zero: the links past them are placed as if the joint were at zero, so only exclude joints
 whose links no policy reads, or that really stay at zero.
+
+URDF mimic joints (a second gripper finger, for example) are ordinary joints by default, so
+the model waits for their own position and velocity. With ``use_mimic: true`` they follow the
+joint they mimic (``multiplier * joint + offset``) and need no state. A mimic joint is then
+locked together with its joint, at its offset, and cannot be listed in ``joints``: list the
+joint it mimics instead.
 
 Who reads it
 ------------

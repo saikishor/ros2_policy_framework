@@ -247,7 +247,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `<policy>.<plugin param>` | Parameters of the policy's plugins |
 | `<policy>.terms.<term>.max_age`, `.max_age_on_fault` | A `TopicTerm`: fault when its latest message arrived longer ago than this, in s, on the receive time (default 0: off), checked after each step of its policy; reaction `hold`, `damp`, `safe` or `error` (default `error`). Refused by a `CommandTerm` (it has its `timeout`). See [Writing plugins](#writing-plugins) |
 | `executors` | Executor names; each needs `<executor>.type` (`Executor` in the node, `InterfaceExecutor` in the controller) |
-| `kinematics.enabled`, `kinematics.joints`, `kinematics.excluded_joints` | Whole-body kinematics (default false), see below |
+| `kinematics.enabled`, `kinematics.joints`, `kinematics.excluded_joints`, `kinematics.use_mimic` | Whole-body kinematics (default false), see below |
 | `safety_entry` | State entry that is 0 while user commands must be ignored (default empty: always accepted), see Safety |
 | `safety.max_tilt`, `safety.imu` | Fault when the IMU z axis tilts more than this from the vertical, in rad, or the orientation is not finite (default 0: off) |
 | `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin, or its position is not finite (default false, 0); refused when it covers no joint (no `<joint>/position` command of a joint with limits) |
@@ -370,11 +370,17 @@ kinematics:
   enabled: true
   joints: []           # joints fed from the state; empty: every movable joint, others locked at zero
   excluded_joints: []  # or: joints locked at zero, every other movable joint fed from the state
+  use_mimic: false     # true: URDF mimic joints follow their joint and need no state
 ```
 
 Set `joints` or `excluded_joints`, not both. A locked joint is held at zero, so the links past it
 are computed as if it were at zero. Joints that are not revolute, continuous or prismatic must
 be left out through one of them.
+
+With `use_mimic: true`, a URDF mimic joint is placed at `multiplier * joint + offset` from the
+joint it mimics: it is not in `joint_names()` and has no state entry, it is locked with its joint
+(at its offset), and listing it in `joints` is refused (list its joint). With the default `false`,
+a mimic joint is an ordinary joint that needs its own position and velocity.
 
 A [Pinocchio](https://github.com/stack-of-tasks/pinocchio) model of the whole robot (fixed base
 at the URDF root link), shared by all policies through `PluginContext::kinematics` and updated
@@ -753,7 +759,7 @@ own, and from other code through `PolicyController::kinematics()`):
 
 | Method | |
 |--------|---|
-| `Kinematics(urdf, joints = {}, excluded_joints = {})` | Build the model |
+| `Kinematics(urdf, joints = {}, excluded_joints = {}, use_mimic = false)` | Build the model |
 | `joint_names()` | Order of the `q`/`v` vectors |
 | `frame("pelvis")` | Link index; call while configuring (throws on unknown links) |
 | `update(q, v, stamp)` | Set the joint state, compute the forward kinematics of every frame |
