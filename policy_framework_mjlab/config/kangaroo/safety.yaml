@@ -38,4 +38,4 @@
     mock:
       type: policy_framework/MockSafetyCheck
       on_fault: hold
-      reactions: [damp, neutral_commands]
+      reactions: [damp, safe, error, neutral_commands]
