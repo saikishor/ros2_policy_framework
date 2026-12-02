@@ -149,7 +149,7 @@ void PdEffortExecutor::write_initial(
 
 bool PdEffortExecutor::supports_fault_reaction(FaultReaction reaction) const
 {
-  if (reaction != FaultReaction::DAMP) {return true;}
+  if (reaction != FaultReaction::SAFE) {return true;}
   return !joints_.empty() && std::all_of(
     joints_.begin(), joints_.end(), [](const Joint & j) {return j.fault_kd > 0.0;});
 }
