@@ -9,7 +9,7 @@ mjlab_postprocessor:
   uncommanded_joints:
     type: string_array
     default_value: []
-    description: "Non-excluded joints that get no commands and no gains: their action, if any, is computed and ignored (e.g. joints the policy was trained with but the robot does not have, or joints held by their PD in training that the policy does not drive)."
+    description: "Non-excluded joints that get no commands and no gains: their action, if any, is ignored (e.g. joints the robot does not have, or the arms of a legs-only policy)."
     read_only: true
     validation:
       unique<>: null
