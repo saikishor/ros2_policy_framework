@@ -70,19 +70,15 @@ std::vector<rclcpp::Parameter> make_gain_parameters(
  * `uncommanded_joints` are actuated joints (they have an action) that get no command entry and
  * no gains, e.g. joints the policy was trained with but the robot does not have: the policy
  * still computes their action, which is ignored, and no executor claims or sends anything for
- * them. Feed their state with a policy_framework/ConstantSource. Each must be an actuated joint.
- *
- * `held_joints` are metadata joints that have gains but no action: joints held by their PD at
- * their default position in training (e.g. the arms of a legs-only policy, which still observes
- * them). The metadata gains are then one per non-excluded joint, held ones included; the
- * actions drive the other non-excluded joints. Each held joint is commanded to its
- * `default_joint_pos` (velocity 0) on every step, with its own gains (sent to the
- * `gains_controller` and/or written as commands). Each must be a non-excluded metadata joint;
- * not supported with `action_joint_names`.
+ * them. Feed their state with a policy_framework/ConstantSource. They may also have no action:
+ * joints actuated in training (they have metadata gains) but not driven by the policy, e.g. the
+ * arms of a legs-only policy, held by their PD in training. The metadata gains are one per
+ * non-excluded joint; the action count tells the cases apart (as many actions as non-excluded
+ * joints: the uncommanded ones have an action; as many as the others: they have none). Each
+ * must be a non-excluded joint (with `action_joint_names`: an action joint).
  *
  * Parameters (under `<policy>.`): `excluded_joints` (string array, default empty),
- * `uncommanded_joints` (string array, default empty), `held_joints` (string array, default
- * empty),
+ * `uncommanded_joints` (string array, default empty),
  * `position_interface` (default `position`), `velocity_interface` (default `velocity`),
  * `gains_controller` (default empty: gains are not sent), `gains_as_commands` (default
  * false).
@@ -92,9 +88,8 @@ class MjlabPostprocessor : public policy_framework::Postprocessor
 public:
   ~MjlabPostprocessor() override;
 
-  /// @throws std::runtime_error on missing metadata, size mismatch, an uncommanded joint
-  ///         that is not actuated, or a held joint that is not a non-excluded metadata joint
-  ///         (or any held joint with `action_joint_names`).
+  /// @throws std::runtime_error on missing metadata, size mismatch, or an uncommanded joint
+  ///         that is not a non-excluded joint (with `action_joint_names`: an action joint).
   void configure(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     policy_framework::DataStore & commands) override;
@@ -110,10 +105,8 @@ private:
   std::vector<double> scale_, offset_;
   std::vector<size_t> action_idx_;     ///< Action of each commanded joint.
   std::vector<size_t> position_idx_;
-  std::vector<size_t> velocity_idx_;      ///< Of the commanded and the held joints.
-  std::vector<size_t> held_position_idx_;
-  std::vector<double> held_positions_;    ///< Default position of each held joint.
-  std::vector<size_t> gain_idx_;       ///< stiffness, damping entries per commanded or held joint.
+  std::vector<size_t> velocity_idx_;
+  std::vector<size_t> gain_idx_;       ///< stiffness, damping entries per actuated joint.
   std::vector<double> gain_values_;
 
   GainsRequest gains_request_;
