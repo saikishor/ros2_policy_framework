@@ -197,7 +197,7 @@ From actions to commands
 ------------------------
 
 The postprocessor writes, for each joint the policy drives (``action_joint_names``, or the
-metadata joints minus ``excluded_joints``)::
+metadata joints minus ``excluded_joints`` and ``held_joints``)::
 
    <joint>/<position_interface> = action_scale * action + offset
    <joint>/<velocity_interface> = 0      (not written when velocity_interface is empty)
@@ -206,6 +206,18 @@ metadata joints minus ``excluded_joints``)::
 
 Joints listed in ``uncommanded_joints`` get nothing written: see
 :ref:`missing-joints`.
+
+Joints listed in ``held_joints`` have gains but no action: in training their PD held them at
+their default position (e.g. the arms of a legs-only policy that still observes them). They
+get ``<joint>/<position_interface> = default_joint_pos`` and a zero velocity on every step,
+with their own gains. The metadata gains are then given for every joint not in
+``excluded_joints``, held ones included. Not supported with ``action_joint_names``::
+
+   loco:
+     excluded_joints: [leg_left_femur_joint, leg_left_knee_joint,
+                       leg_right_femur_joint, leg_right_knee_joint]
+     held_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
+                   arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
 
 These are *references* for a joint PD loop. The gains of that loop are part of the policy
 (``joint_stiffness``, ``joint_damping`` in the metadata) and reach it in one of two ways:
