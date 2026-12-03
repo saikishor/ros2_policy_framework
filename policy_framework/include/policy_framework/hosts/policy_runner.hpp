@@ -17,6 +17,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -418,6 +419,8 @@ private:
   size_t neutral_idx_ = 0;  ///< kNeutralCommandsEntry in state_.
   bool commands_accepted_ = true;
   PolicyPipeline::Status last_status_ = PolicyPipeline::Status::OK;
+  /// When the last "Waiting for input data" warning was logged, to repeat it while waiting.
+  std::chrono::steady_clock::time_point last_waiting_log_;
   std::string last_policy_;
 };
 

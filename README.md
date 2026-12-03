@@ -179,6 +179,12 @@ or, chaining into a pid_controller that closes the loop:
     message. `check_on_activation: false` turns this off: the controller activates, waits for
     a state interface that reads NaN, and applies a failing check's reaction in the first
     update.
+  - *Waiting for input data*: while the active policy waits, a warning names the inputs it
+    is missing (for `MjlabPreprocessor`, the observation terms and extra model inputs that
+    are not ready), on the first waiting step and again every 5 s until it runs, e.g.
+    `Waiting for input data of policy 'loco': missing [command, base_ang_vel]`. A
+    preprocessor that does not report them (`Preprocessor::missing_inputs()`) logs
+    `unknown inputs`.
   - *Safety entry* (`safety_entry`, e.g. `rl_safety_controller/safe`): a state entry, claimed
     as a state interface, that is 0 while user commands must be ignored. The policy keeps
     running (the robot keeps balancing) with neutral commands: zero velocity (`TwistSource`,
