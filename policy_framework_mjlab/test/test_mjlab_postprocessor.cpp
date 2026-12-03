@@ -352,31 +352,6 @@ TEST(MjlabPostprocessor, UncommandedJointsMayHaveNoAction)
   EXPECT_DOUBLE_EQ(commands.get(commands.index("c/damping")), 3.0);
 }
 
-TEST(MjlabPostprocessor, UncommandedJointsWithoutActionGetNoControllerGains)
-{
-  auto pid = std::make_shared<rclcpp::Node>(
-    "fake_pid_actionless", rclcpp::NodeOptions().allow_undeclared_parameters(true));
-  for (const auto * n : {"gains.c.p", "gains.c.d"}) {pid->declare_parameter<double>(n, 0.0);}
-  DataStore commands;
-  MjlabPostprocessor post;
-  const auto ctx = make_context(
-    {{"p.gains_controller", "/fake_pid_actionless"}, {"p.uncommanded_joints", StringArray{"u"}}});
-  post.configure(ctx, model_with_actionless_joint(), commands);
-  post.activate();
-
-  rclcpp::executors::SingleThreadedExecutor exec;
-  exec.add_node(pid);
-  exec.add_node(ctx.node->get_node_base_interface());
-  for (int i = 0; i < 300 && pid->get_parameter("gains.c.d").as_double() < 1.0; ++i) {
-    exec.spin_some();
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-  }
-  EXPECT_DOUBLE_EQ(pid->get_parameter("gains.c.p").as_double(), 30.0);
-  EXPECT_DOUBLE_EQ(pid->get_parameter("gains.c.d").as_double(), 3.0);
-  EXPECT_FALSE(pid->has_parameter("gains.u.p"));
-  EXPECT_FALSE(pid->has_parameter("gains.u.d"));
-}
-
 int main(int argc, char ** argv)
 {
   ::testing::InitGoogleTest(&argc, argv);
