@@ -217,6 +217,7 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
 {
   // Map by name: do not rely on the order in which the controller manager loans interfaces.
   state_idx_.clear();
+  const double now = get_node()->now().seconds();
   auto & state = runner_->state();
   std::vector<std::string> nan_states;
   for (const auto & si : state_interfaces_) {
@@ -226,6 +227,7 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
     // known yet: update() reads it.
     if (const auto v = si.get_optional()) {
       if (std::isnan(*v)) {nan_states.push_back(si.get_name());}
+      state.set(state_idx_.back(), *v, now);  // for the safety checks below
     }
   }
   if (!nan_states.empty()) {
@@ -258,6 +260,15 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   updates_ = 0;
   start_over();
   runner_->restart();
+  // Refusing is safer than reacting: a failed activation stops the switch of the command
+  // interfaces (e.g. to effort), whereas a damp or safe reaction in effort mode lets the robot
+  // fall. log and neutral_commands do not stop the policy, so they do not refuse.
+  runner_->update_kinematics();
+  if (const auto reaction = runner_->update_safety(0.0, now); reaction && is_stop(*reaction)) {
+    RCLCPP_ERROR(
+      get_node()->get_logger(), "Not activating: a safety check already fails (see above)");
+    return CallbackReturn::FAILURE;
+  }
   return CallbackReturn::SUCCESS;
 }
 
