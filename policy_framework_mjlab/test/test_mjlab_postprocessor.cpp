@@ -270,11 +270,11 @@ TEST(MjlabPostprocessor, UncommandedJointsKeepTheirActionButGetNoCommands)
   EXPECT_DOUBLE_EQ(commands.get(commands.index("c/stiffness")), 30.0);
 }
 
-TEST(MjlabPostprocessor, UncommandedJointsMustBeActuatedJoints)
+TEST(MjlabPostprocessor, UncommandedJointsMustBeNonExcludedJoints)
 {
   DataStore commands;
   MjlabPostprocessor post;
-  // 'passive' is excluded (has no action), 'typo' does not exist.
+  // 'passive' is excluded, 'typo' does not exist.
   for (const auto & j : {"passive", "typo"}) {
     EXPECT_THROW(
       post.configure(make_context({{"p.uncommanded_joints", StringArray{j}}}), model(), commands),
@@ -307,6 +307,49 @@ TEST(MjlabPostprocessor, UncommandedJointsGetNoControllerGains)
   EXPECT_DOUBLE_EQ(pid->get_parameter("gains.c.d").as_double(), 3.0);
   EXPECT_FALSE(pid->has_parameter("gains.a.p"));
   EXPECT_FALSE(pid->has_parameter("gains.a.d"));
+}
+
+namespace
+{
+
+// As model(), plus a joint 'u' with gains (actuated in training) but no action.
+ModelInfo model_with_actionless_joint()
+{
+  ModelInfo m = model();
+  m.metadata["joint_names"] = "a,passive,u,c";
+  m.metadata["default_joint_pos"] = "0.1,0.2,0.25,0.3";
+  m.metadata["joint_stiffness"] = "10.0,20.0,30.0";
+  m.metadata["joint_damping"] = "1.0,2.0,3.0";
+  return m;
+}
+
+}  // namespace
+
+TEST(MjlabPostprocessor, UncommandedJointsMayHaveNoAction)
+{
+  // E.g. a legs-only policy that observes the arms, trained with the arms held by their PD:
+  // the metadata gains include the arms, the actions do not, and nothing may claim the arms.
+  // The action count tells it apart from an uncommanded joint that has an action.
+  const auto m = model_with_actionless_joint();
+  DataStore commands;
+  MjlabPostprocessor post;
+  post.configure(
+    make_context({{"p.uncommanded_joints", StringArray{"u"}}, {"p.gains_as_commands", true}}), m,
+    commands);
+  EXPECT_EQ(
+    commands.names(),
+    (StringArray{"a/position", "a/velocity", "c/position", "c/velocity", "a/stiffness",
+      "a/damping", "c/stiffness", "c/damping"}));
+
+  auto out = m.outputs;
+  out["actions"].data = {1.0F, -1.0F};
+  ASSERT_TRUE(post.compute(out, 0.0, commands));
+  EXPECT_NEAR(commands.get(commands.index("a/position")), 2.0 * 1.0 + 0.1, 1e-6);
+  EXPECT_NEAR(commands.get(commands.index("c/position")), 3.0 * -1.0 + 0.3, 1e-6);
+  // c gets its own gains, the ones after u's.
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("a/stiffness")), 10.0);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("c/stiffness")), 30.0);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("c/damping")), 3.0);
 }
 
 int main(int argc, char ** argv)

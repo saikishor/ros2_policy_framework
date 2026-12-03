@@ -204,8 +204,17 @@ metadata joints minus ``excluded_joints``)::
 
 ``position_interface`` and ``velocity_interface`` default to ``position`` and ``velocity``.
 
-Joints listed in ``uncommanded_joints`` get nothing written: see
-:ref:`missing-joints`.
+Joints listed in ``uncommanded_joints`` get nothing written, so that no executor claims
+them: see :ref:`missing-joints`. They may also have no action: joints with metadata gains
+(held by their PD in training) that the policy observes but does not drive, e.g. the arms of
+a legs-only policy. The metadata gains are then one per non-excluded joint, and the action
+count tells the two cases apart (as many actions as non-excluded joints: the uncommanded
+joints have one; as many as the others: they have none)::
+
+   loco:
+     uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
+                          arm_right_1_joint, arm_right_2_joint, arm_right_3_joint,
+                          arm_right_4_joint]
 
 These are *references* for a joint PD loop. The gains of that loop are part of the policy
 (``joint_stiffness``, ``joint_damping`` in the metadata) and reach it in one of two ways:

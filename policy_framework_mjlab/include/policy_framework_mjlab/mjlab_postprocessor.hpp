@@ -70,7 +70,9 @@ std::vector<rclcpp::Parameter> make_gain_parameters(
  * `uncommanded_joints` are actuated joints (they have an action) that get no command entry and
  * no gains, e.g. joints the policy was trained with but the robot does not have: the policy
  * still computes their action, which is ignored, and no executor claims or sends anything for
- * them. Feed their state with a policy_framework/ConstantSource. Each must be an actuated joint.
+ * them. Feed their state with a policy_framework/ConstantSource. They may also have no action
+ * (e.g. the arms of a legs-only policy): the action count tells which, see docs/mjlab.rst.
+ * Each must be a non-excluded joint (with `action_joint_names`: an action joint).
  *
  * Parameters (under `<policy>.`): `excluded_joints` (string array, default empty),
  * `uncommanded_joints` (string array, default empty),
@@ -84,7 +86,7 @@ public:
   ~MjlabPostprocessor() override;
 
   /// @throws std::runtime_error on missing metadata, size mismatch, or an uncommanded joint
-  ///         that is not actuated.
+  ///         that is not a non-excluded joint (with `action_joint_names`: an action joint).
   void configure(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     policy_framework::DataStore & commands) override;
