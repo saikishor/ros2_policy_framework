@@ -21,6 +21,8 @@ From activation to deactivation
      safe [label="Safe values\n(zero effort for\nPdEffortExecutor)", fillcolor="#fde8e8"];
      fault [label="Fault reaction\nhold, damp or safe,\nuntil reactivated or reset", fillcolor="#fde8e8"];
      error [label="Error\ndeactivated by the controller\nmanager, fallback controllers", fillcolor="#fde8e8"];
+     refused [label="Activation refused\nstays inactive", fillcolor="#fde8e8"];
+     start -> refused [label="a state interface reads NaN,\nor a stopping check fails"];
      start -> hold [label="activate"];
      hold -> run [label="first commands\nfrom the policy"];
      run -> run [label="policy waits for data:\nkeep the last commands"];
@@ -36,6 +38,18 @@ From activation to deactivation
      run -> safe [label="deactivate"];
      fault -> safe [label="deactivate"];
    }
+
+Refused activation
+~~~~~~~~~~~~~~~~~~
+
+The controller reads its state interfaces and runs the safety checks when it is activated. It
+refuses to activate (it stays inactive) while a state interface reads NaN, or while a check
+whose reaction stops the policy already fails; ``log`` and ``neutral_commands`` do not
+refuse. A failed activation also stops the switch of the command interfaces, for example to
+effort mode, so the robot stays with what it had. Reacting instead would be worse in effort
+mode: ``damp`` lets the robot sink and ``safe`` drops it. The hardware is read before
+controllers activate, so a NaN then is a driver that does not write the interface (for
+example a missing sensor), not data still to come.
 
 Hold
 ~~~~
@@ -83,6 +97,8 @@ Inputs that are missing or late
        is sending any more. The same applies before the first command arrives, so a policy
        does not wait for one to start. The timeout cannot be disabled: nothing else catches
        an operator who stopped sending (commands do not count for the input age below).
+   * - A state interface reads NaN, or a stopping check fails, at activation (controller)
+     - Activation fails and the controller stays inactive (see `Refused activation`_).
    * - A state interface cannot be read (controller)
      - This happens when its writer holds it, for example an asynchronous hardware component.
        The previous value is used for up to ``max_failed_reads`` updates in a row. One more

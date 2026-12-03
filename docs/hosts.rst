@@ -100,9 +100,9 @@ in the control loop.
 
 - **Inputs.** Every entry that no input source provides is claimed as the state interface of
   the same name. Inputs can therefore all be state interfaces, all be topics, or a mix (for
-  example joints and IMU from interfaces, the velocity command from a topic). A state interface
-  that reads NaN before its first real value leaves its entry unreceived, so the policy waits;
-  after that, a NaN goes through and fails the step.
+  example joints and IMU from interfaces, the velocity command from a topic). Activation fails
+  while a state interface reads NaN (its driver does not write it); after that, a NaN goes
+  through and fails the step.
 - **Outputs.** *Interface executors* turn the commands into command interface values. They
   can compute: ``PdEffortExecutor`` runs a joint PD law and writes efforts, so no other
   controller is needed. ``ReferenceInterfaceExecutor`` only copies references into the
