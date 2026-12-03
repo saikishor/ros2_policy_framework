@@ -168,22 +168,18 @@ void MjlabPostprocessor::configure(
       parse_doubles(md.at("action_offset")) : std::move(action.defaults);
     gain_joints = actuated;
   } else {
-    std::vector<double> gain_defaults;
-    for (size_t i = 0; i < joints.size(); ++i) {
-      if (!contains(excluded, joints[i])) {
-        gain_joints.push_back(joints[i]);
-        gain_defaults.push_back(defaults[i]);
-      }
+    for (const auto & j : joints) {
+      if (!contains(excluded, j)) {gain_joints.push_back(j);}
     }
     // Uncommanded joints may have no action: e.g. arms held by their PD in training (so they
     // have gains) under a legs-only policy. The action count tells which case it is; with
     // uncommanded joints both counts cannot match.
     const bool actionless = !uncommanded.empty() &&
       n_actions + uncommanded.size() == gain_joints.size();
-    for (size_t i = 0; i < gain_joints.size(); ++i) {
-      if (!actionless || !contains(uncommanded, gain_joints[i])) {
-        actuated.push_back(gain_joints[i]);
-        offset_.push_back(gain_defaults[i]);
+    for (size_t i = 0; i < joints.size(); ++i) {
+      if (!contains(excluded, joints[i]) && !(actionless && contains(uncommanded, joints[i]))) {
+        actuated.push_back(joints[i]);
+        offset_.push_back(defaults[i]);
       }
     }
   }
@@ -219,12 +215,11 @@ void MjlabPostprocessor::configure(
       velocity_idx_.push_back(commands.add(actuated[i] + "/" + params.velocity_interface));
     }
   }
-  // Index in gain_joints of each commanded joint.
+  // Index in gain_joints of each commanded joint: in both cases they are the gain joints minus
+  // the uncommanded ones, in the same order.
   std::vector<size_t> gain_of_command;
-  for (const auto i : action_idx_) {
-    gain_of_command.push_back(
-      static_cast<size_t>(
-        std::find(gain_joints.begin(), gain_joints.end(), actuated[i]) - gain_joints.begin()));
+  for (size_t i = 0; i < gain_joints.size(); ++i) {
+    if (!contains(uncommanded, gain_joints[i])) {gain_of_command.push_back(i);}
   }
   const auto stiffness = md.count("joint_stiffness") ?
     parse_doubles(md.at("joint_stiffness")) : std::vector<double>{};
