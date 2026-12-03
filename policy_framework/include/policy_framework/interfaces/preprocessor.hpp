@@ -16,6 +16,9 @@
 #ifndef POLICY_FRAMEWORK__INTERFACES__PREPROCESSOR_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__PREPROCESSOR_HPP_
 
+#include <string>
+#include <vector>
+
 #include "policy_framework/core/data_store.hpp"
 #include "policy_framework/interfaces/plugin_context.hpp"
 #include "policy_framework/interfaces/types.hpp"
@@ -81,6 +84,19 @@ public:
   {
     static const InputStamps none;
     return none;
+  }
+
+  /**
+   * @brief Name the inputs compute() is still waiting for, for diagnostics.
+   * @param state Latest values of all inputs.
+   * @return The names (e.g. observation terms) not available yet; empty when all are, or when
+   *         the preprocessor does not report them. Allocates: not for the control cycle's
+   *         every step.
+   */
+  virtual std::vector<std::string> missing_inputs(const DataStore & state) const
+  {
+    (void)state;
+    return {};
   }
 };
 

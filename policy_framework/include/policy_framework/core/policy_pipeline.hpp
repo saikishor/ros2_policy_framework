@@ -134,6 +134,14 @@ public:
     return entries_.at(active_.load()).policy.preprocessor->input_stamps();
   }
 
+  /// @return The inputs the active policy's preprocessor is still waiting for (see
+  ///         Preprocessor::missing_inputs()). Allocates: call it to explain a WAITING_FOR_DATA
+  ///         step, not on every step. Read from the thread calling step().
+  std::vector<std::string> missing_inputs(const DataStore & state) const
+  {
+    return entries_.at(active_.load()).policy.preprocessor->missing_inputs(state);
+  }
+
   /// @return Index of the active policy, in the order they were added. Thread-safe.
   size_t active_index() const {return active_.load();}
   /// @return Name of the active policy. Thread-safe.
