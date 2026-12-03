@@ -15,6 +15,7 @@
 #include "policy_framework/hosts/policy_runner.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -728,14 +729,24 @@ PolicyPipeline::Status PolicyRunner::step(const DataStore & state, DataStore & c
   // Retried on the next steps while the previous message is still being published: the topic
   // is latched, a lost change would stay wrong until the next switch.
   if (active_pending_ && active_pub_->try_publish(active_msg_)) {active_pending_ = false;}
-  if (status != last_status_) {
-    if (status == PolicyPipeline::Status::WAITING_FOR_DATA) {
-      RCLCPP_WARN(logger_, "Waiting for input data of policy '%s'", active.c_str());
-    } else if (status == PolicyPipeline::Status::OK) {
-      RCLCPP_INFO(logger_, "Policy '%s' is running", active.c_str());
-    }
-    last_status_ = status;
+  const auto now = std::chrono::steady_clock::now();
+  // Repeated while waiting, with the inputs missing then: those missing at the first step may
+  // just be late, the one that never arrives is what the user needs to see.
+  if (status == PolicyPipeline::Status::WAITING_FOR_DATA &&
+    (status != last_status_ || now - last_waiting_log_ >= std::chrono::seconds(5)))
+  {
+    // ponytail: missing_inputs() allocates, on the transition and every 5 s while waiting only.
+    const auto missing = pipeline_->missing_inputs(state);
+    RCLCPP_WARN(
+      logger_, "%s", fmt::format(
+        "Waiting for input data of policy '{}': {}", active,
+        missing.empty() ? std::string("unknown inputs") :
+        fmt::format("missing [{}]", fmt::join(missing, ", "))).c_str());
+    last_waiting_log_ = now;
+  } else if (status == PolicyPipeline::Status::OK && status != last_status_) {
+    RCLCPP_INFO(logger_, "Policy '%s' is running", active.c_str());
   }
+  last_status_ = status;
   return status;
 }
 
