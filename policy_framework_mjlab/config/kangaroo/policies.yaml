@@ -4,6 +4,8 @@
 loco:
   preprocessor: policy_framework_mjlab/MjlabPreprocessor
   inference: policy_framework/OnnxInference
+  # One thread on each free fast core (see inference_cpus in policy_controller.yaml).
+  session_options: '{"num_threads": 2, "affinity": [0, 3]}'
   postprocessor: policy_framework_mjlab/MjlabPostprocessor
   imu_name: torso_imu_sensor
   # Velocity command: the built-in `command` term, from the host's shared cmd_vel source.
@@ -15,6 +17,8 @@ loco:
 imitation:
   preprocessor: policy_framework_mjlab/MjlabPreprocessor
   inference: policy_framework/OnnxInference
+  # One thread on each free fast core (see inference_cpus in policy_controller.yaml).
+  session_options: '{"num_threads": 2, "affinity": [0, 3]}'
   postprocessor: policy_framework_mjlab/MjlabPostprocessor
   imu_name: torso_imu_sensor
   excluded_joints: [leg_left_femur_joint, leg_left_knee_joint,
