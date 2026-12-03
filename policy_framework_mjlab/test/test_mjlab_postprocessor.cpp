@@ -309,6 +309,94 @@ TEST(MjlabPostprocessor, UncommandedJointsGetNoControllerGains)
   EXPECT_FALSE(pid->has_parameter("gains.a.d"));
 }
 
+namespace
+{
+
+// As model(), plus a joint 'h' held in training (it has gains) but not driven by the policy.
+ModelInfo model_with_held_joint()
+{
+  ModelInfo m = model();
+  m.metadata["joint_names"] = "a,passive,h,c";
+  m.metadata["default_joint_pos"] = "0.1,0.2,0.25,0.3";
+  m.metadata["joint_stiffness"] = "10.0,20.0,30.0";
+  m.metadata["joint_damping"] = "1.0,2.0,3.0";
+  return m;
+}
+
+}  // namespace
+
+TEST(MjlabPostprocessor, HeldJointsAreHeldAtTheirDefaultPositionWithTheirGains)
+{
+  // E.g. a legs-only policy trained with the arms held by their PD at their default positions.
+  const auto m = model_with_held_joint();
+  DataStore commands;
+  MjlabPostprocessor post;
+  post.configure(
+    make_context({{"p.held_joints", StringArray{"h"}}, {"p.gains_as_commands", true}}), m,
+    commands);
+  post.initial_commands(commands);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("h/stiffness")), 20.0);
+
+  auto out = m.outputs;
+  out["actions"].data = {1.0F, -1.0F};
+  ASSERT_TRUE(post.compute(out, 7.5, commands));
+  // The actions still go to a and c, with their own gains.
+  EXPECT_NEAR(commands.get(commands.index("a/position")), 2.0 * 1.0 + 0.1, 1e-6);
+  EXPECT_NEAR(commands.get(commands.index("c/position")), 3.0 * -1.0 + 0.3, 1e-6);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("a/stiffness")), 10.0);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("c/damping")), 3.0);
+  // h is held at its default position with its own gains.
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("h/position")), 0.25);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("h/velocity")), 0.0);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("h/stiffness")), 20.0);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("h/damping")), 2.0);
+  EXPECT_DOUBLE_EQ(commands.stamp(commands.index("h/position")), 7.5);
+}
+
+TEST(MjlabPostprocessor, HeldJointsMustBeNonExcludedMetadataJoints)
+{
+  // 'passive' is excluded, 'typo' does not exist.
+  for (const auto & j : {"passive", "typo"}) {
+    DataStore commands;
+    MjlabPostprocessor post;
+    EXPECT_THROW(
+      post.configure(
+        make_context({{"p.held_joints", StringArray{j}}}), model_with_held_joint(), commands),
+      std::runtime_error) << j;
+  }
+  // pal_mjlab exports name their action joints: held_joints has no place there.
+  auto m = model_with_held_joint();
+  m.metadata["action_joint_names"] = "a,c";
+  DataStore commands;
+  MjlabPostprocessor post;
+  EXPECT_THROW(
+    post.configure(make_context({{"p.held_joints", StringArray{"h"}}}), m, commands),
+    std::runtime_error);
+}
+
+TEST(MjlabPostprocessor, HeldJointsGetControllerGains)
+{
+  auto pid = std::make_shared<rclcpp::Node>(
+    "fake_pid_held", rclcpp::NodeOptions().allow_undeclared_parameters(true));
+  for (const auto * n : {"gains.h.p", "gains.h.d"}) {pid->declare_parameter<double>(n, 0.0);}
+  DataStore commands;
+  MjlabPostprocessor post;
+  const auto ctx = make_context(
+    {{"p.gains_controller", "/fake_pid_held"}, {"p.held_joints", StringArray{"h"}}});
+  post.configure(ctx, model_with_held_joint(), commands);
+  post.activate();
+
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(pid);
+  exec.add_node(ctx.node->get_node_base_interface());
+  for (int i = 0; i < 300 && pid->get_parameter("gains.h.d").as_double() < 1.0; ++i) {
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  EXPECT_DOUBLE_EQ(pid->get_parameter("gains.h.p").as_double(), 20.0);
+  EXPECT_DOUBLE_EQ(pid->get_parameter("gains.h.d").as_double(), 2.0);
+}
+
 int main(int argc, char ** argv)
 {
   ::testing::InitGoogleTest(&argc, argv);

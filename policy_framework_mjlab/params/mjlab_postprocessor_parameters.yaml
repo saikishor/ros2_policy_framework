@@ -13,6 +13,13 @@ mjlab_postprocessor:
     read_only: true
     validation:
       unique<>: null
+  held_joints:
+    type: string_array
+    default_value: []
+    description: "Non-excluded metadata joints that have gains but no action (held by their PD in training): commanded to their default position with their gains. Not with action_joint_names."
+    read_only: true
+    validation:
+      unique<>: null
   position_interface:
     type: string
     default_value: "position"
