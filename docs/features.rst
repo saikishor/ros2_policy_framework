@@ -135,9 +135,8 @@ mjlab policies out of the box
 - **Joints the robot does not have**: a policy trained with extra joints (e.g. a Kangaroo
   pelvis) runs on a robot without them, those joints held at fixed values (``ConstantSource``)
   and their actions ignored (``uncommanded_joints``).
-- **Joints held but not driven**: a policy trained with joints held by their PD at their
-  default position (e.g. the arms of a legs-only policy) holds them the same way on the robot,
-  with their gains (``held_joints``).
+- **Joints observed but not driven**: a legs-only policy that observes the arms leaves them
+  unclaimed, their gains skipped (``uncommanded_joints``, joints without an action).
 - **Kangaroo example**: a launch file runs several walking and imitation policies, in
   simulation, as a controller or as a node.
 

@@ -410,7 +410,7 @@ being driven blind.
 | `policy_framework/ConcatPreprocessor` | Preprocessor | `input_tensor` (`obs`), `input_entries`: entries copied as-is |
 | `policy_framework/SplitPostprocessor` | Postprocessor | `output_tensor` (`actions`), `output_entries`: values written as-is |
 | `policy_framework_mjlab/MjlabPreprocessor` | Preprocessor | `imu_name` (`imu`), `imu_frame` (URDF link of the IMU, for the base terms of pal_mjlab exports), `velocity_command_name` (`cmd_vel`), `odometry_name` (`odom`), `observation_input` (`obs`), `terms.<term>.type` |
-| `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (actuated joints given no commands and no gains, see [Joints the robot does not have](#joints-the-robot-does-not-have)), `held_joints` (joints with gains but no action, held at their default position, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
+| `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (non-excluded joints given no commands and no gains, with or without an action, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
 | `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time) → linear.x, linear.y, angular.z, stamped with its receive time; zero (stamped now) when absent, stale or gated; a user command |
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
@@ -481,19 +481,17 @@ Writes `<joint>/position = action_scale · action + default_joint_pos` (and `<jo
 0`) for the metadata joints minus `excluded_joints` (e.g. passive joints). pal_mjlab exports
 name the actuated joints themselves (`action_joint_names`; `excluded_joints` is then not used)
 and their offsets (`action_offset`, else their default positions). `uncommanded_joints` are
-actuated joints whose action is ignored: no command and no gains are written for them (see
-[Joints the robot does not have](#joints-the-robot-does-not-have)). `held_joints` are joints with
-gains but no action, held by their PD at their default position in training (e.g. the arms of
-a legs-only policy that still observes them): the actions drive the other non-excluded joints,
-and each held joint gets `<joint>/position = default_joint_pos` (and `<joint>/velocity = 0`)
-with its own gains on every step. The metadata gains are then one per non-excluded joint, held
-ones included. Not supported with `action_joint_names`:
+joints that get no command and no gains, so that nothing claims them. Either their action is
+ignored (see [Joints the robot does not have](#joints-the-robot-does-not-have)), or they have
+no action: joints with metadata gains, held by their PD in training, that the policy observes
+but does not drive, e.g. the arms of a legs-only policy. The metadata gains are one per
+non-excluded joint; the action count tells the two cases apart:
 
 ```yaml
 loco_v2700:
   model: loco/v2700
-  held_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
-                arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
+  uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
+                       arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
 ```
  The policy's
 `joint_stiffness`/`joint_damping` metadata gains are either
