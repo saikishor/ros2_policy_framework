@@ -75,7 +75,9 @@ public:
     return true;
   }
   const policy_framework::InputStamps & input_stamps() const override {return stamps;}
+  std::vector<std::string> missing_inputs(const DataStore &) const override {return missing;}
   bool ready = true;
+  std::vector<std::string> missing;
   policy_framework::InputStamps stamps;
   int activations = 0;
   int clears = 0;
@@ -207,6 +209,17 @@ TEST_F(PolicyPipelineTest, StepWaitsWhenPreprocessorHasNoData)
   pipeline.add_policy(a.policy("a"));
   EXPECT_EQ(pipeline.step(state, commands), PolicyPipeline::Status::WAITING_FOR_DATA);
   EXPECT_EQ(a.inf->runs, 0);
+}
+
+TEST_F(PolicyPipelineTest, NamesTheInputsTheActivePolicyWaitsFor)
+{
+  Fakes a(1.0F);
+  Fakes b(1.0F);
+  a.pre->missing = {"imu"};
+  b.pre->missing = {"cmd_vel"};
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  EXPECT_EQ(pipeline.missing_inputs(state), std::vector<std::string>{"imu"});
 }
 
 TEST_F(PolicyPipelineTest, MeasuresTheDurationOfEachStage)
