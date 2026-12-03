@@ -75,14 +75,35 @@ TEST(OnnxInference, RunWritesOutputsInPlace)
   EXPECT_FLOAT_EQ(out["actions"].data[0], 0.5F);
 }
 
-TEST(OnnxInference, RejectsANonPositiveThreadCount)
+TEST(OnnxInference, RejectsInvalidSessionOptions)
+{
+  for (const std::string options : {
+      "[]", "{num_threads: 2}", R"({"num_threads": 0})", R"({"num_threads": "2"})",
+      R"({"affinity": [-1], "num_threads": 2})", R"({"affinity": [0]})", R"({"threads": 2})"})
+  {
+    rclcpp::NodeOptions opts;
+    opts.parameter_overrides({{"p.model_path", kModel}, {"p.session_options", options}});
+    OnnxInference inf;
+    EXPECT_THROW(
+      inf.configure(
+        {std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx_options", opts), "p"}),
+      std::runtime_error) << options;
+  }
+}
+
+TEST(OnnxInference, RunsWithItsThreadsPinnedToCpus)
 {
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.model_path", kModel}, {"p.num_threads", 0}});
-  policy_framework::OnnxInference inf;
-  EXPECT_ANY_THROW(
-    inf.configure({std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx_threads", opts),
-        "p"}));
+  opts.parameter_overrides(
+    {{"p.model_path", kModel},
+      {"p.session_options", R"({"num_threads": 3, "affinity": [0]})"}});
+  OnnxInference inf;
+  inf.configure({std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx_cpus", opts), "p"});
+  auto in = inf.model().inputs;
+  auto out = inf.model().outputs;
+  in["obs"].data = {1.0F, 2.0F, 3.0F};
+  ASSERT_TRUE(inf.run(in, out));
+  EXPECT_FLOAT_EQ(out["actions"].data[0], 4.5F);
 }
 
 TEST(OnnxInference, WarmStartRunsOnceInConfigureAndKeepsTheModelZeroed)

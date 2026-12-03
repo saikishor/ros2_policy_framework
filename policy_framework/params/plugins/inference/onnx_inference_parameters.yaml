@@ -5,13 +5,11 @@ onnx_inference:
     read_only: true
     validation:
       not_empty<>: null
-  num_threads:
-    type: int
-    default_value: 1
-    description: "ONNX Runtime intra-op threads."
+  session_options:
+    type: string
+    default_value: "{}"
+    description: "ONNX Runtime session options, a JSON object. num_threads (default 1): intra-op threads, the one that runs the policy step and num_threads - 1 of ONNX Runtime. affinity (default any): CPUs of those threads of ONNX Runtime, usually those of the thread that runs the policy step (the controller's inference_cpus)."
     read_only: true
-    validation:
-      gt<>: [0]
   warm_start:
     type: bool
     default_value: false
