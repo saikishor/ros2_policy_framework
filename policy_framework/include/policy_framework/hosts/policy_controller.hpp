@@ -78,6 +78,10 @@ namespace policy_framework
  * `~/introspection_data/{names,values,full}`, e.g. `/<controller>/introspection_data/full`,
  * on every update. Not on the controller manager's shared introspection topic.
  *
+ * Activation fails (the controller stays inactive) while a state interface reads NaN or a
+ * safety check whose reaction stops the policy already fails (see docs/safety.rst, Refused
+ * activation).
+ *
  * On activation the first policy restarts from scratch. Policies are switched with the
  * `~/switch_policy` service, listed by `~/list_policies`, and the running one is published on
  * `~/active_policies`. `~/reset_safety` clears a latched hold, damp or safe without

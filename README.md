@@ -168,10 +168,15 @@ or, chaining into a pid_controller that closes the loop:
   - *Unreadable state interfaces* (locked by their writer, e.g. an asynchronous hardware
     component): the previous value is used for up to `max_failed_reads` consecutive updates;
     one more writes the safe values and returns `ERROR`.
-  - *NaN state interfaces at startup*: hardware interfaces start as NaN until their driver
-    writes them. Such an interface counts as not received yet, so the policy waits for it
-    (the executors hold) instead of failing. Once it had a value, a NaN goes through and
-    fails the step (`on_policy_failure`).
+  - *Refused activation*: the hardware is read before controllers activate, so a state
+    interface that still reads NaN has a driver that does not write it (e.g. a missing
+    sensor). Activation fails while one does (the log names them), or while a safety check
+    whose reaction stops the policy already fails (not `log` or `neutral_commands`); the
+    controller stays inactive. A failed activation also stops the switch of the command
+    interfaces (e.g. to effort mode), whereas a `damp` or `safe` reaction in effort mode lets
+    the robot fall. After activation a NaN goes through and fails the step
+    (`on_policy_failure`). Topic sources are not affected: the policy waits for their first
+    message.
   - *Safety entry* (`safety_entry`, e.g. `rl_safety_controller/safe`): a state entry, claimed
     as a state interface, that is 0 while user commands must be ignored. The policy keeps
     running (the robot keeps balancing) with neutral commands: zero velocity (`TwistSource`,
