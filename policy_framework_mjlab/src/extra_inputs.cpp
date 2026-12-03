@@ -174,6 +174,13 @@ bool ExtraInputs::ready(const DataStore & state) const
     inputs_.begin(), inputs_.end(), [&](const Entry & e) {return e.filler->ready(state);});
 }
 
+void ExtraInputs::append_missing(const DataStore & state, std::vector<std::string> & names) const
+{
+  for (const auto & e : inputs_) {
+    if (!e.filler->ready(state)) {names.push_back(e.input);}
+  }
+}
+
 void ExtraInputs::reset()
 {
   for (auto & e : inputs_) {e.filler->reset();}

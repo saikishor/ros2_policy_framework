@@ -371,6 +371,17 @@ bool MjlabPreprocessor::ready(const DataStore & state) const
     terms_.begin(), terms_.end(), [&](const Term & t) {return t.term->ready(state);});
 }
 
+std::vector<std::string> MjlabPreprocessor::missing_inputs(const DataStore & state) const
+{
+  std::vector<std::string> names;
+  // stamps_ holds one entry per term, in the same order, carrying the term's name.
+  for (size_t k = 0; k < terms_.size(); ++k) {
+    if (!terms_[k].term->ready(state)) {names.push_back(stamps_[k].name);}
+  }
+  extra_inputs_.append_missing(state, names);
+  return names;
+}
+
 void MjlabPreprocessor::push(const DataStore & state, const TensorMap & last_outputs)
 {
   // Oldest known stamp of the terms neither derived from previous outputs nor user commands.

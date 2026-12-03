@@ -136,6 +136,26 @@ TEST(MjlabPreprocessor, WaitsUntilEveryInputWasReceived)
   EXPECT_FALSE(pre.compute(state, model.outputs, in));
 }
 
+TEST(MjlabPreprocessor, NamesTheTermsItIsWaitingFor)
+{
+  const auto model = twist_model(1);
+  DataStore state;
+  MjlabPreprocessor pre;
+  pre.configure(make_context(), model, state);
+  using Names = std::vector<std::string>;
+  // actions is fed back from the outputs: never waited for.
+  EXPECT_EQ(
+    pre.missing_inputs(state),
+    (Names{"base_ang_vel", "joint_pos", "joint_vel", "command", "imu_projected_gravity"}));
+  set(state, "a/position", 0.0);
+  set(state, "b/position", 0.0);
+  EXPECT_EQ(
+    pre.missing_inputs(state),
+    (Names{"base_ang_vel", "joint_vel", "command", "imu_projected_gravity"}));
+  set_upright_robot(state, 0.0, 0.0);
+  EXPECT_TRUE(pre.missing_inputs(state).empty());
+}
+
 TEST(MjlabPreprocessor, BuildsTermMajorHistoryOldestFirst)
 {
   const auto model = twist_model(2);
