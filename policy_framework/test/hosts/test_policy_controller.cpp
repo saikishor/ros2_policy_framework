@@ -603,6 +603,32 @@ protected:
   }
 };
 
+TEST_F(ControllerSafetyTest, RefusesToActivateWhileACheckStopsThePolicy)
+{
+  init_checked("damp", {{"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign();
+  set_state("j1/position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+  set_state("j1/velocity", 20.0);  // already failing: the previous controller keeps the robot
+  EXPECT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_INACTIVE);
+
+  set_state("j1/velocity", 0.0);
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));  // following the policy
+}
+
+TEST_F(ControllerSafetyTest, ACheckThatOnlyLogsDoesNotPreventActivation)
+{
+  init_checked("log");
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign();
+  set_state("j1/velocity", 20.0);
+  EXPECT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+}
+
 TEST_F(ControllerSafetyTest, AResetFollowsThePolicyAgainWithoutReactivation)
 {
   // With max_input_age: the observation of the last step before the fault is old by now, which
