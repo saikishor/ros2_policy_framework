@@ -182,6 +182,8 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       std::make_unique<realtime_tools::AsyncFunctionHandler<PolicyPipeline::Status>>();
     realtime_tools::AsyncFunctionHandlerParams async_params;
     async_params.thread_priority = static_cast<int>(params.inference_thread_priority);
+    async_params.cpu_affinity_cores.assign(
+      params.inference_cpus.begin(), params.inference_cpus.end());
     async_params.logger = get_node()->get_logger();  // e.g. its SCHED_FIFO warning
     async_params.wait_until_initial_trigger = false;
     inference_->init(

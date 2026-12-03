@@ -41,6 +41,8 @@ find_package(generate_parameter_library REQUIRED)
 find_package(Eigen3 REQUIRED)
 # String formatting of messages (std::format needs C++20); kept out of the public headers.
 find_package(fmt REQUIRED)
+# Header-only, for the session_options of OnnxInference.
+find_package(RapidJSON REQUIRED)
 foreach(dep IN ITEMS ${THIS_PACKAGE_DEPENDS})
   find_package(${dep} REQUIRED)
 endforeach()
@@ -99,6 +101,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 )
 # Internal headers shared by the sources (not installed).
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE ${RAPIDJSON_INCLUDE_DIRS})
 ament_target_dependencies(${PROJECT_NAME} PUBLIC ${THIS_PACKAGE_DEPENDS})
 # ONNX Runtime, Pinocchio and fmt are implementation details: they do not appear in the public
 # headers.

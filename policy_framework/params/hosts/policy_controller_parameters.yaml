@@ -30,3 +30,11 @@ policy_controller:
     read_only: true
     validation:
       bounds<>: [0, 99]
+  inference_cpus:
+    type: int_array
+    default_value: []
+    description: "CPUs of the inference thread with async_inference, e.g. the fast cores that the hardware and the controller manager leave free. Empty: any CPU."
+    read_only: true
+    validation:
+      unique<>: []
+      lower_element_bounds<>: [0]
