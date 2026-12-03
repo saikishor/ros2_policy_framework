@@ -147,19 +147,40 @@ void MjlabPostprocessor::configure(
   const auto params = mjlab_postprocessor::ParamListener(ctx.node, ctx.name).get_params();
   const auto & excluded = params.excluded_joints;
 
-  std::vector<std::string> actuated;
+  std::vector<std::string> actuated;  // joints the actions drive, in action order
+  std::vector<std::string> gain_joints;  // joints the metadata gains are given for, in order
+  std::vector<double> gain_defaults;
   offset_.clear();
   if (md.count("action_joint_names")) {
+    if (!params.held_joints.empty()) {
+      throw std::runtime_error("held_joints: not supported with action_joint_names metadata");
+    }
     // pal_mjlab exports name their action joints, and usually their offsets.
     auto action = policy_framework_mjlab::joints(md, "action_joint_names");
     actuated = std::move(action.names);
     offset_ = md.count("action_offset") ?
       parse_doubles(md.at("action_offset")) : std::move(action.defaults);
+    gain_joints = actuated;
   } else {
     for (size_t i = 0; i < joints.size(); ++i) {
       if (std::find(excluded.begin(), excluded.end(), joints[i]) == excluded.end()) {
-        actuated.push_back(joints[i]);
-        offset_.push_back(defaults[i]);
+        gain_joints.push_back(joints[i]);
+        gain_defaults.push_back(defaults[i]);
+      }
+    }
+    const auto & held = params.held_joints;
+    for (const auto & j : held) {
+      if (std::find(gain_joints.begin(), gain_joints.end(), j) == gain_joints.end()) {
+        throw std::runtime_error(
+                fmt::format("held_joints: '{}' is not a non-excluded metadata joint", j));
+      }
+    }
+    // Held joints were actuated in training (they have gains) but have no action: the policy
+    // drives the others.
+    for (size_t i = 0; i < gain_joints.size(); ++i) {
+      if (std::find(held.begin(), held.end(), gain_joints[i]) == held.end()) {
+        actuated.push_back(gain_joints[i]);
+        offset_.push_back(gain_defaults[i]);
       }
     }
   }
@@ -189,12 +210,29 @@ void MjlabPostprocessor::configure(
     const auto & u = params.uncommanded_joints;
     if (std::find(u.begin(), u.end(), actuated[i]) == u.end()) {action_idx_.push_back(i);}
   }
+  // Commanded joints, as indices into gain_joints: the driven ones, then the held ones.
+  std::vector<size_t> commanded;
+  const auto gain_index = [&gain_joints](const std::string & j) {
+      return static_cast<size_t>(
+        std::find(gain_joints.begin(), gain_joints.end(), j) - gain_joints.begin());
+    };
+  for (const auto i : action_idx_) {commanded.push_back(gain_index(actuated[i]));}
+  for (const auto & j : params.held_joints) {commanded.push_back(gain_index(j));}
   position_idx_.clear();
   velocity_idx_.clear();
-  for (const auto i : action_idx_) {
-    position_idx_.push_back(commands.add(actuated[i] + "/" + params.position_interface));
+  held_position_idx_.clear();
+  held_positions_.clear();
+  for (size_t k = 0; k < commanded.size(); ++k) {
+    const auto & name = gain_joints[commanded[k]];
+    const auto idx = commands.add(name + "/" + params.position_interface);
+    if (k < action_idx_.size()) {
+      position_idx_.push_back(idx);
+    } else {
+      held_position_idx_.push_back(idx);
+      held_positions_.push_back(gain_defaults[commanded[k]]);
+    }
     if (!params.velocity_interface.empty()) {
-      velocity_idx_.push_back(commands.add(actuated[i] + "/" + params.velocity_interface));
+      velocity_idx_.push_back(commands.add(name + "/" + params.velocity_interface));
     }
   }
   const auto stiffness = md.count("joint_stiffness") ?
@@ -204,12 +242,12 @@ void MjlabPostprocessor::configure(
   std::vector<rclcpp::Parameter> gain_parameters;
   std::string gains_error;  // why the metadata gains are unusable, empty when they are fine
   try {
-    // Validated on every actuated joint, then sent for the commanded ones only.
-    make_gain_parameters(actuated, stiffness, damping);
+    // Validated on every joint with gains, then sent for the commanded ones only.
+    make_gain_parameters(gain_joints, stiffness, damping);
     std::vector<std::string> names;
     std::vector<double> kp, kd;
-    for (const auto i : action_idx_) {
-      names.push_back(actuated[i]);
+    for (const auto i : commanded) {
+      names.push_back(gain_joints[i]);
       kp.push_back(stiffness[i]);
       kd.push_back(damping[i]);
     }
@@ -224,10 +262,10 @@ void MjlabPostprocessor::configure(
       throw std::runtime_error(
               fmt::format("gains_as_commands: model metadata gains: {}", gains_error));
     }
-    for (const auto i : action_idx_) {
-      gain_idx_.push_back(commands.add(actuated[i] + "/stiffness"));
+    for (const auto i : commanded) {
+      gain_idx_.push_back(commands.add(gain_joints[i] + "/stiffness"));
       gain_values_.push_back(stiffness[i]);
-      gain_idx_.push_back(commands.add(actuated[i] + "/damping"));
+      gain_idx_.push_back(commands.add(gain_joints[i] + "/damping"));
       gain_values_.push_back(damping[i]);
     }
   }
@@ -271,6 +309,9 @@ bool MjlabPostprocessor::compute(
   for (size_t k = 0; k < position_idx_.size(); ++k) {
     const auto i = action_idx_[k];
     commands.set(position_idx_[k], scale_[i] * a[i] + offset_[i], stamp);
+  }
+  for (size_t k = 0; k < held_position_idx_.size(); ++k) {
+    commands.set(held_position_idx_[k], held_positions_[k], stamp);
   }
   for (const auto i : velocity_idx_) {commands.set(i, 0.0, stamp);}
   for (size_t i = 0; i < gain_idx_.size(); ++i) {commands.set(gain_idx_[i], gain_values_[i], stamp);}
