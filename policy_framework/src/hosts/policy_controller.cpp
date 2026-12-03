@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "pal_statistics/pal_statistics_macros.hpp"
 #include "pluginlib/class_list_macros.hpp"
@@ -216,8 +217,23 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
 {
   // Map by name: do not rely on the order in which the controller manager loans interfaces.
   state_idx_.clear();
+  auto & state = runner_->state();
+  std::vector<std::string> nan_states;
   for (const auto & si : state_interfaces_) {
-    state_idx_.push_back(runner_->state().index(si.get_name()));
+    state_idx_.push_back(state.index(si.get_name()));
+    // The hardware has been read before controllers activate: a NaN now is a driver that never
+    // writes it (e.g. a missing sensor), not data still to come. A locked interface is not
+    // known yet: update() reads it.
+    if (const auto v = si.get_optional()) {
+      if (std::isnan(*v)) {nan_states.push_back(si.get_name());}
+    }
+  }
+  if (!nan_states.empty()) {
+    RCLCPP_ERROR(
+      get_node()->get_logger(), "%s",
+      fmt::format("Not activating: state interfaces read NaN: {}", fmt::join(nan_states, ", "))
+      .c_str());
+    return CallbackReturn::FAILURE;
   }
   values_.clear();
   loaned_command_.clear();
@@ -371,11 +387,8 @@ controller_interface::return_type PolicyController::update_items(
     // get_optional() fails only when the interface is locked by its writer (e.g. an
     // asynchronous hardware component): keep the previous value then, but not for long.
     if (const auto v = state_interfaces_[i].get_optional()) {
-      // Hardware interfaces start as NaN until their driver writes them: until then the entry
-      // stays unreceived, so the policy waits for it instead of failing on a NaN observation.
-      // Once received, a NaN goes through: a sensor failing mid-run must fail the step, not
-      // leave the policy on its last value.
-      if (std::isnan(*v) && !state.received(state_idx_[i])) {continue;}
+      // A NaN goes through (on_activate() refused one at start): a sensor failing mid-run must
+      // fail the step, not leave the policy on its last value.
       state.set(state_idx_[i], *v, now);
     } else {
       read_failed = true;
