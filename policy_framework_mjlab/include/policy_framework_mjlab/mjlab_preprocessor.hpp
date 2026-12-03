@@ -111,6 +111,10 @@ public:
     const policy_framework::DataStore & state,
     const policy_framework::TensorMap & last_outputs) override;
   const policy_framework::InputStamps & input_stamps() const override {return stamps_;}
+  /// @return The observation terms (by `observation_names` name) and the extra model inputs
+  ///         (by input name) that are not ready() yet, in that order.
+  std::vector<std::string> missing_inputs(
+    const policy_framework::DataStore & state) const override;
 
   /// @return Frames of the term with the longest history in the model input. Valid after
   ///         configure().

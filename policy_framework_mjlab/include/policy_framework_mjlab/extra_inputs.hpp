@@ -153,6 +153,9 @@ public:
     bool ignore_unknown);
   /// @return true when every input is ready(). Control cycle.
   bool ready(const policy_framework::DataStore & state) const;
+  /// Append to @p names the name of every input that is not ready(). Allocates.
+  void append_missing(
+    const policy_framework::DataStore & state, std::vector<std::string> & names) const;
   /// Called whenever the policy becomes active. Real-time safe.
   void reset();
   /// Fill every input of @p inputs this handles. Control cycle, only when ready().
