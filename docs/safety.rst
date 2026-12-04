@@ -51,6 +51,10 @@ mode: ``damp`` lets the robot sink and ``safe`` drops it. The hardware is read b
 controllers activate, so a NaN then is a driver that does not write the interface (for
 example a missing sensor), not data still to come.
 
+``check_on_activation: false`` turns this off: the controller activates, the policy waits for
+a state interface that reads NaN until it has a value, and a failing check applies its
+reaction in the first update.
+
 Hold
 ~~~~
 
