@@ -637,6 +637,33 @@ TEST_F(PolicyControllerTest, AsyncInferenceKeepsThePdLawInTheUpdateLoop)
   EXPECT_DOUBLE_EQ(command("j1/effort"), 0.0);
 }
 
+TEST_F(PolicyControllerTest, AsyncInferenceRejectsAnInvalidThreadPriority)
+{
+  init({{"async_inference", true}, {"inference_async_parameters.thread_priority", 100}});
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
+TEST_F(PolicyControllerTest, AsyncInferenceIgnoresTheParametersOfIsAsync)
+{
+  // async_parameters.* belong to ros2_control's is_async thread, not the inference thread.
+  init({{"async_inference", true}, {"async_parameters.thread_priority", 100}});
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+}
+
+TEST_F(PolicyControllerTest, AsyncInferenceRejectsANegativeCpu)
+{
+  init({{"async_inference", true},
+      {"inference_async_parameters.cpu_affinity", std::vector<int64_t>{-1}}});
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
+TEST_F(PolicyControllerTest, AsyncInferenceRunsPinnedToACpu)
+{
+  init({{"async_inference", true},
+      {"inference_async_parameters.cpu_affinity", std::vector<int64_t>{0}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+}
+
 TEST_F(PolicyControllerTest, AsyncInferenceAndIsAsyncAreExclusive)
 {
   init({{"async_inference", true}, {"is_async", true}});
