@@ -176,7 +176,9 @@ or, chaining into a pid_controller that closes the loop:
     interfaces (e.g. to effort mode), whereas a `damp` or `safe` reaction in effort mode lets
     the robot fall. After activation a NaN goes through and fails the step
     (`on_policy_failure`). Topic sources are not affected: the policy waits for their first
-    message.
+    message. `check_on_activation: false` turns this off: the controller activates, waits for
+    a state interface that reads NaN, and applies a failing check's reaction in the first
+    update.
   - *Safety entry* (`safety_entry`, e.g. `rl_safety_controller/safe`): a state entry, claimed
     as a state interface, that is 0 while user commands must be ignored. The policy keeps
     running (the robot keeps balancing) with neutral commands: zero velocity (`TwistSource`,
@@ -244,6 +246,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `safety_checks` | `SafetyCheck` plugin names; each needs `<check>.type` and has a reaction `<check>.on_fault` (default `error`; `log` to only flag it, see [Safety status](#safety-status)). There is no global default reaction: every check states its own |
 | `on_policy_failure` | Reaction to a failed policy step, including a non-finite model output (default `error`): `hold`, `damp`, `safe` or `error` (not `neutral_commands`: the policy itself failed) |
 | `policy_rate` | Controller: policy rate in Hz (default 0 = every update) |
+| `check_on_activation` | Controller: refuse activation while a state interface reads NaN or a safety check that stops the policy already fails (default `true`); `false` activates, waits for a NaN state interface and reacts to a failing check in the first update. See [Refused activation](docs/safety.rst) |
 | `max_failed_reads` | Controller: consecutive updates with an unreadable state interface that are tolerated (default 5) |
 | `async_inference`, `inference_thread_priority` | Controller: policy step in its own thread (default false), its priority (default 40) |
 | `update_rate` | Node: policy rate in Hz (default 50) |
