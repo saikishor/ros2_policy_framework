@@ -57,7 +57,8 @@ namespace policy_framework
  * thread, which suits a reference executor but not a PD law.
  *
  * `async_inference: true` keeps update() and the executors in the real-time loop and runs only
- * the policy step in its own thread (SCHED_FIFO `inference_thread_priority`): every policy
+ * the policy step in its own thread (SCHED_FIFO `inference_async_parameters.thread_priority`,
+ * on the CPUs `inference_async_parameters.cpu_affinity`, by default any): every policy
  * tick the state is handed over and the step triggered; update() never waits for it, and its
  * commands apply from the first update after it finished (until then the previous ones are
  * held). A tick that finds the previous step still running, or the inference thread busy for

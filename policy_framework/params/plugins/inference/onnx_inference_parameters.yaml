@@ -5,13 +5,19 @@ onnx_inference:
     read_only: true
     validation:
       not_empty<>: null
-  num_threads:
-    type: int
-    default_value: 1
-    description: "ONNX Runtime intra-op threads."
-    read_only: true
-    validation:
-      gt<>: [0]
+  session_options:
+    num_threads:
+      type: int
+      default_value: 1
+      description: "ONNX Runtime intra-op threads: the thread that runs the policy step and num_threads - 1 of ONNX Runtime. 1 keeps the timing deterministic: the model runs entirely in the calling thread."
+      read_only: true
+      validation:
+        gt<>: [0]
+    config_entries:
+      type: string_array
+      default_value: []
+      description: "ONNX Runtime session config entries as key=value, keys and values as in its onnxruntime_session_options_config_keys.h, e.g. session.intra_op_thread_affinities=4 (CPUs counted from 1, one ';'-separated entry per thread of ONNX Runtime) or session.intra_op.allow_spinning=0."
+      read_only: true
   warm_start:
     type: bool
     default_value: false

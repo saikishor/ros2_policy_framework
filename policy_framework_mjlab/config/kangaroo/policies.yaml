@@ -4,6 +4,13 @@
 loco:
   preprocessor: policy_framework_mjlab/MjlabPreprocessor
   inference: policy_framework/OnnxInference
+  # The inference thread on core 0 (inference_async_parameters.cpu_affinity in
+  # policy_controller.yaml) and the one thread of ONNX Runtime on core 3, the other free fast
+  # core: ONNX Runtime counts CPUs from 1.
+  session_options:
+    num_threads: 2
+    # The ONNX Runtime thread sleeps between steps instead of busy-waiting on core 3.
+    config_entries: ["session.intra_op_thread_affinities=4", "session.intra_op.allow_spinning=0"]
   postprocessor: policy_framework_mjlab/MjlabPostprocessor
   imu_name: torso_imu_sensor
   # Velocity command: the built-in `command` term, from the host's shared cmd_vel source.
@@ -15,6 +22,13 @@ loco:
 imitation:
   preprocessor: policy_framework_mjlab/MjlabPreprocessor
   inference: policy_framework/OnnxInference
+  # The inference thread on core 0 (inference_async_parameters.cpu_affinity in
+  # policy_controller.yaml) and the one thread of ONNX Runtime on core 3, the other free fast
+  # core: ONNX Runtime counts CPUs from 1.
+  session_options:
+    num_threads: 2
+    # The ONNX Runtime thread sleeps between steps instead of busy-waiting on core 3.
+    config_entries: ["session.intra_op_thread_affinities=4", "session.intra_op.allow_spinning=0"]
   postprocessor: policy_framework_mjlab/MjlabPostprocessor
   imu_name: torso_imu_sensor
   excluded_joints: [leg_left_femur_joint, leg_left_knee_joint,

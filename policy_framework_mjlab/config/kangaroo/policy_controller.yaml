@@ -7,6 +7,10 @@ policy_controller:
     policy_rate: 50.0
     # true: inference in its own real-time thread, the PD law stays in the control loop.
     async_inference: @ASYNC_INFERENCE@
+    # The first of the fast cores that the hardware (1) and the controller manager (2) leave
+    # free; the thread of ONNX Runtime takes the other, 3 (session_options in policies.yaml).
+    inference_async_parameters:
+      cpu_affinity: [0]
     sources: [cmd_vel]
     # Velocity command of every policy, from one subscription shared by all of them (the
     # built-in `command` term reads cmd_vel/*); zero when older than timeout.

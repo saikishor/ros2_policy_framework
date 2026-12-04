@@ -28,10 +28,17 @@ using policy_framework::PluginContext;
 namespace
 {
 
-PluginContext make_context(const std::string & model_path)
+/// A context for the policy `policy` on @p model_path, with @p extra parameters (names under
+/// `policy.`).
+PluginContext make_context(
+  const std::string & model_path, const std::vector<rclcpp::Parameter> & extra = {})
 {
+  std::vector<rclcpp::Parameter> params{{"policy.model_path", model_path}};
+  for (const auto & param : extra) {
+    params.emplace_back("policy." + param.get_name(), param.get_parameter_value());
+  }
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"policy.model_path", model_path}});
+  opts.parameter_overrides(params);
   return {std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx", opts), "policy"};
 }
 
@@ -77,12 +84,48 @@ TEST(OnnxInference, RunWritesOutputsInPlace)
 
 TEST(OnnxInference, RejectsANonPositiveThreadCount)
 {
-  rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.model_path", kModel}, {"p.num_threads", 0}});
-  policy_framework::OnnxInference inf;
+  OnnxInference inf;
+  EXPECT_ANY_THROW(inf.configure(make_context(kModel, {{"session_options.num_threads", 0}})));
+}
+
+TEST(OnnxInference, RejectsAConfigEntryThatIsNotKeyEqualsValue)
+{
+  for (const std::string entry : {"session.intra_op.allow_spinning", "=0"}) {
+    OnnxInference inf;
+    EXPECT_THROW(
+      inf.configure(
+        make_context(
+          kModel, {{"session_options.config_entries", std::vector<std::string>{entry}}})),
+      std::runtime_error) << entry;
+  }
+}
+
+TEST(OnnxInference, RunsWithItsThreadsPinnedByAConfigEntry)
+{
+  OnnxInference inf;
+  // Both ONNX Runtime threads on CPU 0, which ONNX Runtime counts from 1.
+  inf.configure(
+    make_context(
+      kModel, {{"session_options.num_threads", 3},
+        {"session_options.config_entries",
+          std::vector<std::string>{"session.intra_op_thread_affinities=1;1"}}}));
+  auto in = inf.model().inputs;
+  auto out = inf.model().outputs;
+  in["obs"].data = {1.0F, 2.0F, 3.0F};
+  ASSERT_TRUE(inf.run(in, out));
+  EXPECT_FLOAT_EQ(out["actions"].data[0], 4.5F);
+}
+
+TEST(OnnxInference, LetsOnnxRuntimeRejectAnInvalidConfigEntry)
+{
+  OnnxInference inf;
+  // Two affinities for the single thread of ONNX Runtime that num_threads 2 gives.
   EXPECT_ANY_THROW(
-    inf.configure({std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx_threads", opts),
-        "p"}));
+    inf.configure(
+      make_context(
+        kModel, {{"session_options.num_threads", 2},
+          {"session_options.config_entries",
+            std::vector<std::string>{"session.intra_op_thread_affinities=1;1"}}})));
 }
 
 TEST(OnnxInference, WarmStartRunsOnceInConfigureAndKeepsTheModelZeroed)

@@ -42,6 +42,30 @@ Ort::Env & ort_env()
   return env;
 }
 
+/// The ONNX Runtime session options of the `session_options` parameters.
+/// @throws std::runtime_error when a config entry is not key=value.
+Ort::SessionOptions session_options(
+  const onnx_inference::Params::SessionOptions & params, const rclcpp::Logger & logger)
+{
+  Ort::SessionOptions options;
+  options.SetInterOpNumThreads(1);
+  // The first thread is the calling one: with a single thread the model runs entirely in it.
+  // Always set: unset, ONNX Runtime starts one thread per physical core.
+  options.SetIntraOpNumThreads(static_cast<int>(params.num_threads));
+  // Passed through as ONNX Runtime documents them, which also checks their values.
+  for (const auto & entry : params.config_entries) {
+    const auto eq = entry.find('=');
+    if (eq == 0 || eq == std::string::npos) {
+      throw std::runtime_error(
+              fmt::format("session_options.config_entries: '{}' is not key=value", entry));
+    }
+    options.AddConfigEntry(entry.substr(0, eq).c_str(), entry.substr(eq + 1).c_str());
+    // Logged, so that a misspelt key can be spotted.
+    RCLCPP_INFO(logger, "ONNX Runtime session config entry %s", entry.c_str());
+  }
+  return options;
+}
+
 Tensor make_tensor(const Ort::TypeInfo & info, const std::string & name)
 {
   const auto shape_info = info.GetTensorTypeAndShapeInfo();
@@ -131,14 +155,11 @@ void OnnxInference::configure(const PluginContext & ctx)
   logger_ = ctx.node->get_logger().get_child(ctx.name);
   const auto params = onnx_inference::ParamListener(ctx.node, ctx.name).get_params();
   const auto model_path = resolve_model_path(params.model_path);
-  const auto num_threads = params.num_threads;
 
-  Ort::SessionOptions options;
-  options.SetIntraOpNumThreads(static_cast<int>(num_threads));
-  options.SetInterOpNumThreads(1);
   impl_ = std::make_unique<Impl>();
   auto & s = *impl_;
-  s.session = std::make_unique<Ort::Session>(ort_env(), model_path.c_str(), options);
+  s.session = std::make_unique<Ort::Session>(
+    ort_env(), model_path.c_str(), session_options(params.session_options, logger_));
 
   model_ = ModelInfo{};
   Ort::AllocatorWithDefaultOptions allocator;

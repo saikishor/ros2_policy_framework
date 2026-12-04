@@ -30,7 +30,11 @@ namespace policy_framework
  * Parameters (under `<policy>.`):
  * - `model_path` (string, required): `.onnx` file, or a directory whose first `.onnx` file (in
  *   lexicographic order) is used.
- * - `num_threads` (int, default 1): intra-op threads. 1 keeps the timing deterministic.
+ * - `session_options.num_threads` (int, default 1): intra-op threads. 1 keeps the timing
+ *   deterministic: the model runs entirely in the calling thread. With more, the others are
+ *   ONNX Runtime's.
+ * - `session_options.config_entries` (string array, default empty): ONNX Runtime session config
+ *   entries as `key=value` (see the parameter description).
  * - `warm_start` (bool, default false): run the model once on zeroed inputs in configure(), so
  *   the first control step does not show ONNX Runtime's one-off initialisation peak.
  *
@@ -46,8 +50,9 @@ public:
   OnnxInference();
   ~OnnxInference() override;
 
-  /// @throws std::runtime_error when the model cannot be found/loaded or is not float32, or
-  ///         when the `warm_start` inference fails.
+  /// @throws std::runtime_error when the model cannot be found/loaded or is not float32,
+  ///         a `session_options.config_entries` entry is not `key=value` or is rejected by
+  ///         ONNX Runtime, or the `warm_start` inference fails.
   void configure(const PluginContext & ctx) override;
   const ModelInfo & model() const override {return model_;}
   bool run(const TensorMap & inputs, TensorMap & outputs) override;
