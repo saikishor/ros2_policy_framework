@@ -15,8 +15,6 @@
 #include "policy_framework/plugins/inference/onnx_inference.hpp"
 
 #include <onnxruntime_cxx_api.h>
-#include <onnxruntime_session_options_config_keys.h>
-#include <rapidjson/document.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -44,47 +42,26 @@ Ort::Env & ort_env()
   return env;
 }
 
-/// The session options of the `session_options` parameter, a JSON object.
-Ort::SessionOptions session_options(const std::string & json)
+/// The ONNX Runtime session options of the `session_options` parameters.
+/// @throws std::runtime_error when a config entry is not key=value.
+Ort::SessionOptions session_options(
+  const onnx_inference::Params::SessionOptions & params, const rclcpp::Logger & logger)
 {
-  rapidjson::Document config;
-  if (config.Parse(json.c_str()).HasParseError() || !config.IsObject()) {
-    throw std::runtime_error(fmt::format("session_options is not a JSON object: {}", json));
-  }
-  const auto is_cpus = [](const rapidjson::Value & value) {
-      return value.IsArray() &&
-             std::all_of(value.Begin(), value.End(), [](const auto & v) {return v.IsUint();});
-    };
-  int num_threads = 1;
-  std::string cpus;  // of each thread of ONNX Runtime, which counts them from 1: "1,4"
-  for (const auto & option : config.GetObject()) {
-    const std::string name = option.name.GetString();
-    const auto & value = option.value;
-    if (name == "num_threads" && value.IsInt() && value.GetInt() > 0) {
-      num_threads = value.GetInt();
-    } else if (name == "affinity" && is_cpus(value)) {
-      for (const auto & cpu : value.GetArray()) {
-        cpus += (cpus.empty() ? "" : ",") + std::to_string(cpu.GetUint() + 1);
-      }
-    } else {
-      throw std::runtime_error(fmt::format("session_options: unknown or invalid '{}'", name));
-    }
-  }
-
   Ort::SessionOptions options;
   options.SetInterOpNumThreads(1);
   // The first thread is the calling one: with a single thread the model runs entirely in it.
-  options.SetIntraOpNumThreads(num_threads);
-  if (!cpus.empty()) {
-    if (num_threads == 1) {
-      throw std::runtime_error("session_options: affinity needs num_threads above 1");
+  // Always set: unset, ONNX Runtime starts one thread per physical core.
+  options.SetIntraOpNumThreads(static_cast<int>(params.num_threads));
+  // Passed through as ONNX Runtime documents them, which also checks their values.
+  for (const auto & entry : params.config_entries) {
+    const auto eq = entry.find('=');
+    if (eq == 0 || eq == std::string::npos) {
+      throw std::runtime_error(
+              fmt::format("session_options.config_entries: '{}' is not key=value", entry));
     }
-    // The other threads are ONNX Runtime's: each may run on any of the CPUs.
-    std::string affinities = cpus;
-    for (int thread = 2; thread < num_threads; ++thread) {
-      affinities += ";" + cpus;
-    }
-    options.AddConfigEntry(kOrtSessionOptionsConfigIntraOpThreadAffinities, affinities.c_str());
+    options.AddConfigEntry(entry.substr(0, eq).c_str(), entry.substr(eq + 1).c_str());
+    // Logged, so that a misspelt key can be spotted.
+    RCLCPP_INFO(logger, "ONNX Runtime session config entry %s", entry.c_str());
   }
   return options;
 }
@@ -182,7 +159,7 @@ void OnnxInference::configure(const PluginContext & ctx)
   impl_ = std::make_unique<Impl>();
   auto & s = *impl_;
   s.session = std::make_unique<Ort::Session>(
-    ort_env(), model_path.c_str(), session_options(params.session_options));
+    ort_env(), model_path.c_str(), session_options(params.session_options, logger_));
 
   model_ = ModelInfo{};
   Ort::AllocatorWithDefaultOptions allocator;
