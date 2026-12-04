@@ -4,7 +4,7 @@
 # its sources feeds these entries.
 /**:
   ros__parameters:
-    safety_checks: [leg_encoders, leg_4_5_encoders, leg_actuators]
+    safety_checks: [leg_encoders, leg_4_5_encoders, leg_actuators, mock]
     # The absolute and the incremental encoder of every leg joint must agree.
     leg_encoders:
       type: policy_framework/EncoderMismatchCheck
