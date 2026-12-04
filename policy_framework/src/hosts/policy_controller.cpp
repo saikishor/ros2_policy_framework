@@ -108,6 +108,7 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
   }
   const double policy_rate = params.policy_rate;
   max_failed_reads_ = static_cast<unsigned int>(params.max_failed_reads);
+  check_on_activation_ = params.check_on_activation;
   if (params.async_inference && is_async()) {
     RCLCPP_ERROR(
       get_node()->get_logger(), "async_inference and is_async are exclusive: async_inference "
@@ -222,6 +223,7 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   std::vector<std::string> nan_states;
   for (const auto & si : state_interfaces_) {
     state_idx_.push_back(state.index(si.get_name()));
+    if (!check_on_activation_) {continue;}
     // The hardware has been read before controllers activate: a NaN now is a driver that never
     // writes it (e.g. a missing sensor), not data still to come. A locked interface is not
     // known yet: update() reads it.
@@ -263,6 +265,7 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   // Refusing is safer than reacting: a failed activation stops the switch of the command
   // interfaces (e.g. to effort), whereas a damp or safe reaction in effort mode lets the robot
   // fall. log and neutral_commands do not stop the policy, so they do not refuse.
+  if (!check_on_activation_) {return CallbackReturn::SUCCESS;}
   runner_->update_kinematics();
   if (const auto reaction = runner_->update_safety(0.0, now); reaction && is_stop(*reaction)) {
     RCLCPP_ERROR(
@@ -398,8 +401,11 @@ controller_interface::return_type PolicyController::update_items(
     // get_optional() fails only when the interface is locked by its writer (e.g. an
     // asynchronous hardware component): keep the previous value then, but not for long.
     if (const auto v = state_interfaces_[i].get_optional()) {
-      // A NaN goes through (on_activate() refused one at start): a sensor failing mid-run must
-      // fail the step, not leave the policy on its last value.
+      // A NaN before the first value (check_on_activation off, or an interface locked at
+      // activation) leaves the entry unreceived: the policy waits for it. After that a NaN goes
+      // through: a sensor failing mid-run must fail the step, not leave the policy on its last
+      // value.
+      if (std::isnan(*v) && !state.received(state_idx_[i])) {continue;}
       state.set(state_idx_[i], *v, now);
     } else {
       read_failed = true;

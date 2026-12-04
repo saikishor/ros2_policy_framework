@@ -394,6 +394,29 @@ TEST_F(PolicyControllerTest, RefusesToActivateWhileAStateInterfaceIsNaN)
   EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));  // following the policy
 }
 
+
+TEST_F(PolicyControllerTest, WithoutTheActivationCheckWaitsForAStateInterfaceThatIsNaN)
+{
+  with_reference_executor = false;
+  init({
+    {"check_on_activation", false},
+    {"executors", StringArray{"pd"}},
+    {"pd.type", "policy_framework/PdEffortExecutor"},
+    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+    {"pd.damping", std::vector<double>{0.0, 0.0}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign();
+  set_state("j1/position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", std::nan(""));
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j1/effort"), 0.0);  // holding, the policy waits
+
+  set_state("j3/position", 3.0);
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));  // following the policy
+}
 TEST_F(PolicyControllerTest, FailsWhenAStateInterfaceCannotBeReadForTooLong)
 {
   with_reference_executor = false;
@@ -620,6 +643,18 @@ TEST_F(ControllerSafetyTest, RefusesToActivateWhileACheckStopsThePolicy)
   EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));  // following the policy
 }
 
+
+TEST_F(ControllerSafetyTest, WithoutTheActivationCheckAFailingCheckReactsInTheFirstUpdate)
+{
+  init_checked("damp", {
+    {"check_on_activation", false}, {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign();
+  set_state("j1/velocity", 20.0);
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  EXPECT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("j1/effort"), -2.0 * 20.0);  // damping
+}
 TEST_F(ControllerSafetyTest, ACheckThatOnlyLogsDoesNotPreventActivation)
 {
   init_checked("log");

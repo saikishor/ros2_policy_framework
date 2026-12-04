@@ -13,6 +13,11 @@ policy_controller:
     read_only: true
     validation:
       gt_eq<>: [0]
+  check_on_activation:
+    type: bool
+    default_value: true
+    description: "Refuse activation (stay inactive) while a state interface reads NaN or a safety check whose reaction stops the policy already fails. false: activate, wait for a NaN state interface, and let the first update apply a failing check's reaction."
+    read_only: true
   async_inference:
     type: bool
     default_value: false
