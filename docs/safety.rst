@@ -94,8 +94,10 @@ Inputs that are missing or late
    * - Situation
      - What happens
    * - An input has never been received
-     - The policy step is skipped (*waiting for data*, logged once). Node: nothing is sent.
-       Controller: hold, or the last commands.
+     - The policy step is skipped (*waiting for data*). Node: nothing is sent. Controller:
+       hold, or the last commands. A warning names the missing inputs (for
+       ``MjlabPreprocessor``, the observation terms and extra model inputs not ready), on the
+       first waiting step and again every 5 s until the policy runs.
    * - A velocity command is old (``timeout``, measured on the receive time)
      - It is replaced by zero. The robot stops walking instead of following a command nobody
        is sending any more. The same applies before the first command arrives, so a policy
