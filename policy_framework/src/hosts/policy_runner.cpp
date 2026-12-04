@@ -652,7 +652,7 @@ void PolicyRunner::configure_kinematics(
   auto make = [&]() {
       KinematicsFeed feed;
       feed.model = std::make_shared<Kinematics>(
-        robot_description, params.joints, params.excluded_joints);
+        robot_description, params.joints, params.excluded_joints, params.use_mimic);
       const auto n = static_cast<Eigen::Index>(feed.model->joint_names().size());
       feed.q = Eigen::VectorXd::Zero(n);
       feed.v = Eigen::VectorXd::Zero(n);

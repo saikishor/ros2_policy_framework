@@ -57,13 +57,18 @@ public:
    * @param excluded_joints Joints locked at zero, every other movable joint is given to update()
    *        (e.g. to leave out a joint that is not revolute, continuous or prismatic). Only one of
    *        @p joints and @p excluded_joints may be non-empty.
+   * @param use_mimic Set the URDF mimic joints from the joint they mimic (multiplier and
+   *        offset) on update(): they are left out of joint_names(), locked with their joint (at
+   *        their offset), and cannot be selected in @p joints. A mimic joint of a mimic joint is
+   *        refused. False: a mimic joint is an ordinary, independent joint.
    * @throws std::invalid_argument when both @p joints and @p excluded_joints are non-empty.
-   * @throws std::runtime_error on an unparsable URDF, an unknown joint, or a selected joint
-   *         that is not revolute, continuous or prismatic.
+   * @throws std::runtime_error on an unparsable URDF, an unknown joint, a selected joint
+   *         that is not revolute, continuous or prismatic, a selected mimic joint, or a mimic
+   *         of an unknown or mimic joint.
    */
   explicit Kinematics(
     const std::string & robot_description, const std::vector<std::string> & joints = {},
-    const std::vector<std::string> & excluded_joints = {});
+    const std::vector<std::string> & excluded_joints = {}, bool use_mimic = false);
   ~Kinematics();
   Kinematics(const Kinematics &) = delete;
   Kinematics & operator=(const Kinematics &) = delete;

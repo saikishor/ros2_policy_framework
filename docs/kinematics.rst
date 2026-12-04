@@ -12,6 +12,7 @@ shared model.
      enabled: true
      joints: []           # empty: every movable joint not in excluded_joints
      excluded_joints: []  # joints locked at zero; not with joints
+     use_mimic: false     # true: mimic joints follow their joint
 
 What it is
 ----------
@@ -66,6 +67,12 @@ If only some joints have a state, either list them in ``joints`` or list the oth
 ``excluded_joints``, whichever is shorter; set one, not both. Joints left out are locked at
 zero: the links past them are placed as if the joint were at zero, so only exclude joints
 whose links no policy reads, or that really stay at zero.
+
+URDF mimic joints (a second gripper finger, for example) are ordinary joints by default, so
+the model waits for their own position and velocity. With ``use_mimic: true`` they follow the
+joint they mimic (``multiplier * joint + offset``) and need no state. A mimic joint is then
+locked together with its joint, at its offset, and cannot be listed in ``joints``: list the
+joint it mimics instead. A mimic of a mimic joint is refused.
 
 Who reads it
 ------------
@@ -124,3 +131,24 @@ Current limitations
 - No position or linear velocity of the base in the world. That needs a state estimator.
 - Joints must be revolute, continuous or prismatic. Lock the others by adding them to
   ``excluded_joints`` (or by leaving them out of ``joints``).
+- A mimic joint cannot mimic another mimic joint (with ``use_mimic: true``).
+
+Why mimic joints are not Pinocchio mimic joints
+-----------------------------------------------
+
+Pinocchio can model mimic joints itself (``buildModelFromXML(..., mimic = true)``): a mimic
+joint then has no coordinates of its own and reads those of the joint it mimics. That was the
+first implementation of ``use_mimic``, and it was dropped because of a limit of Pinocchio 4.0:
+its URDF parser refuses a mimic joint added before the joint it mimics, with *The parent joint
+of the mimic joint is not in the kinematic tree*, and sibling joints appear to be added in name
+order, not in the order of the file (renaming a mimic joint so that it sorts first is enough to
+trigger it). A gripper whose ``left_finger_joint`` mimics its ``right_finger_joint`` could not
+be loaded.
+
+Instead, Pinocchio parses mimic joints as ordinary joints, and ``Kinematics`` reads the mimic
+tags from the URDF (urdfdom) and sets each mimic joint from its joint on every update. When the
+parser accepts mimic joints in any order, the Pinocchio mimic joints can replace this. Two
+things to keep then: ``buildReducedModel`` needs a mimic joint locked together with its joint
+(it looks the joint up in the reduced model), and a mimic joint has ``nq = nv = 0``, so it must
+be skipped by the joint type check. The test
+``Kinematics.MimicJointNamedBeforeItsJointFollowsIt`` checks the ordering case.
