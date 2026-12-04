@@ -136,8 +136,9 @@ or, chaining into a pid_controller that closes the loop:
   update), and topic sources are read on those steps. Executors and the kinematics run on every
   update, e.g. a 1 kHz PD law with a 50 Hz policy.
 - **Async inference** (`async_inference: true`, recommended with a PD law): only the policy
-  step runs in its own real-time thread (`SCHED_FIFO` `inference_thread_priority`, below the
-  controller manager's 50; pinned to `inference_cpus` when set, e.g. the fast cores that the
+  step runs in its own real-time thread (`SCHED_FIFO`
+  `inference_async_parameters.thread_priority`, below the controller manager's 50; pinned to
+  `inference_async_parameters.cpu_affinity` when set, e.g. the fast cores that the
   hardware and the controller manager leave free). Each policy tick hands over a copy of the
   state and triggers the step without waiting; its commands apply from the first update after it finished, and a tick
   that finds the step still running, or the thread busy for an instant, is skipped with a
@@ -257,7 +258,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `state_interface_remap` | Controller: ROS-style `<entry>:=<interface>` remaps that read a state entry from another state interface instead of the one of the same name, e.g. `state_interface_remap: ["leg_left_1_joint/position:=leg_left_1_joint/absolute_position"]`: the observations, the executors (PD feedback), the safety position limits and the kinematics of that joint all use the absolute encoder. Only the listed entries are remapped. Rejected for an entry nothing reads from a state interface (likely a typo). For an `EncoderMismatchCheck` on a remapped joint, also remap `<joint>/incremental_position:=<joint>/position`, set the check's `position_interface: incremental_position` and list `<joint>/absolute_position` in `allowed_shared_state_interfaces`. Remaps do not chain (each entry reads the interface on its right-hand side, as in ROS) |
 | `allowed_shared_state_interfaces` | Controller: state interfaces accepted, with a warning naming the entries, although they feed several entries through `state_interface_remap` (default empty: any shared interface fails configuring). Per interface, so an accidental share elsewhere still fails; a listed interface that is not shared fails too. **For a listed interface, the configuration is the user's responsibility**: the controller cannot tell whether a safety check compares a value with itself. See [Shared state interfaces](docs/safety.rst) |
 | `max_failed_reads` | Controller: consecutive updates with an unreadable state interface that are tolerated (default 5) |
-| `async_inference`, `inference_thread_priority`, `inference_cpus` | Controller: policy step in its own thread (default false), its priority (default 40) and CPUs (default any) |
+| `async_inference`, `inference_async_parameters.thread_priority`, `inference_async_parameters.cpu_affinity` | Controller: policy step in its own thread (default false), its priority (default 40) and CPUs (default any); like ros2_control's `async_parameters` of `is_async`, under their own name |
 | `update_rate` | Node: policy rate in Hz (default 50) |
 | `autostart` | Node: configure and activate on startup (default true) |
 | `robot_description` | Node: URDF for the kinematics and `safety.joint_position_limits` (the controller uses the controller manager's) |

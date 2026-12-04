@@ -204,11 +204,14 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
     inference_ =
       std::make_unique<realtime_tools::AsyncFunctionHandler<PolicyPipeline::Status>>();
     realtime_tools::AsyncFunctionHandlerParams async_params;
-    async_params.thread_priority = static_cast<int>(params.inference_thread_priority);
-    async_params.cpu_affinity_cores.assign(
-      params.inference_cpus.begin(), params.inference_cpus.end());
-    async_params.logger = get_node()->get_logger();  // e.g. its SCHED_FIFO warning
+    // thread_priority and cpu_affinity, validated by the ParamListener above.
+    auto node = get_node();  // initialize() takes the pointer by non-const reference
+    async_params.initialize(node, "inference_async_parameters.");
+    // Fixed whatever else a node that declares parameters from overrides lets through: the
+    // step is triggered by update(), and the first trigger must not be waited for.
+    async_params.scheduling_policy = realtime_tools::AsyncSchedulingPolicy::SYNCHRONIZED;
     async_params.wait_until_initial_trigger = false;
+    async_params.logger = get_node()->get_logger();  // e.g. its SCHED_FIFO warning
     inference_->init(
       [this](const rclcpp::Time &, const rclcpp::Duration &) {
         return runner_->step(async_state_, async_commands_);
