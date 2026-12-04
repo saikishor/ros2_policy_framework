@@ -136,8 +136,9 @@ or, chaining into a pid_controller that closes the loop:
   update), and topic sources are read on those steps. Executors and the kinematics run on every
   update, e.g. a 1 kHz PD law with a 50 Hz policy.
 - **Async inference** (`async_inference: true`, recommended with a PD law): only the policy
-  step runs in its own real-time thread (`SCHED_FIFO` `inference_thread_priority`, below the
-  controller manager's 50; pinned to `inference_cpus` when set, e.g. the fast cores that the
+  step runs in its own real-time thread (`SCHED_FIFO`
+  `inference_async_parameters.thread_priority`, below the controller manager's 50; pinned to
+  `inference_async_parameters.cpu_affinity` when set, e.g. the fast cores that the
   hardware and the controller manager leave free). Each policy tick hands over a copy of the
   state and triggers the step without waiting; its commands apply from the first update after it finished, and a tick
   that finds the step still running, or the thread busy for an instant, is skipped with a
@@ -255,7 +256,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `policy_rate` | Controller: policy rate in Hz (default 0 = every update) |
 | `check_on_activation` | Controller: refuse activation while a state interface reads NaN or a safety check that stops the policy already fails (default `true`); `false` activates, waits for a NaN state interface and reacts to a failing check in the first update. See [Refused activation](docs/safety.rst) |
 | `max_failed_reads` | Controller: consecutive updates with an unreadable state interface that are tolerated (default 5) |
-| `async_inference`, `inference_thread_priority`, `inference_cpus` | Controller: policy step in its own thread (default false), its priority (default 40) and CPUs (default any) |
+| `async_inference`, `inference_async_parameters.thread_priority`, `inference_async_parameters.cpu_affinity` | Controller: policy step in its own thread (default false), its priority (default 40) and CPUs (default any); like ros2_control's `async_parameters` of `is_async`, under their own name |
 | `update_rate` | Node: policy rate in Hz (default 50) |
 | `autostart` | Node: configure and activate on startup (default true) |
 | `robot_description` | Node: URDF for the kinematics and `safety.joint_position_limits` (the controller uses the controller manager's) |
