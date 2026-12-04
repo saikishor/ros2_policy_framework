@@ -34,9 +34,7 @@ namespace policy_framework
  *   deterministic: the model runs entirely in the calling thread. With more, the others are
  *   ONNX Runtime's.
  * - `session_options.config_entries` (string array, default empty): ONNX Runtime session config
- *   entries as `key=value`, keys and values as ONNX Runtime documents them in
- *   onnxruntime_session_options_config_keys.h, e.g. `session.intra_op_thread_affinities=4`
- *   (CPUs counted from 1, one `;`-separated entry per thread of ONNX Runtime).
+ *   entries as `key=value` (see the parameter description).
  * - `warm_start` (bool, default false): run the model once on zeroed inputs in configure(), so
  *   the first control step does not show ONNX Runtime's one-off initialisation peak.
  *

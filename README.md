@@ -138,12 +138,12 @@ or, chaining into a pid_controller that closes the loop:
 - **Async inference** (`async_inference: true`, recommended with a PD law): only the policy
   step runs in its own real-time thread (`SCHED_FIFO`
   `inference_async_parameters.thread_priority`, below the controller manager's 50; pinned to
-  `inference_async_parameters.cpu_affinity` when set, e.g. the fast cores that the
-  hardware and the controller manager leave free). Each policy tick hands over a copy of the
-  state and triggers the step without waiting; its commands apply from the first update after it finished, and a tick
-  that finds the step still running, or the thread busy for an instant, is skipped with a
-  warning. Without real-time permissions
-  the thread uses the default scheduler.
+  `inference_async_parameters.cpu_affinity` when set, e.g. the fast cores that the hardware
+  and the controller manager leave free). Each policy tick hands over a copy of the state and
+  triggers the step without waiting; its commands apply from the first update after it
+  finished, and a tick that finds the step still running, or the thread busy for an instant,
+  is skipped with a warning. Without real-time permissions the thread uses the default
+  scheduler.
 - **is_async**: the standard ros2_control option moves the whole `update()` to its own thread.
   Suits a reference executor, not a PD law. Exclusive with `async_inference`.
 - **Safety**:
@@ -258,7 +258,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `state_interface_remap` | Controller: ROS-style `<entry>:=<interface>` remaps that read a state entry from another state interface instead of the one of the same name, e.g. `state_interface_remap: ["leg_left_1_joint/position:=leg_left_1_joint/absolute_position"]`: the observations, the executors (PD feedback), the safety position limits and the kinematics of that joint all use the absolute encoder. Only the listed entries are remapped. Rejected for an entry nothing reads from a state interface (likely a typo). For an `EncoderMismatchCheck` on a remapped joint, also remap `<joint>/incremental_position:=<joint>/position`, set the check's `position_interface: incremental_position` and list `<joint>/absolute_position` in `allowed_shared_state_interfaces`. Remaps do not chain (each entry reads the interface on its right-hand side, as in ROS) |
 | `allowed_shared_state_interfaces` | Controller: state interfaces accepted, with a warning naming the entries, although they feed several entries through `state_interface_remap` (default empty: any shared interface fails configuring). Per interface, so an accidental share elsewhere still fails; a listed interface that is not shared fails too. **For a listed interface, the configuration is the user's responsibility**: the controller cannot tell whether a safety check compares a value with itself. See [Shared state interfaces](docs/safety.rst) |
 | `max_failed_reads` | Controller: consecutive updates with an unreadable state interface that are tolerated (default 5) |
-| `async_inference`, `inference_async_parameters.thread_priority`, `inference_async_parameters.cpu_affinity` | Controller: policy step in its own thread (default false), its priority (default 40) and CPUs (default any); like ros2_control's `async_parameters` of `is_async`, under their own name |
+| `async_inference`, `inference_async_parameters.thread_priority`, `inference_async_parameters.cpu_affinity` | Controller: policy step in its own thread (default false), its priority (default 40) and CPUs (default any) |
 | `update_rate` | Node: policy rate in Hz (default 50) |
 | `autostart` | Node: configure and activate on startup (default true) |
 | `robot_description` | Node: URDF for the kinematics and `safety.joint_position_limits` (the controller uses the controller manager's) |
@@ -411,7 +411,7 @@ being driven blind.
 
 | Plugin | Type | Parameters (under `<name>.`) |
 |--------|------|------------------------------|
-| `policy_framework/OnnxInference` | Inference | `model_path` (file, or directory: its first `.onnx` by name), `session_options.num_threads` (1: the calling thread alone; more: plus threads of ONNX Runtime), `session_options.config_entries` (empty; ONNX Runtime [session config entries](https://github.com/microsoft/onnxruntime/blob/main/include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h) as `key=value`, e.g. `session.intra_op_thread_affinities=4` for CPU 3: ONNX Runtime counts CPUs from 1, one `;`-separated entry per thread of its own), `warm_start` (false: run once on zeroed inputs at configure so the first step has no initialisation peak); float32 tensors, dynamic dimensions fixed to 1 |
+| `policy_framework/OnnxInference` | Inference | `model_path` (file, or directory: its first `.onnx` by name), `session_options.num_threads` (1: the calling thread alone; more: plus threads of ONNX Runtime), `session_options.config_entries` (empty; ONNX Runtime [session config entries](https://github.com/microsoft/onnxruntime/blob/main/include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h) as `key=value`), `warm_start` (false: run once on zeroed inputs at configure so the first step has no initialisation peak); float32 tensors, dynamic dimensions fixed to 1 |
 | `policy_framework/JointStateSource` | InputSource | `topic`, `joints` (empty = any) → `<joint>/position\|velocity\|effort` |
 | `policy_framework/ImuSource` | InputSource | `topic`, `sensor_name` (source name) → `<sensor>/orientation.*`, `angular_velocity.*`, `linear_acceleration.*` |
 | `policy_framework/TwistSource` | InputSource | `topic`, `timeout` (1.0 s, above zero; on the receive time) → `<name>/linear.*`, `angular.*`, stamped now; zero when absent, stale or gated (`safety_entry`, `neutral_commands`) |
