@@ -30,3 +30,10 @@ policy_controller:
     read_only: true
     validation:
       bounds<>: [0, 99]
+  state_interface_remap:
+    type: string_array
+    default_value: []
+    description: "<entry>=<interface> pairs: read the state entry <entry> from the state interface <interface> instead of the interface of the same name, e.g. j1/position=j1/absolute_position so that the observations, the executors (e.g. the PD feedback), the safety checks and the kinematics all use the absolute encoder."
+    read_only: true
+    validation:
+      unique<>: null

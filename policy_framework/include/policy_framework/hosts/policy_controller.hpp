@@ -44,6 +44,13 @@ namespace policy_framework
  * second model, computed in the inference thread from the state snapshot of their step, so
  * that the frames they read always belong to the joint state they read.
  *
+ * `state_interface_remap` (`<entry>=<interface>` strings) reads a state entry from another
+ * state interface, e.g. `j1/position=j1/absolute_position`: every reader of `j1/position`
+ * (observations, executors, safety checks, kinematics) then gets the absolute encoder. Throws
+ * from configure() on a malformed pair, an entry not read from a state interface, or two
+ * entries read from one interface (e.g. an EncoderMismatchCheck on a remapped joint, which
+ * would compare the absolute encoder with itself).
+ *
  * Outputs: `executors` are InterfaceExecutor plugins (each needs `<name>.type`) that turn the
  * commands into command interface values, e.g. policy_framework/PdEffortExecutor (PD law into
  * efforts) or policy_framework/ReferenceInterfaceExecutor (chain into a pid_controller). Topic
@@ -189,7 +196,8 @@ private:
   DataStore async_commands_;  ///< Inference thread's commands, copied out when it finished.
   bool inference_pending_ = false;  ///< Triggered, and its result not applied yet.
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
-  std::vector<std::string> state_names_;
+  std::vector<std::string> state_names_;            ///< State entries read from interfaces.
+  std::vector<std::string> state_interface_names_;  ///< Same order: after state_interface_remap.
   std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.
   // Filled on activation.
   std::vector<size_t> state_idx_;           ///< Store index of each loaned state interface.
