@@ -1,11 +1,18 @@
 encoder_mismatch_check:
   joints:
     type: string_array
-    description: "Joints whose state entries <joint>/absolute_position and <joint>/position are compared."
+    description: "Joints whose state entries <joint>/absolute_position and <joint>/<position_interface> are compared."
     read_only: true
     validation:
       not_empty<>: null
       unique<>: null
+  position_interface:
+    type: string
+    default_value: "position"
+    description: "Entry <joint>/<position_interface> compared with <joint>/absolute_position, e.g. incremental_position when the controller's state_interface_remap reads <joint>/position from the absolute encoder and <joint>/incremental_position from the position interface."
+    read_only: true
+    validation:
+      not_empty<>: null
   tolerance:
     type: double
     default_value: 0.0

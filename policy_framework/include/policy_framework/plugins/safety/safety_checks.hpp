@@ -105,11 +105,15 @@ private:
 
 /**
  * @brief SafetyCheck that fails when the two position measurements of a joint disagree: the
- *        state entries `<joint>/absolute_position` and `<joint>/position` differ more than
- *        `tolerance`, e.g. a slipping incremental encoder or a wrong homing.
+ *        state entries `<joint>/absolute_position` and `<joint>/<position_interface>` differ
+ *        more than `tolerance`, e.g. a slipping incremental encoder or a wrong homing.
  *
  * Parameters (under `<name>.`):
  * - `joints` (string array): the compared joints
+ * - `position_interface` (string, default `position`): the entry compared with the absolute
+ *   one; e.g. `incremental_position` when the controller's `state_interface_remap` reads
+ *   `<joint>/position` from the absolute encoder and `<joint>/incremental_position` from the
+ *   position interface, so that the check still sees the incremental encoder
  * - `tolerance` (double, required, > 0): largest allowed difference
  * - `persist` (bool, default false): once failed, keep failing until reset() (see
  *   SafetyCheck::reset()), even when the positions agree again. Only changes something for

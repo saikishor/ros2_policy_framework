@@ -155,6 +155,35 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
         command_names_.push_back(name);
       }
     }
+    state_interface_names_ = state_names_;
+    // A map keyed by entry names, which contain '/': generate_parameter_library cannot declare
+    // it, so it is read from the overrides (the controller's parameter file).
+    const std::string prefix = "state_interface_remap.";
+    for (const auto & [name, value] :
+      get_node()->get_node_parameters_interface()->get_parameter_overrides())
+    {
+      if (name.rfind(prefix, 0) != 0) {continue;}
+      const auto entry = name.substr(prefix.size());
+      const auto it = std::find(state_names_.begin(), state_names_.end(), entry);
+      if (value.get_type() != rclcpp::ParameterType::PARAMETER_STRING ||
+        value.get<std::string>().empty() || it == state_names_.end())
+      {
+        throw std::runtime_error(
+                fmt::format(
+                  "state_interface_remap.{}: needs a state entry read from a state interface "
+                  "and a non-empty state interface name", entry));
+      }
+      state_interface_names_[static_cast<size_t>(it - state_names_.begin())] =
+        value.get<std::string>();
+    }
+    claimed_state_interfaces_.clear();
+    for (const auto & name : state_interface_names_) {
+      if (std::find(claimed_state_interfaces_.begin(), claimed_state_interfaces_.end(), name) ==
+        claimed_state_interfaces_.end())
+      {
+        claimed_state_interfaces_.push_back(name);
+      }
+    }
     // Refused now rather than discovered during a fall.
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {
@@ -192,7 +221,7 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
   }
   RCLCPP_INFO(
     get_node()->get_logger(), "Claiming %zu state and %zu command interfaces; policy step "
-    "every %u update(s)", state_names_.size(), command_names_.size(), decimation_);
+    "every %u update(s)", claimed_state_interfaces_.size(), command_names_.size(), decimation_);
   return CallbackReturn::SUCCESS;
 }
 
@@ -208,10 +237,11 @@ PolicyController::command_interface_configuration() const
 controller_interface::InterfaceConfiguration
 PolicyController::state_interface_configuration() const
 {
-  if (state_names_.empty()) {
+  if (claimed_state_interfaces_.empty()) {
     return {controller_interface::interface_configuration_type::NONE, {}};
   }
-  return {controller_interface::interface_configuration_type::INDIVIDUAL, state_names_};
+  return {controller_interface::interface_configuration_type::INDIVIDUAL,
+    claimed_state_interfaces_};
 }
 
 PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_lifecycle::State &)
@@ -222,14 +252,19 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   auto & state = runner_->state();
   std::vector<std::string> nan_states;
   for (const auto & si : state_interfaces_) {
-    state_idx_.push_back(state.index(si.get_name()));
+    state_idx_.emplace_back();
+    for (size_t k = 0; k < state_interface_names_.size(); ++k) {
+      if (state_interface_names_[k] == si.get_name()) {
+        state_idx_.back().push_back(state.index(state_names_[k]));
+      }
+    }
     if (!check_on_activation_) {continue;}
     // The hardware has been read before controllers activate: a NaN now is a driver that never
     // writes it (e.g. a missing sensor), not data still to come. A locked interface is not
     // known yet: update() reads it.
     if (const auto v = si.get_optional()) {
       if (std::isnan(*v)) {nan_states.push_back(si.get_name());}
-      state.set(state_idx_.back(), *v, now);  // for the safety checks below
+      for (const auto idx : state_idx_.back()) {state.set(idx, *v, now);}  // for the checks below
     }
   }
   if (!nan_states.empty()) {
@@ -405,8 +440,10 @@ controller_interface::return_type PolicyController::update_items(
       // activation) leaves the entry unreceived: the policy waits for it. After that a NaN goes
       // through: a sensor failing mid-run must fail the step, not leave the policy on its last
       // value.
-      if (std::isnan(*v) && !state.received(state_idx_[i])) {continue;}
-      state.set(state_idx_[i], *v, now);
+      for (const auto idx : state_idx_[i]) {
+        if (std::isnan(*v) && !state.received(idx)) {continue;}
+        state.set(idx, *v, now);
+      }
     } else {
       read_failed = true;
     }

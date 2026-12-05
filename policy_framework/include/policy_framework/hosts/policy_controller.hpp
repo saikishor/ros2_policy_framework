@@ -44,6 +44,15 @@ namespace policy_framework
  * second model, computed in the inference thread from the state snapshot of their step, so
  * that the frames they read always belong to the joint state they read.
  *
+ * `state_interface_remap` (map of state entry to state interface, read from the parameter
+ * overrides) reads a state entry from another state interface, e.g.
+ * `state_interface_remap: {j1/position: j1/absolute_position}`: every reader of `j1/position`
+ * (observations, executors, safety checks, kinematics) then gets the absolute encoder. One
+ * interface may feed several entries (claimed once). For an EncoderMismatchCheck on such a
+ * joint, also remap `j1/incremental_position: j1/position` and set the check's
+ * `position_interface: incremental_position`. Throws from configure() on an empty or
+ * non-string interface, or an entry not read from a state interface.
+ *
  * Outputs: `executors` are InterfaceExecutor plugins (each needs `<name>.type`) that turn the
  * commands into command interface values, e.g. policy_framework/PdEffortExecutor (PD law into
  * efforts) or policy_framework/ReferenceInterfaceExecutor (chain into a pid_controller). Topic
@@ -189,10 +198,14 @@ private:
   DataStore async_commands_;  ///< Inference thread's commands, copied out when it finished.
   bool inference_pending_ = false;  ///< Triggered, and its result not applied yet.
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
-  std::vector<std::string> state_names_;
+  std::vector<std::string> state_names_;            ///< State entries read from interfaces.
+  std::vector<std::string> state_interface_names_;  ///< Same order: after state_interface_remap.
+  std::vector<std::string> claimed_state_interfaces_;  ///< state_interface_names_, no repeats.
   std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.
   // Filled on activation.
-  std::vector<size_t> state_idx_;           ///< Store index of each loaned state interface.
+  /// Store indices of the entries each loaned state interface feeds (several with
+  /// state_interface_remap, e.g. j1/position and j1/absolute_position from the absolute encoder).
+  std::vector<std::vector<size_t>> state_idx_;
   std::vector<std::vector<double>> values_;           ///< Per executor, one per interface.
   std::vector<std::vector<size_t>> loaned_command_;   ///< Per executor, loaned interface index.
   bool policy_ready_ = false;  ///< The policy produced commands since activation.

@@ -102,7 +102,12 @@ in the control loop.
   the same name. Inputs can therefore all be state interfaces, all be topics, or a mix (for
   example joints and IMU from interfaces, the velocity command from a topic). Activation fails
   while a state interface reads NaN (its driver does not write it; ``check_on_activation``,
-  default on); after that, a NaN goes through and fails the step.
+  default on); after that, a NaN goes through and fails the step. ``state_interface_remap``
+  reads an entry from another interface: with
+  ``state_interface_remap: {leg_left_1_joint/position: leg_left_1_joint/absolute_position}``
+  every reader of
+  ``leg_left_1_joint/position`` (observations, PD feedback, safety limits, kinematics) gets the
+  absolute encoder.
 - **Outputs.** *Interface executors* turn the commands into command interface values. They
   can compute: ``PdEffortExecutor`` runs a joint PD law and writes efforts, so no other
   controller is needed. ``ReferenceInterfaceExecutor`` only copies references into the

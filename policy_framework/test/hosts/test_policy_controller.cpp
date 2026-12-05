@@ -202,6 +202,68 @@ TEST_F(PolicyControllerTest, InputsProvidedByTopicSourcesAreNotClaimed)
     (StringArray{"j1/position", "j2/position"}));
 }
 
+TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
+{
+  init({{"state_interface_remap.j1/position", "j1/absolute_position"}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_EQ(
+    controller.state_interface_configuration().names,
+    (StringArray{"j1/absolute_position", "j2/position", "j3/position"}));
+  assign();
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  set_state("j1/absolute_position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  // As in UpdateRunsPolicyFromStateToCommandInterfaces: j1/position is the absolute value.
+  EXPECT_DOUBLE_EQ(command("pid/j1/position"), 4.5);
+  EXPECT_DOUBLE_EQ(command("pid/j2/position"), 6.5);
+}
+
+TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
+{
+  for (const auto & [entry, interface] : std::vector<std::pair<std::string, std::string>>{
+      {"j1/position", ""},                     // no interface
+      {"j9/position", "j9/absolute_position"}})  // not a state entry
+  {
+    init({{"state_interface_remap." + entry, interface}});
+    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << entry;
+    controller.get_node()->shutdown();
+  }
+}
+
+TEST_F(PolicyControllerTest, AStateInterfaceCanFeedSeveralEntries)
+{
+  // j1/position and j1/absolute_position both read the absolute encoder; the encoder check
+  // compares it with the incremental one, read as j1/incremental_position.
+  init({
+    {"state_interface_remap.j1/position", "j1/absolute_position"},
+    {"state_interface_remap.j1/incremental_position", "j1/position"},
+    {"safety_checks", StringArray{"homing"}},
+    {"homing.type", "policy_framework/EncoderMismatchCheck"},
+    {"homing.joints", StringArray{"j1"}},
+    {"homing.position_interface", "incremental_position"},
+    {"homing.tolerance", 0.1},
+    {"homing.on_fault", "error"}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  auto names = controller.state_interface_configuration().names;
+  std::sort(names.begin(), names.end());
+  EXPECT_EQ(
+    names, (StringArray{"j1/absolute_position", "j1/position", "j2/position", "j3/position"}));
+  assign();
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  set_state("j1/absolute_position", 1.0);
+  set_state("j1/position", 1.05);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command("pid/j1/position"), 4.5);  // the policy saw j1 at 1.0
+
+  set_state("j1/position", 1.5);  // the incremental encoder slipped
+  EXPECT_EQ(update(), controller_interface::return_type::ERROR);
+}
+
 TEST_F(PolicyControllerTest, UpdateRunsPolicyFromStateToCommandInterfaces)
 {
   init();
