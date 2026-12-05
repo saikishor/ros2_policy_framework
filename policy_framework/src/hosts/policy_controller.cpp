@@ -176,14 +176,6 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       state_interface_names_[static_cast<size_t>(it - state_names_.begin())] =
         value.get<std::string>();
     }
-    claimed_state_interfaces_.clear();
-    for (const auto & name : state_interface_names_) {
-      if (std::find(claimed_state_interfaces_.begin(), claimed_state_interfaces_.end(), name) ==
-        claimed_state_interfaces_.end())
-      {
-        claimed_state_interfaces_.push_back(name);
-      }
-    }
     // Refused now rather than discovered during a fall.
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {
@@ -221,7 +213,7 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
   }
   RCLCPP_INFO(
     get_node()->get_logger(), "Claiming %zu state and %zu command interfaces; policy step "
-    "every %u update(s)", claimed_state_interfaces_.size(), command_names_.size(), decimation_);
+    "every %u update(s)", state_interface_configuration().names.size(), command_names_.size(), decimation_);
   return CallbackReturn::SUCCESS;
 }
 
@@ -237,11 +229,15 @@ PolicyController::command_interface_configuration() const
 controller_interface::InterfaceConfiguration
 PolicyController::state_interface_configuration() const
 {
-  if (claimed_state_interfaces_.empty()) {
+  // An interface feeding several entries (state_interface_remap) is claimed once.
+  std::vector<std::string> names;
+  for (const auto & name : state_interface_names_) {
+    if (std::find(names.begin(), names.end(), name) == names.end()) {names.push_back(name);}
+  }
+  if (names.empty()) {
     return {controller_interface::interface_configuration_type::NONE, {}};
   }
-  return {controller_interface::interface_configuration_type::INDIVIDUAL,
-    claimed_state_interfaces_};
+  return {controller_interface::interface_configuration_type::INDIVIDUAL, names};
 }
 
 PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_lifecycle::State &)
@@ -440,8 +436,9 @@ controller_interface::return_type PolicyController::update_items(
       // activation) leaves the entry unreceived: the policy waits for it. After that a NaN goes
       // through: a sensor failing mid-run must fail the step, not leave the policy on its last
       // value.
+      const bool nan = std::isnan(*v);
       for (const auto idx : state_idx_[i]) {
-        if (std::isnan(*v) && !state.received(idx)) {continue;}
+        if (nan && !state.received(idx)) {continue;}
         state.set(idx, *v, now);
       }
     } else {
