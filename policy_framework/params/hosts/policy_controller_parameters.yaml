@@ -30,3 +30,10 @@ policy_controller:
     read_only: true
     validation:
       bounds<>: [0, 99]
+  state_interface_remap:
+    type: string_array
+    default_value: []
+    description: "<entry>:=<interface> remaps, as in ROS: read the state entry <entry> from the state interface <interface> instead of the one of the same name, e.g. arm_1_joint/position:=arm_1_joint/absolute_position. Only the listed entries are remapped; one interface may feed several entries."
+    read_only: true
+    validation:
+      unique<>: null
