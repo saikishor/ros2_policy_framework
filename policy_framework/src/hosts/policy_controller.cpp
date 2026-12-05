@@ -155,6 +155,31 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
         command_names_.push_back(name);
       }
     }
+    state_interface_names_ = state_names_;
+    for (const auto & remap : params.state_interface_remap) {
+      const auto eq = remap.find('=');
+      const auto entry = remap.substr(0, eq);
+      const auto it = std::find(state_names_.begin(), state_names_.end(), entry);
+      if (eq == std::string::npos || eq + 1 == remap.size() || it == state_names_.end()) {
+        throw std::runtime_error(
+                fmt::format(
+                  "state_interface_remap '{}' is not <entry>=<interface> with an entry read from "
+                  "a state interface", remap));
+      }
+      state_interface_names_[static_cast<size_t>(it - state_names_.begin())] = remap.substr(eq + 1);
+    }
+    // Two entries from one interface: the store index of a loaned interface would be ambiguous.
+    for (size_t i = 0; i < state_interface_names_.size(); ++i) {
+      if (std::count(
+          state_interface_names_.begin(), state_interface_names_.end(),
+          state_interface_names_[i]) > 1)
+      {
+        throw std::runtime_error(
+                fmt::format(
+                  "State interface '{}' would be read by two state entries; see "
+                  "state_interface_remap", state_interface_names_[i]));
+      }
+    }
     // Refused now rather than discovered during a fall.
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {
@@ -208,10 +233,10 @@ PolicyController::command_interface_configuration() const
 controller_interface::InterfaceConfiguration
 PolicyController::state_interface_configuration() const
 {
-  if (state_names_.empty()) {
+  if (state_interface_names_.empty()) {
     return {controller_interface::interface_configuration_type::NONE, {}};
   }
-  return {controller_interface::interface_configuration_type::INDIVIDUAL, state_names_};
+  return {controller_interface::interface_configuration_type::INDIVIDUAL, state_interface_names_};
 }
 
 PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_lifecycle::State &)
@@ -222,7 +247,10 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   auto & state = runner_->state();
   std::vector<std::string> nan_states;
   for (const auto & si : state_interfaces_) {
-    state_idx_.push_back(state.index(si.get_name()));
+    const auto k = static_cast<size_t>(
+      std::find(state_interface_names_.begin(), state_interface_names_.end(), si.get_name()) -
+      state_interface_names_.begin());
+    state_idx_.push_back(state.index(state_names_[k]));
     if (!check_on_activation_) {continue;}
     // The hardware has been read before controllers activate: a NaN now is a driver that never
     // writes it (e.g. a missing sensor), not data still to come. A locked interface is not

@@ -202,6 +202,39 @@ TEST_F(PolicyControllerTest, InputsProvidedByTopicSourcesAreNotClaimed)
     (StringArray{"j1/position", "j2/position"}));
 }
 
+TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
+{
+  init({{"state_interface_remap", StringArray{"j1/position=j1/absolute_position"}}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_EQ(
+    controller.state_interface_configuration().names,
+    (StringArray{"j1/absolute_position", "j2/position", "j3/position"}));
+  assign();
+  ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  set_state("j1/absolute_position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+
+  ASSERT_EQ(update(), controller_interface::return_type::OK);
+  // As in UpdateRunsPolicyFromStateToCommandInterfaces: j1/position is the absolute value.
+  EXPECT_DOUBLE_EQ(command("pid/j1/position"), 4.5);
+  EXPECT_DOUBLE_EQ(command("pid/j2/position"), 6.5);
+}
+
+TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
+{
+  for (const auto & remap : {
+      "j1/position",                       // no '='
+      "j1/position=",                      // no interface
+      "j9/position=j9/absolute_position",  // not a state entry
+      "j1/position=j2/position"})          // the interface of another entry
+  {
+    init({{"state_interface_remap", StringArray{remap}}});
+    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << remap;
+    controller.get_node()->shutdown();
+  }
+}
+
 TEST_F(PolicyControllerTest, UpdateRunsPolicyFromStateToCommandInterfaces)
 {
   init();
