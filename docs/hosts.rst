@@ -104,7 +104,7 @@ in the control loop.
   while a state interface reads NaN (its driver does not write it; ``check_on_activation``,
   default on); after that, a NaN goes through and fails the step. ``state_interface_remap``
   reads an entry from another interface: with
-  ``state_interface_remap: {leg_left_1_joint/position: leg_left_1_joint/absolute_position}``
+  ``state_interface_remap: ["leg_left_1_joint/position:=leg_left_1_joint/absolute_position"]``
   every reader of
   ``leg_left_1_joint/position`` (observations, PD feedback, safety limits, kinematics) gets the
   absolute encoder.
