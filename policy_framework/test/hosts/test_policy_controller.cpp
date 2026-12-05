@@ -204,7 +204,7 @@ TEST_F(PolicyControllerTest, InputsProvidedByTopicSourcesAreNotClaimed)
 
 TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
 {
-  init({{"state_interface_remap.j1/position", "j1/absolute_position"}});
+  init({{"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   EXPECT_EQ(
     controller.state_interface_configuration().names,
@@ -223,12 +223,14 @@ TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
 
 TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
 {
-  for (const auto & [entry, interface] : std::vector<std::pair<std::string, std::string>>{
-      {"j1/position", ""},                     // no interface
-      {"j9/position", "j9/absolute_position"}})  // not a state entry
+  for (const auto * remap : {
+      "j1/position=j1/absolute_position",     // not ':='
+      "j1/position:=",                        // no interface
+      ":=j1/absolute_position",               // no entry
+      "j9/position:=j9/absolute_position"})   // not a state entry
   {
-    init({{"state_interface_remap." + entry, interface}});
-    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << entry;
+    init({{"state_interface_remap", StringArray{remap}}});
+    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << remap;
     controller.get_node()->shutdown();
   }
 }
@@ -238,8 +240,8 @@ TEST_F(PolicyControllerTest, AStateInterfaceCanFeedSeveralEntries)
   // j1/position and j1/absolute_position both read the absolute encoder; the encoder check
   // compares it with the incremental one, read as j1/incremental_position.
   init({
-    {"state_interface_remap.j1/position", "j1/absolute_position"},
-    {"state_interface_remap.j1/incremental_position", "j1/position"},
+    {"state_interface_remap", StringArray{
+        "j1/position:=j1/absolute_position", "j1/incremental_position:=j1/position"}},
     {"safety_checks", StringArray{"homing"}},
     {"homing.type", "policy_framework/EncoderMismatchCheck"},
     {"homing.joints", StringArray{"j1"}},
