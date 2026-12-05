@@ -165,7 +165,9 @@ void EncoderMismatchCheck::configure(
   persisted_reason_.clear();
   joints_.clear();
   for (const auto & joint : params.joints) {
-    joints_.push_back({state.add(joint + "/absolute_position"), state.add(joint + "/position")});
+    joints_.push_back(
+      {state.add(joint + "/absolute_position"),
+        state.add(joint + "/" + params.position_interface)});
   }
 }
 
