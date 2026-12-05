@@ -204,7 +204,7 @@ keeps it failing. Do not use it on values that wrap, such as the position of a c
      position: {max_delta: 0.2}
 
 ``EncoderMismatchCheck`` fails when the ``<joint>/absolute_position`` and ``<joint>/position``
-of a joint differ more than ``tolerance``, for example a slipping incremental encoder or a
+(or ``<joint>/<position_interface>``) of a joint differ more than ``tolerance``, for example a slipping incremental encoder or a
 wrong homing, or when one of them is not finite. A joint is checked once both were received.
 With ``neutral_commands``, the only reaction that acts and still recovers by itself, the robot gets the
 operator's commands back once the positions agree again; ``persist: true`` keeps the check
@@ -221,9 +221,21 @@ report a fault long after its cause is gone. The reason names the joint and both
      tolerance: 0.05
      persist: true   # never recover by itself
 
-A joint whose ``position`` is read from ``absolute_position`` with the controller's
-``state_interface_remap`` cannot have this check: both entries would read the same interface,
-and the controller refuses the configuration.
+When the controller's ``state_interface_remap`` reads ``<joint>/position`` from the absolute
+encoder, the check would compare the absolute encoder with itself. Give the incremental encoder
+its own entry and point the check at it:
+
+.. code-block:: yaml
+
+   state_interface_remap:
+     leg_left_1_joint/position: leg_left_1_joint/absolute_position
+     leg_left_1_joint/incremental_position: leg_left_1_joint/position
+   homing:
+     type: policy_framework/EncoderMismatchCheck
+     on_fault: neutral_commands
+     joints: [leg_left_1_joint]
+     position_interface: incremental_position
+     tolerance: 0.05
 
 ``StateValueCheck`` fails while an entry has one of the ``<interface>.fault_values`` (compared
 after rounding to the nearest integer), or is not finite: codes whose faulty values are not at
