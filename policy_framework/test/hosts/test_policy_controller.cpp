@@ -204,7 +204,7 @@ TEST_F(PolicyControllerTest, InputsProvidedByTopicSourcesAreNotClaimed)
 
 TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
 {
-  init({{"state_interface_remap", StringArray{"j1/position=j1/absolute_position"}}});
+  init({{"state_interface_remap.j1/position", "j1/absolute_position"}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   EXPECT_EQ(
     controller.state_interface_configuration().names,
@@ -223,14 +223,13 @@ TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
 
 TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
 {
-  for (const auto & remap : {
-      "j1/position",                       // no '='
-      "j1/position=",                      // no interface
-      "j9/position=j9/absolute_position",  // not a state entry
-      "j1/position=j2/position"})          // the interface of another entry
+  for (const auto & [entry, interface] : std::vector<std::pair<std::string, std::string>>{
+      {"j1/position", ""},                     // no interface
+      {"j9/position", "j9/absolute_position"},  // not a state entry
+      {"j1/position", "j2/position"}})         // the interface of another entry
   {
-    init({{"state_interface_remap", StringArray{remap}}});
-    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << remap;
+    init({{"state_interface_remap." + entry, interface}});
+    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << entry;
     controller.get_node()->shutdown();
   }
 }

@@ -156,17 +156,25 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       }
     }
     state_interface_names_ = state_names_;
-    for (const auto & remap : params.state_interface_remap) {
-      const auto eq = remap.find('=');
-      const auto entry = remap.substr(0, eq);
+    // A map keyed by entry names, which contain '/': generate_parameter_library cannot declare
+    // it, so it is read from the overrides (the controller's parameter file).
+    const std::string prefix = "state_interface_remap.";
+    for (const auto & [name, value] :
+      get_node()->get_node_parameters_interface()->get_parameter_overrides())
+    {
+      if (name.rfind(prefix, 0) != 0) {continue;}
+      const auto entry = name.substr(prefix.size());
       const auto it = std::find(state_names_.begin(), state_names_.end(), entry);
-      if (eq == std::string::npos || eq + 1 == remap.size() || it == state_names_.end()) {
+      if (value.get_type() != rclcpp::ParameterType::PARAMETER_STRING ||
+        value.get<std::string>().empty() || it == state_names_.end())
+      {
         throw std::runtime_error(
                 fmt::format(
-                  "state_interface_remap '{}' is not <entry>=<interface> with an entry read from "
-                  "a state interface", remap));
+                  "state_interface_remap.{}: needs a state entry read from a state interface "
+                  "and a non-empty state interface name", entry));
       }
-      state_interface_names_[static_cast<size_t>(it - state_names_.begin())] = remap.substr(eq + 1);
+      state_interface_names_[static_cast<size_t>(it - state_names_.begin())] =
+        value.get<std::string>();
     }
     // Two entries from one interface: the store index of a loaned interface would be ambiguous.
     for (size_t i = 0; i < state_interface_names_.size(); ++i) {

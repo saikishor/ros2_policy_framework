@@ -44,10 +44,11 @@ namespace policy_framework
  * second model, computed in the inference thread from the state snapshot of their step, so
  * that the frames they read always belong to the joint state they read.
  *
- * `state_interface_remap` (`<entry>=<interface>` strings) reads a state entry from another
- * state interface, e.g. `j1/position=j1/absolute_position`: every reader of `j1/position`
+ * `state_interface_remap` (map of state entry to state interface, read from the parameter
+ * overrides) reads a state entry from another state interface, e.g.
+ * `state_interface_remap: {j1/position: j1/absolute_position}`: every reader of `j1/position`
  * (observations, executors, safety checks, kinematics) then gets the absolute encoder. Throws
- * from configure() on a malformed pair, an entry not read from a state interface, or two
+ * from configure() on an empty or non-string interface, an entry not read from a state interface, or two
  * entries read from one interface (e.g. an EncoderMismatchCheck on a remapped joint, which
  * would compare the absolute encoder with itself).
  *
