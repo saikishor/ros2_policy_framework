@@ -228,8 +228,8 @@ its own entry and point the check at it:
 .. code-block:: yaml
 
    state_interface_remap:
-     leg_left_1_joint/position: leg_left_1_joint/absolute_position
-     leg_left_1_joint/incremental_position: leg_left_1_joint/position
+     - leg_left_1_joint/position:=leg_left_1_joint/absolute_position
+     - leg_left_1_joint/incremental_position:=leg_left_1_joint/position
    homing:
      type: policy_framework/EncoderMismatchCheck
      on_fault: neutral_commands
