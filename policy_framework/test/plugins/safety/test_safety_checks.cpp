@@ -376,6 +376,26 @@ TEST(EncoderMismatchCheckConfigTest, RejectsANonPositiveTolerance)
   EXPECT_ANY_THROW(check.configure({node, "encoders"}, commands, state));
 }
 
+TEST(EncoderMismatchCheckConfigTest, ComparesAgainstThePositionInterfaceParameter)
+{
+  const auto node = make_node(
+    "incremental", {
+      {"encoders.joints", StringArray{"j1"}},
+      {"encoders.tolerance", 0.1},
+      {"encoders.position_interface", "incremental_position"}});
+  policy_framework::EncoderMismatchCheck check;
+  DataStore commands, state;
+  check.configure({node, "encoders"}, commands, state);
+  EXPECT_FALSE(state.find("j1/position").has_value());
+  state.set(state.index("j1/absolute_position"), 1.0, 0.0);
+  state.set(state.index("j1/incremental_position"), 1.05, 0.0);
+  std::string reason;
+  EXPECT_TRUE(check.check(state, 0.0, reason).safe);
+  state.set(state.index("j1/incremental_position"), 1.2, 0.0);
+  EXPECT_FALSE(check.check(state, 0.0, reason).safe);
+  EXPECT_NE(reason.find("j1/incremental_position"), std::string::npos) << reason;
+}
+
 class StateValueCheckTest : public ::testing::Test
 {
 protected:
