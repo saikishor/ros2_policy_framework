@@ -156,7 +156,7 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       }
     }
     state_interface_names_ = state_names_;
-    // Same syntax as ROS remaps and ros2_control's remap.state_interfaces (ros2_control#3880).
+    // Same syntax as ROS remaps.
     for (const auto & remap : params.state_interface_remap) {
       const auto sep = remap.find(":=");
       const auto entry = remap.substr(0, sep);

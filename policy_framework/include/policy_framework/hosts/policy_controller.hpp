@@ -44,10 +44,10 @@ namespace policy_framework
  * second model, computed in the inference thread from the state snapshot of their step, so
  * that the frames they read always belong to the joint state they read.
  *
- * `state_interface_remap` (string array of ROS-style `<entry>:=<interface>` remaps, as in
- * ros2_control's proposed `remap.state_interfaces`) reads a state entry from another state
- * interface, e.g. `[j1/position:=j1/absolute_position]`: every reader of `j1/position`
- * (observations, executors, safety checks, kinematics) then gets the absolute encoder. One
+ * `state_interface_remap` (string array of ROS-style `<entry>:=<interface>` remaps) reads a
+ * state entry from another state interface, e.g. `[j1/position:=j1/absolute_position]`: every
+ * reader of `j1/position` (observations, executors, safety checks, kinematics) then gets the
+ * absolute encoder. One
  * interface may feed several entries (claimed once; see EncoderMismatchCheck for a remapped
  * joint). Throws from configure() on a remap without `:=`, an empty side, or an entry not read
  * from a state interface.
