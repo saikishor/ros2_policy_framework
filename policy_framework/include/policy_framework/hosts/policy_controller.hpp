@@ -48,9 +48,8 @@ namespace policy_framework
  * overrides) reads a state entry from another state interface, e.g.
  * `state_interface_remap: {j1/position: j1/absolute_position}`: every reader of `j1/position`
  * (observations, executors, safety checks, kinematics) then gets the absolute encoder. One
- * interface may feed several entries (claimed once). For an EncoderMismatchCheck on such a
- * joint, also remap `j1/incremental_position: j1/position` and set the check's
- * `position_interface: incremental_position`. Throws from configure() on an empty or
+ * interface may feed several entries (claimed once; see EncoderMismatchCheck for a remapped
+ * joint). Throws from configure() on an empty or
  * non-string interface, or an entry not read from a state interface.
  *
  * Outputs: `executors` are InterfaceExecutor plugins (each needs `<name>.type`) that turn the
@@ -200,7 +199,6 @@ private:
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
   std::vector<std::string> state_names_;            ///< State entries read from interfaces.
   std::vector<std::string> state_interface_names_;  ///< Same order: after state_interface_remap.
-  std::vector<std::string> claimed_state_interfaces_;  ///< state_interface_names_, no repeats.
   std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.
   // Filled on activation.
   /// Store indices of the entries each loaned state interface feeds (several with
