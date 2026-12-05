@@ -221,6 +221,10 @@ report a fault long after its cause is gone. The reason names the joint and both
      tolerance: 0.05
      persist: true   # never recover by itself
 
+A joint whose ``position`` is read from ``absolute_position`` with the controller's
+``state_interface_remap`` cannot have this check: both entries would read the same interface,
+and the controller refuses the configuration.
+
 ``StateValueCheck`` fails while an entry has one of the ``<interface>.fault_values`` (compared
 after rounding to the nearest integer), or is not finite: codes whose faulty values are not at
 either end of the range, so that bounds cannot express them. The reason names every failing
