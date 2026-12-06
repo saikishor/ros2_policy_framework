@@ -196,8 +196,9 @@ private:
   DataStore async_commands_;  ///< Inference thread's commands, copied out when it finished.
   bool inference_pending_ = false;  ///< Triggered, and its result not applied yet.
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
-  std::vector<std::string> state_names_;            ///< State entries read from interfaces.
-  std::vector<std::string> state_interface_names_;  ///< Same order: after state_interface_remap.
+  /// State entries read from state interfaces: each from its DataStore::source(), the
+  /// interface of the same name unless `state_interface_remap` changed it.
+  std::vector<std::string> state_names_;
   std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.
   // Filled on activation.
   /// Store indices of the entries each loaned state interface feeds (several with
