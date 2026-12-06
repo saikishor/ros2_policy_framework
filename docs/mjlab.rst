@@ -110,6 +110,20 @@ command straight from its topic:
          topic: /cmd_vel
          timeout: 1.0
 
+By default it writes linear.x, linear.y and angular.z. ``components`` picks other Twist
+components, in order, and ``max`` clamps each one to ``[-max, max]`` (e.g. the training
+range):
+
+.. code-block:: yaml
+
+   wbc:
+     terms:
+       ref_base_ang_vel_b:
+         type: policy_framework_mjlab/TwistCommandTerm
+         topic: /cmd_vel
+         components: [angular.x, angular.y, angular.z]
+         max: [0.52, 0.52, 0.78]
+
 Topic terms share one subscription per topic on the host, across terms and policies, latched
 once before each policy step: terms on one topic read the same message in a cycle. To put the
 command in the state store instead, use one ``TwistSource`` on the host (``sources:
