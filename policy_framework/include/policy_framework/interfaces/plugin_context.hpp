@@ -30,6 +30,7 @@ namespace policy_framework
 {
 
 class Kinematics;
+class TopicCache;
 
 /// What a plugin needs to configure itself.
 struct PluginContext
@@ -44,6 +45,9 @@ struct PluginContext
   std::shared_ptr<Kinematics> kinematics = nullptr;
   /// State entry that is 0 while user commands must be ignored (see CommandGate); empty: none.
   std::string safety_entry = "";
+  /// The host's shared topic subscriptions, latched before every policy step: a topic
+  /// observation term reads its topic from it (see TopicTerm); null: its own subscription.
+  std::shared_ptr<TopicCache> topics = nullptr;
 };
 
 /**

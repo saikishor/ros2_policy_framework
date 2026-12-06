@@ -294,6 +294,69 @@ TEST(TopicTerm, IsReadyOnceAMessageArrivedOnItsTopicParameter)
   EXPECT_LE(stamp, node->now().seconds());
 }
 
+TEST(TopicTerm, SharesOneSubscriptionPerTopicThroughTheTopicCache)
+{
+  rclcpp::NodeOptions opts;
+  // The same topic, relative and resolved: still one subscription.
+  opts.parameter_overrides({{"p.terms.a.topic", "~/shared_ref"},
+      {"p.terms.b.topic", "/test_term_shared/shared_ref"}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_shared", opts);
+  auto topics = std::make_shared<policy_framework::TopicCache>();
+  DataStore state;
+  LinearXTerm a;
+  LinearXTerm b;
+  a.configure({node, "p.terms.a", nullptr, "", topics}, ModelInfo{}, state);
+  b.configure({node, "p.terms.b", nullptr, "", topics}, ModelInfo{}, state);
+  EXPECT_EQ(node->count_subscribers("/test_term_shared/shared_ref"), 1U);
+}
+
+TEST(TopicTerm, ReadsTheMessageLatchedForTheCycle)
+{
+  const std::string topic = "/test_term_latched";
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{"p.terms.a.topic", topic}, {"p.terms.b.topic", topic},
+      {"p.terms.probe.topic", topic}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_latched", opts);
+  auto topics = std::make_shared<policy_framework::TopicCache>();
+  DataStore state;
+  LinearXTerm a;
+  LinearXTerm b;
+  a.configure({node, "p.terms.a", nullptr, "", topics}, ModelInfo{}, state);
+  b.configure({node, "p.terms.b", nullptr, "", topics}, ModelInfo{}, state);
+  // Without the cache: reads the latest message, to see when the second one arrived.
+  LinearXTerm probe;
+  probe.configure({node, "p.terms.probe"}, ModelInfo{}, state);
+
+  Twist msg;
+  msg.linear.x = 1.0;
+  publish_until(node, topic, msg, [&]() {topics->latch(); return a.ready(state);});
+  msg.linear.x = 2.0;
+  float out = 0.0F;
+  publish_until(node, topic, msg, [&]() {
+      return probe.ready(state) && (probe.compute(state, TensorMap{}, &out), out > 1.5F);
+    });
+  // Until the next latch, both read the message of this cycle, not the newer one.
+  a.compute(state, TensorMap{}, &out);
+  EXPECT_FLOAT_EQ(out, 1.0F);
+  b.compute(state, TensorMap{}, &out);
+  EXPECT_FLOAT_EQ(out, 1.0F);
+  topics->latch();
+  a.compute(state, TensorMap{}, &out);
+  EXPECT_FLOAT_EQ(out, 2.0F);
+  b.compute(state, TensorMap{}, &out);
+  EXPECT_FLOAT_EQ(out, 2.0F);
+}
+
+TEST(TopicCache, RefusesATopicWithAnotherMessageType)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_topic_cache_type");
+  policy_framework::TopicCache topics;
+  topics.subscribe<Twist>(node, "/test_topic_cache_type");
+  EXPECT_NO_THROW(topics.subscribe<Twist>(node, "/test_topic_cache_type"));
+  EXPECT_THROW(
+    topics.subscribe<TwistStamped>(node, "/test_topic_cache_type"), std::runtime_error);
+}
+
 int main(int argc, char ** argv)
 {
   ::testing::InitGoogleTest(&argc, argv);
