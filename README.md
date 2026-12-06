@@ -427,7 +427,7 @@ being driven blind.
 | `policy_framework/SplitPostprocessor` | Postprocessor | `output_tensor` (`actions`), `output_entries`: values written as-is |
 | `policy_framework_mjlab/MjlabPreprocessor` | Preprocessor | `imu_name` (`imu`), `imu_frame` (URDF link of the IMU, for the base terms of pal_mjlab exports), `velocity_command_name` (`cmd_vel`), `odometry_name` (`odom`), `observation_input` (`obs`), `terms.<term>.type` |
 | `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (non-excluded joints given no commands and no gains, with or without an action, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
-| `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time) → linear.x, linear.y, angular.z, stamped with its receive time; zero (stamped now) when absent, stale or gated; a user command |
+| `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time), `components` (Twist components in order, default `[linear.x, linear.y, angular.z]`), `max` (one bound per component, each clamped to [-max, max]; default empty: none) → the components, stamped with its receive time; zero (stamped now) when absent, stale or gated; a user command |
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
 
@@ -535,6 +535,17 @@ loco:
     command:
       type: policy_framework_mjlab/TwistCommandTerm
       topic: /cmd_vel
+```
+
+Other policies take other parts of the Twist, e.g. a WBC's base velocity references, bounded
+to the training range:
+
+```yaml
+    ref_base_lin_vel_b:
+      type: policy_framework_mjlab/TwistCommandTerm
+      topic: /cmd_vel
+      components: [linear.x, linear.y, linear.z]
+      max: [0.5, 0.5, 0.2]
 ```
 
 Topic terms share one subscription per topic on the host, across terms and policies (`~/x`
