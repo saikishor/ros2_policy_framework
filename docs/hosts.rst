@@ -107,8 +107,10 @@ in the control loop.
   ``state_interface_remap: ["leg_left_1_joint/position:=leg_left_1_joint/absolute_position"]``
   every reader of
   ``leg_left_1_joint/position`` (observations, PD feedback, safety limits, kinematics) gets the
-  absolute encoder. An interface feeding several entries is refused unless
-  ``allow_shared_state_interfaces`` is set, which makes its use the user's responsibility
+  absolute encoder. Remaps do not chain: each entry reads the interface on its right-hand side,
+  as in ROS. A remap of an entry nothing reads from a state interface (likely a typo) fails. An
+  interface feeding several entries is refused unless listed in
+  ``allowed_shared_state_interfaces``, which makes its use the user's responsibility
   (:doc:`safety`, Shared state interfaces).
 - **Outputs.** *Interface executors* turn the commands into command interface values. They
   can compute: ``PdEffortExecutor`` runs a joint PD law and writes efforts, so no other
