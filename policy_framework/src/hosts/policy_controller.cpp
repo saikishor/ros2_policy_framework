@@ -98,6 +98,7 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
 {
   inference_.reset();  // stops the thread before the runner it uses is replaced
   executors_.clear();
+  state_names_.clear();  // names of the previous runner's store
   runner_ = std::make_unique<PolicyRunner>();
   policy_controller::Params params;
   try {
@@ -155,7 +156,6 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
         command_names_.push_back(name);
       }
     }
-    state_interface_names_ = state_names_;
     // Same syntax as ROS remaps.
     for (const auto & remap : params.state_interface_remap) {
       const auto sep = remap.find(":=");
@@ -167,8 +167,6 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
                   "state_interface_remap '{}' is not <entry>:=<interface> with an entry read from "
                   "a state interface", remap));
       }
-      state_interface_names_[static_cast<size_t>(it - state_names_.begin())] =
-        remap.substr(sep + 2);
       runner_->state().set_source(runner_->state().index(entry), remap.substr(sep + 2));
     }
     runner_->validate_checks();
@@ -227,7 +225,8 @@ PolicyController::state_interface_configuration() const
 {
   // An interface feeding several entries (state_interface_remap) is claimed once.
   std::vector<std::string> names;
-  for (const auto & name : state_interface_names_) {
+  for (const auto & entry : state_names_) {
+    const auto & name = runner_->state().source(runner_->state().index(entry));
     if (std::find(names.begin(), names.end(), name) == names.end()) {names.push_back(name);}
   }
   if (names.empty()) {
@@ -245,10 +244,9 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   std::vector<std::string> nan_states;
   for (const auto & si : state_interfaces_) {
     state_idx_.emplace_back();
-    for (size_t k = 0; k < state_interface_names_.size(); ++k) {
-      if (state_interface_names_[k] == si.get_name()) {
-        state_idx_.back().push_back(state.index(state_names_[k]));
-      }
+    for (const auto & entry : state_names_) {
+      const auto idx = state.index(entry);
+      if (state.source(idx) == si.get_name()) {state_idx_.back().push_back(idx);}
     }
     if (!check_on_activation_) {continue;}
     // The hardware has been read before controllers activate: a NaN now is a driver that never
