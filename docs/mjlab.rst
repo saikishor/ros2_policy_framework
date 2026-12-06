@@ -110,11 +110,12 @@ command straight from its topic:
          topic: /cmd_vel
          timeout: 1.0
 
-A topic term subscribes once per policy. When many policies take the same command, use one
-``TwistSource`` on the host instead (``sources: [cmd_vel]``) and leave the built-in ``command``
-term: every policy reads the shared ``cmd_vel/*`` entries from a single subscription. The
-source name must match the preprocessor's ``velocity_command_name`` (default ``cmd_vel``).
-The Kangaroo configuration does this.
+Topic terms share one subscription per topic on the host, across terms and policies, latched
+once before each policy step: terms on one topic read the same message in a cycle. To put the
+command in the state store instead, use one ``TwistSource`` on the host (``sources:
+[cmd_vel]``) and leave the built-in ``command`` term; the source name must match the
+preprocessor's ``velocity_command_name`` (default ``cmd_vel``). The Kangaroo configuration does
+this.
 
 Extra inputs
 ------------

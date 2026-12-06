@@ -537,10 +537,13 @@ loco:
       topic: /cmd_vel
 ```
 
-A topic term subscribes once per policy: when many policies take the same command, configure
-one `TwistSource` on the host (`sources: [cmd_vel]`) and keep the built-in `command` term
-instead, so every policy reads the shared `cmd_vel/*` entries from one subscription (the
-Kangaroo configuration does this).
+Topic terms share one subscription per topic on the host, across terms and policies (`~/x`
+and its full name count as one topic; reading a topic with two message types fails
+configuration). The host latches every topic once before each policy step, so terms on one
+topic (e.g. the joint positions and velocities of one reference message) always read the same
+message in a cycle. A `TwistSource` on the host (`sources: [cmd_vel]`) with the built-in
+`command` term remains the way to put the command in the state store (the Kangaroo
+configuration does this).
 
 Topic terms need no input source and claim no state interface; keep data that exists as state
 interfaces (joints, IMU) in the state store so the controller reads it in real time. A term can
