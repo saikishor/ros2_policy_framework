@@ -222,8 +222,8 @@ report a fault long after its cause is gone. The reason names the joint and both
      persist: true   # never recover by itself
 
 When the controller's ``state_interface_remap`` reads ``<joint>/position`` from the absolute
-encoder, the check would compare the absolute encoder with itself. Give the incremental encoder
-its own entry and point the check at it:
+encoder, the check would compare the absolute encoder with itself, so the controller refuses
+to configure. Give the incremental encoder its own entry and point the check at it:
 
 .. code-block:: yaml
 
