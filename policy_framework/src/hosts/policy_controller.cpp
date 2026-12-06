@@ -162,17 +162,22 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
     for (const auto & remap : params.state_interface_remap) {
       const auto sep = remap.find(":=");
       const auto entry = remap.substr(0, sep);
+      if (sep == std::string::npos || sep == 0 || sep + 2 == remap.size()) {
+        throw std::runtime_error(
+                fmt::format("state_interface_remap '{}' is not <entry>:=<interface>", remap));
+      }
+      // Most likely a typo: ignoring it would leave the joint on the interface of its name.
       const auto it = std::find(state_names_.begin(), state_names_.end(), entry);
-      if (sep == std::string::npos || sep + 2 == remap.size() || it == state_names_.end()) {
+      if (it == state_names_.end()) {
         throw std::runtime_error(
                 fmt::format(
-                  "state_interface_remap '{}' is not <entry>:=<interface> with an entry read from "
-                  "a state interface", remap));
+                  "state_interface_remap '{}': nothing reads {} from a state interface", remap,
+                  entry));
       }
       state_interface_names_[static_cast<size_t>(it - state_names_.begin())] =
         remap.substr(sep + 2);
     }
-    check_shared_state_interfaces(params.allow_shared_state_interfaces);
+    check_shared_state_interfaces(params.allowed_shared_state_interfaces);
     // Refused now rather than discovered during a fall.
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {
@@ -210,7 +215,8 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
   }
   RCLCPP_INFO(
     get_node()->get_logger(), "Claiming %zu state and %zu command interfaces; policy step "
-    "every %u update(s)", state_interface_configuration().names.size(), command_names_.size(), decimation_);
+    "every %u update(s)", state_interface_configuration().names.size(), command_names_.size(),
+    decimation_);
   return CallbackReturn::SUCCESS;
 }
 
@@ -223,8 +229,10 @@ PolicyController::command_interface_configuration() const
   return {controller_interface::interface_configuration_type::INDIVIDUAL, command_names_};
 }
 
-void PolicyController::check_shared_state_interfaces(bool allow) const
+void PolicyController::check_shared_state_interfaces(
+  const std::vector<std::string> & allowed) const
 {
+  std::vector<std::string> shared;
   for (size_t i = 0; i < state_interface_names_.size(); ++i) {
     const auto & name = state_interface_names_[i];
     std::vector<std::string> entries;
@@ -235,14 +243,25 @@ void PolicyController::check_shared_state_interfaces(bool allow) const
       entries.push_back(state_names_[k]);
     }
     if (reported || entries.size() < 2) {continue;}
+    shared.push_back(name);
     const auto message = fmt::format(
       "State interface '{}' feeds several entries ({}): two readers of the same value, e.g. a "
       "safety check comparing it with itself, may never fail", name, fmt::join(entries, ", "));
-    if (!allow) {
+    if (std::find(allowed.begin(), allowed.end(), name) == allowed.end()) {
       throw std::runtime_error(
-              message + "; set allow_shared_state_interfaces to accept it at your own risk");
+              message +
+              "; list it in allowed_shared_state_interfaces to accept it at your own risk");
     }
-    RCLCPP_WARN(get_node()->get_logger(), "%s (allow_shared_state_interfaces)", message.c_str());
+    RCLCPP_WARN(get_node()->get_logger(), "%s (allowed_shared_state_interfaces)", message.c_str());
+  }
+  // A stale or mistyped name would otherwise go unnoticed.
+  for (const auto & name : allowed) {
+    if (std::find(shared.begin(), shared.end(), name) == shared.end()) {
+      throw std::runtime_error(
+              fmt::format(
+                "allowed_shared_state_interfaces lists '{}', which does not feed several entries",
+                name));
+    }
   }
 }
 

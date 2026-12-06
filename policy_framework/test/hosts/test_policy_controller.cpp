@@ -237,12 +237,12 @@ TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
 
 /// j1/position and j1/absolute_position both read the absolute encoder; the encoder check
 /// compares it with the incremental one, read as j1/incremental_position.
-std::vector<rclcpp::Parameter> shared_interface_params(bool allow)
+std::vector<rclcpp::Parameter> shared_interface_params(const StringArray & allowed)
 {
   return {
     {"state_interface_remap", StringArray{
         "j1/position:=j1/absolute_position", "j1/incremental_position:=j1/position"}},
-    {"allow_shared_state_interfaces", allow},
+    {"allowed_shared_state_interfaces", allowed},
     {"safety_checks", StringArray{"homing"}},
     {"homing.type", "policy_framework/EncoderMismatchCheck"},
     {"homing.joints", StringArray{"j1"}},
@@ -253,13 +253,25 @@ std::vector<rclcpp::Parameter> shared_interface_params(bool allow)
 
 TEST_F(PolicyControllerTest, AStateInterfaceFeedingSeveralEntriesIsRefusedUnlessAllowed)
 {
-  init(shared_interface_params(false));
+  init(shared_interface_params({}));
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
+TEST_F(PolicyControllerTest, AllowedSharedStateInterfacesMustBeTheSharedOnes)
+{
+  for (const auto & allowed : {
+      StringArray{"j2/position"},                            // j1/absolute_position not listed
+      StringArray{"j1/absolute_position", "j2/position"}})  // j2/position is not shared
+  {
+    init(shared_interface_params(allowed));
+    EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << allowed.back();
+    controller.get_node()->shutdown();
+  }
 }
 
 TEST_F(PolicyControllerTest, AnAllowedStateInterfaceCanFeedSeveralEntries)
 {
-  init(shared_interface_params(true));
+  init(shared_interface_params({"j1/absolute_position"}));
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   auto names = controller.state_interface_configuration().names;
   std::sort(names.begin(), names.end());
@@ -283,9 +295,10 @@ TEST_F(PolicyControllerTest, AllowingSharedStateInterfacesLeavesTheirUseToTheUse
   // The encoder check compares the absolute encoder with itself: refused by default, accepted
   // (with a warning) once the user allows shared state interfaces.
   for (const bool allow : {false, true}) {
+    const auto allowed = allow ? StringArray{"j1/absolute_position"} : StringArray{};
     init({
       {"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}},
-      {"allow_shared_state_interfaces", allow},
+      {"allowed_shared_state_interfaces", allowed},
       {"safety_checks", StringArray{"homing"}},
       {"homing.type", "policy_framework/EncoderMismatchCheck"},
       {"homing.joints", StringArray{"j1"}},  // position_interface left at position

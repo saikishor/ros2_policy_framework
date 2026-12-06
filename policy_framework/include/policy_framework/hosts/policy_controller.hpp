@@ -50,8 +50,10 @@ namespace policy_framework
  * absolute encoder. Throws from configure() on a remap without `:=`, an empty side, or an entry
  * not read from a state interface, and while one interface feeds several entries: two readers
  * of the same value (e.g. a safety check comparing it with itself) may never fail.
- * `allow_shared_state_interfaces: true` accepts it (claimed once, a warning names the entries),
- * leaving the configuration to the user's responsibility (docs/safety.rst).
+ * Listing the interface in `allowed_shared_state_interfaces` accepts it (claimed once, a
+ * warning names the entries), leaving that configuration to the user's responsibility
+ * (docs/safety.rst); listing one that is not shared throws. Remaps do not chain: each entry
+ * reads the interface on its right-hand side, as in ROS.
  *
  * Outputs: `executors` are InterfaceExecutor plugins (each needs `<name>.type`) that turn the
  * commands into command interface values, e.g. policy_framework/PdEffortExecutor (PD law into
@@ -169,9 +171,11 @@ public:
   }
 
 private:
-  /// @throws std::runtime_error when a state interface feeds several entries (see
-  ///         state_interface_remap), unless @p allow, which only warns.
-  void check_shared_state_interfaces(bool allow) const;
+  /// Warns for each state interface in @p allowed that feeds several entries (see
+  /// state_interface_remap).
+  /// @throws std::runtime_error for a shared interface not in @p allowed, or one in @p allowed
+  ///         that is not shared.
+  void check_shared_state_interfaces(const std::vector<std::string> & allowed) const;
   /// The body of update(), timed by it.
   controller_interface::return_type update_items(
     const rclcpp::Time & time, const rclcpp::Duration & period, double now);
