@@ -64,17 +64,6 @@ TEST(DataStore, CopyValuesFromCopiesValuesStampsAndReceivedFlags)
   EXPECT_FALSE(b.received(1));  // a never received y
 }
 
-TEST(DataStore, SourceIsTheEntryNameUntilSet)
-{
-  DataStore store;
-  const auto i = store.add("j1/position");
-  EXPECT_EQ(store.source(i), "j1/position");
-  store.set_source(i, "j1/absolute_position");
-  EXPECT_EQ(store.source(i), "j1/absolute_position");
-  DataStore copy = store;
-  EXPECT_EQ(copy.source(i), "j1/absolute_position");
-}
-
 TEST(DataStore, AllReceivedChecksEveryIndex)
 {
   DataStore store;

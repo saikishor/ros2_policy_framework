@@ -89,15 +89,6 @@ public:
    */
   virtual std::vector<FaultReaction> possible_reactions() const {return {};}
 
-  /**
-   * @brief Refuse a configuration that cannot work, once the host has resolved where every
-   *        state entry comes from (DataStore::source(), e.g. after the controller's
-   *        `state_interface_remap`). Called after configure(), before activation. Default: none.
-   * @param state The store given to configure().
-   * @throws std::runtime_error naming the problem.
-   */
-  virtual void validate(const DataStore & state) const {(void)state;}
-
   /// Forget filters, counters and a persisting failure, so that a new run does not inherit the
   /// previous one's: on host reactivation, on `~/reset_safety`, and when re-enabled by a policy.
   virtual void reset() {}

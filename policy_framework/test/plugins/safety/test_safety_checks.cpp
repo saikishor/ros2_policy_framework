@@ -396,21 +396,6 @@ TEST(EncoderMismatchCheckConfigTest, ComparesAgainstThePositionInterfaceParamete
   EXPECT_NE(reason.find("j1/incremental_position"), std::string::npos) << reason;
 }
 
-TEST(EncoderMismatchCheckConfigTest, ValidateRefusesBothEntriesFromOneSource)
-{
-  const auto node = make_node(
-    "same_source", {
-      {"encoders.joints", StringArray{"j1"}},
-      {"encoders.tolerance", 0.1}});
-  policy_framework::EncoderMismatchCheck check;
-  DataStore commands, state;
-  check.configure({node, "encoders"}, commands, state);
-  EXPECT_NO_THROW(check.validate(state));
-  // As with state_interface_remap j1/position:=j1/absolute_position.
-  state.set_source(state.index("j1/position"), "j1/absolute_position");
-  EXPECT_THROW(check.validate(state), std::runtime_error);
-}
-
 class StateValueCheckTest : public ::testing::Test
 {
 protected:
