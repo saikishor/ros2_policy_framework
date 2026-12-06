@@ -16,7 +16,10 @@
 
 #include <chrono>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "geometry_msgs/msg/twist.hpp"
 #include "policy_framework_mjlab/twist_command_term.hpp"
@@ -119,6 +122,63 @@ TEST(TwistCommandTerm, IsZeroWhileTheSafetyEntryIsZero)
   state.set(safe, 0.0, 0.0);
   term.compute(state, TensorMap{}, out);
   EXPECT_FLOAT_EQ(out[0], 0.0F);
+}
+
+TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToMax)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({{"p.terms.command.topic", "/test_twist_term_components"},
+      {"p.terms.command.components",
+        std::vector<std::string>{"linear.z", "linear.x", "angular.y"}},
+      {"p.terms.command.max", std::vector<double>{0.2, 0.5, 0.5}}});
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_twist_components", opts);
+  DataStore state;
+  TwistCommandTerm term;
+  ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
+
+  auto pub_node = std::make_shared<rclcpp::Node>("test_twist_components_pub");
+  auto pub =
+    pub_node->create_publisher<geometry_msgs::msg::Twist>("/test_twist_term_components", 10);
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node->get_node_base_interface());
+  geometry_msgs::msg::Twist msg;
+  msg.linear.x = 0.6;   // above max
+  msg.linear.z = 0.1;
+  msg.angular.y = -0.9;  // below -max
+  float out[3] = {};
+  for (int i = 0; i < 500 && out[1] < 0.4F; ++i) {
+    pub->publish(msg);
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    term.compute(state, TensorMap{}, out);
+  }
+  EXPECT_FLOAT_EQ(out[0], 0.1F);
+  EXPECT_FLOAT_EQ(out[1], 0.5F);
+  EXPECT_FLOAT_EQ(out[2], -0.5F);
+}
+
+TEST(TwistCommandTerm, RejectsInvalidComponentsOrMax)
+{
+  const auto configure = [](const std::string & name, std::vector<rclcpp::Parameter> params) {
+      rclcpp::NodeOptions opts;
+      opts.parameter_overrides(params);
+      auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(name, opts);
+      DataStore state;
+      TwistCommandTerm term;
+      term.configure({node, "p.terms.command"}, ModelInfo{}, state);
+    };
+  using Names = std::vector<std::string>;
+  using Bounds = std::vector<double>;
+  EXPECT_THROW(
+    configure("twist_unknown", {{"p.terms.command.components", Names{"linear.w"}}}),
+    std::runtime_error);
+  EXPECT_THROW(
+    configure("twist_max_size", {{"p.terms.command.max", Bounds{0.5, 0.5}}}),
+    std::runtime_error);
+  EXPECT_THROW(
+    configure("twist_max_negative", {{"p.terms.command.max", Bounds{0.5, -0.5, 0.5}}}),
+    std::runtime_error);
+  EXPECT_NO_THROW(configure("twist_max_ok", {{"p.terms.command.max", Bounds{0.5, 0.5, 0.8}}}));
 }
 
 int main(int argc, char ** argv)
