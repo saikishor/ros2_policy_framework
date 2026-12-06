@@ -163,7 +163,7 @@ void ExtraInputs::configure(
               ".unknown_extra_inputs to 'ignore' to leave it at zero");
     }
     filler->configure(
-      {ctx.node, ctx.name + "." + prefix, ctx.kinematics, ctx.safety_entry}, model, name, state);
+      {ctx.node, ctx.name + "." + prefix, ctx.kinematics, ctx.safety_entry, ctx.topics}, model, name, state);
     inputs_.push_back({name, std::move(filler)});
   }
 }

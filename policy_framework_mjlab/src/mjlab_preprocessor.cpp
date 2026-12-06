@@ -289,7 +289,7 @@ void MjlabPreprocessor::configure(
       throw std::runtime_error(fmt::format("Unsupported mjlab observation term '{}'", name));
     }
     t.dim = t.term->configure(
-      {ctx.node, ctx.name + ".terms." + name, ctx.kinematics, ctx.safety_entry}, model, state);
+      {ctx.node, ctx.name + ".terms." + name, ctx.kinematics, ctx.safety_entry, ctx.topics}, model, state);
     if (t.dim == 0) {
       throw std::runtime_error(fmt::format("Observation term '{}' has size 0", name));
     }

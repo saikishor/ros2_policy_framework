@@ -24,6 +24,7 @@
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
+#include "policy_framework/core/latest_message.hpp"
 #include "policy_framework/kinematics_parameters.hpp"
 #include "policy_framework/policy_runner_parameters.hpp"
 
@@ -57,6 +58,7 @@ void PolicyRunner::configure(
   kinematics_ = KinematicsFeed();
   policy_kinematics_ = KinematicsFeed();
   pipeline_ = std::make_unique<PolicyPipeline>();
+  topics_ = std::make_shared<TopicCache>();
   state_ = DataStore();
   commands_ = DataStore();
   source_loader_ = make_loader<InputSource>("InputSource");
@@ -92,7 +94,7 @@ void PolicyRunner::configure(
   }
 
   for (const auto & name : params.policies) {
-    const PluginContext ctx{node, name, policy_kinematics_.model, safety};
+    const PluginContext ctx{node, name, policy_kinematics_.model, safety, topics_};
     const auto & stages = params.policies_map.at(name);
     Policy p;
     p.name = name;
@@ -709,6 +711,8 @@ PolicyPipeline::Status PolicyRunner::step(const DataStore & state, DataStore & c
     commands_accepted_ = accepted;
   }
   if (policy_kinematics_.model != kinematics_.model) {update_kinematics(policy_kinematics_, state);}
+  // Once per step, so that the terms of one topic read the same message (see TopicCache).
+  topics_->latch();
   PolicyPipeline::Status status;
   try {
     status = pipeline_->step(state, commands);

@@ -39,18 +39,22 @@ namespace
 class TermMaxAgeTest : public ::testing::Test
 {
 protected:
-  // One policy whose only observation is the test VectorTerm on @p topic.
-  void configure(const std::string & topic, std::vector<rclcpp::Parameter> extra = {})
+  // Policies (default: walk) whose only observation is the test VectorTerm on @p topic.
+  void configure(
+    const std::string & topic, std::vector<rclcpp::Parameter> extra = {},
+    const StringArray & policies = {"walk"})
   {
-    std::vector<rclcpp::Parameter> params = {
-      {"policies", StringArray{"walk"}},
-      {"walk.preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
-      {"walk.model_path", std::string(TEST_MODEL)},
-      {"walk.terms.sensor.type", "policy_framework_mjlab_test/VectorTerm"},
-      {"walk.terms.sensor.topic", topic},
-      {"walk.postprocessor", "policy_framework/SplitPostprocessor"},
-      {"walk.output_entries", StringArray{"a/position"}},
-    };
+    std::vector<rclcpp::Parameter> params = {{"policies", policies}};
+    for (const auto & p : policies) {
+      params.insert(params.end(), {
+        {p + ".preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
+        {p + ".model_path", std::string(TEST_MODEL)},
+        {p + ".terms.sensor.type", "policy_framework_mjlab_test/VectorTerm"},
+        {p + ".terms.sensor.topic", topic},
+        {p + ".postprocessor", "policy_framework/SplitPostprocessor"},
+        {p + ".output_entries", StringArray{"a/position"}},
+      });
+    }
     params.insert(params.end(), extra.begin(), extra.end());
     rclcpp::NodeOptions opts;
     opts.parameter_overrides(params);
@@ -120,6 +124,17 @@ TEST_F(TermMaxAgeTest, ASensorTermWithoutMaxAgeIsNotChecked)
   runner.read_sources(received);
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
   EXPECT_FALSE(runner.check_input_ages(received + 100.0).has_value());
+}
+
+TEST_F(TermMaxAgeTest, ThePoliciesShareOneSubscriptionPerTopic)
+{
+  configure("/term_shared", {}, {"walk", "run"});
+  EXPECT_EQ(node->count_subscribers("/term_shared"), 1U);
+  // Latched by the step: the term reads the message without a source in between.
+  const double received = publish();
+  runner.read_sources(received);
+  ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
+  EXPECT_DOUBLE_EQ(runner.commands().get(runner.commands().index("a/position")), 0.7F);
 }
 
 int main(int argc, char ** argv)
