@@ -57,6 +57,7 @@ public:
       values_.push_back(0.0);
       stamps_.push_back(0.0);
       received_.push_back(0);
+      sources_.push_back(name);
     }
     return it->second;
   }
@@ -121,6 +122,15 @@ public:
     return true;
   }
 
+  /**
+   * @brief Name where entry @p i is read from, e.g. the state interface a host remaps it to.
+   *        Lets plugins refuse a configuration in which two entries they compare are the same
+   *        value (see SafetyCheck::validate()). Configuration only: allocates.
+   */
+  void set_source(size_t i, const std::string & source) {sources_[i] = source;}
+  /// @return Where entry @p i is read from: its own name unless set_source() changed it.
+  [[nodiscard]] const std::string & source(size_t i) const {return sources_[i];}
+
   [[nodiscard]] size_t size() const {return names_.size();}
   [[nodiscard]] const std::vector<std::string> & names() const {return names_;}
 
@@ -131,6 +141,7 @@ private:
   std::vector<double> stamps_;
   // uint8_t instead of bool: std::vector<bool> is a bitset with proxy references.
   std::vector<uint8_t> received_;
+  std::vector<std::string> sources_;
 };
 
 }  // namespace policy_framework
