@@ -15,7 +15,6 @@
 #ifndef POLICY_FRAMEWORK__CORE__LATEST_MESSAGE_HPP_
 #define POLICY_FRAMEWORK__CORE__LATEST_MESSAGE_HPP_
 
-#include <functional>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -42,8 +41,17 @@ std::string topic_parameter(const PluginContext & ctx, const std::string & defau
  * Shared by the topic input sources and the topic observation terms. Not copyable or movable:
  * the subscription callback refers to this object.
  */
+/// @brief What TopicCache needs of a LatestMessage of any message type.
+class LatchedTopic
+{
+public:
+  virtual ~LatchedTopic() = default;
+  /// See LatestMessage::latch().
+  virtual void latch() = 0;
+};
+
 template<typename MsgT>
-class LatestMessage
+class LatestMessage : public LatchedTopic
 {
 public:
   struct Received
@@ -74,7 +82,7 @@ public:
 
   /// Take the latest message as the one latched() returns. Real-time safe; call from the
   /// thread that reads latched().
-  void latch() {latched_ = get();}
+  void latch() override {latched_ = get();}
 
   /// @return The message taken by the last latch() (null before any). Real-time safe.
   const Received & latched() const {return latched_;}
@@ -108,33 +116,31 @@ public:
     const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic)
   {
     const auto name = node->get_node_topics_interface()->resolve_topic_name(topic);
-    const std::string type = rosidl_generator_traits::name<MsgT>();
-    auto it = entries_.find(name);
-    if (it == entries_.end()) {
+    auto & entry = entries_[name];
+    if (!entry) {
       auto latest = std::make_shared<LatestMessage<MsgT>>();
       latest->subscribe(node, name);
-      it = entries_.emplace(name, Entry{type, latest, [latest]() {latest->latch();}}).first;
-    } else if (it->second.type != type) {
-      throw std::runtime_error(
-              "topic " + name + " is read as " + it->second.type + ", not as " + type);
+      entry = latest;
+      return latest;
     }
-    return std::static_pointer_cast<LatestMessage<MsgT>>(it->second.latest);
+    // Null when the topic was first read with another message type.
+    auto latest = std::dynamic_pointer_cast<LatestMessage<MsgT>>(entry);
+    if (!latest) {
+      throw std::runtime_error(
+              "topic " + name + " is already read with another message type than " +
+              rosidl_generator_traits::name<MsgT>());
+    }
+    return latest;
   }
 
   /// Latch every topic (LatestMessage::latch()). Real-time safe.
   void latch()
   {
-    for (auto & [name, entry] : entries_) {entry.latch();}
+    for (auto & [name, topic] : entries_) {topic->latch();}
   }
 
 private:
-  struct Entry
-  {
-    std::string type;
-    std::shared_ptr<void> latest;
-    std::function<void()> latch;
-  };
-  std::map<std::string, Entry> entries_;
+  std::map<std::string, std::shared_ptr<LatchedTopic>> entries_;
 };
 
 }  // namespace policy_framework
