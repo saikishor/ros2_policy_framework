@@ -59,7 +59,7 @@ protected:
 private:
   /// Per written value: its component, as an index in [linear.x .. angular.z].
   std::vector<size_t> components_;
-  /// Per written value: its bound; empty for none.
+  /// Per written value: its bound (infinity for none).
   std::vector<double> max_;
 };
 
