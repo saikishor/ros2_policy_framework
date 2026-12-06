@@ -37,6 +37,7 @@ PolicyNode::CallbackReturn PolicyNode::on_configure(const rclcpp_lifecycle::Stat
     const auto params = policy_node::ParamListener(shared_from_this()).get_params();
     update_rate_ = params.update_rate;
     runner_->configure(shared_from_this(), true, params.robot_description);
+    runner_->validate_checks();  // every entry is read under its own name here
   } catch (const std::exception & e) {
     RCLCPP_ERROR(get_logger(), "Configuration failed: %s", e.what());
     return CallbackReturn::FAILURE;

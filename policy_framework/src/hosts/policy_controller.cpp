@@ -169,7 +169,9 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
       }
       state_interface_names_[static_cast<size_t>(it - state_names_.begin())] =
         remap.substr(sep + 2);
+      runner_->state().set_source(runner_->state().index(entry), remap.substr(sep + 2));
     }
+    runner_->validate_checks();
     // Refused now rather than discovered during a fall.
     for (size_t k = 0; k < executors_.size(); ++k) {
       for (const auto r : runner_->fault_reactions()) {

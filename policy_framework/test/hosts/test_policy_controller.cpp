@@ -266,6 +266,18 @@ TEST_F(PolicyControllerTest, AStateInterfaceCanFeedSeveralEntries)
   EXPECT_EQ(update(), controller_interface::return_type::ERROR);
 }
 
+TEST_F(PolicyControllerTest, RemapThatMakesTheEncoderCheckCompareAnEncoderWithItselfIsRejected)
+{
+  init({
+    {"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}},
+    {"safety_checks", StringArray{"homing"}},
+    {"homing.type", "policy_framework/EncoderMismatchCheck"},
+    {"homing.joints", StringArray{"j1"}},  // position_interface left at position
+    {"homing.tolerance", 0.1},
+    {"homing.on_fault", "error"}});
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
 TEST_F(PolicyControllerTest, UpdateRunsPolicyFromStateToCommandInterfaces)
 {
   init();
