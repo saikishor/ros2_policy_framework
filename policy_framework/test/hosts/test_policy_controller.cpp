@@ -235,19 +235,31 @@ TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
   }
 }
 
-TEST_F(PolicyControllerTest, AStateInterfaceCanFeedSeveralEntries)
+/// j1/position and j1/absolute_position both read the absolute encoder; the encoder check
+/// compares it with the incremental one, read as j1/incremental_position.
+std::vector<rclcpp::Parameter> shared_interface_params(bool allow)
 {
-  // j1/position and j1/absolute_position both read the absolute encoder; the encoder check
-  // compares it with the incremental one, read as j1/incremental_position.
-  init({
+  return {
     {"state_interface_remap", StringArray{
         "j1/position:=j1/absolute_position", "j1/incremental_position:=j1/position"}},
+    {"allow_shared_state_interfaces", allow},
     {"safety_checks", StringArray{"homing"}},
     {"homing.type", "policy_framework/EncoderMismatchCheck"},
     {"homing.joints", StringArray{"j1"}},
     {"homing.position_interface", "incremental_position"},
     {"homing.tolerance", 0.1},
-    {"homing.on_fault", "error"}});
+    {"homing.on_fault", "error"}};
+}
+
+TEST_F(PolicyControllerTest, AStateInterfaceFeedingSeveralEntriesIsRefusedUnlessAllowed)
+{
+  init(shared_interface_params(false));
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+}
+
+TEST_F(PolicyControllerTest, AnAllowedStateInterfaceCanFeedSeveralEntries)
+{
+  init(shared_interface_params(true));
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   auto names = controller.state_interface_configuration().names;
   std::sort(names.begin(), names.end());
@@ -266,16 +278,24 @@ TEST_F(PolicyControllerTest, AStateInterfaceCanFeedSeveralEntries)
   EXPECT_EQ(update(), controller_interface::return_type::ERROR);
 }
 
-TEST_F(PolicyControllerTest, RemapThatMakesTheEncoderCheckCompareAnEncoderWithItselfIsRejected)
+TEST_F(PolicyControllerTest, AllowingSharedStateInterfacesLeavesTheirUseToTheUser)
 {
-  init({
-    {"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}},
-    {"safety_checks", StringArray{"homing"}},
-    {"homing.type", "policy_framework/EncoderMismatchCheck"},
-    {"homing.joints", StringArray{"j1"}},  // position_interface left at position
-    {"homing.tolerance", 0.1},
-    {"homing.on_fault", "error"}});
-  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
+  // The encoder check compares the absolute encoder with itself: refused by default, accepted
+  // (with a warning) once the user allows shared state interfaces.
+  for (const bool allow : {false, true}) {
+    init({
+      {"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}},
+      {"allow_shared_state_interfaces", allow},
+      {"safety_checks", StringArray{"homing"}},
+      {"homing.type", "policy_framework/EncoderMismatchCheck"},
+      {"homing.joints", StringArray{"j1"}},  // position_interface left at position
+      {"homing.tolerance", 0.1},
+      {"homing.on_fault", "error"}});
+    EXPECT_EQ(
+      controller.configure().id(),
+      allow ? State::PRIMARY_STATE_INACTIVE : State::PRIMARY_STATE_UNCONFIGURED) << allow;
+    controller.get_node()->shutdown();
+  }
 }
 
 TEST_F(PolicyControllerTest, UpdateRunsPolicyFromStateToCommandInterfaces)

@@ -37,3 +37,8 @@ policy_controller:
     read_only: true
     validation:
       unique<>: null
+  allow_shared_state_interfaces:
+    type: bool
+    default_value: false
+    description: "Accept a state interface that feeds several entries through state_interface_remap (e.g. <joint>/position and <joint>/absolute_position both from the absolute encoder), with a warning; false: configuring fails. Two readers of the same value may then never disagree, e.g. a safety check comparing it with itself: checking that the configuration is right is the user's responsibility."
+    read_only: true
