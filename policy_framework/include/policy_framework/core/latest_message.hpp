@@ -15,11 +15,15 @@
 #ifndef POLICY_FRAMEWORK__CORE__LATEST_MESSAGE_HPP_
 #define POLICY_FRAMEWORK__CORE__LATEST_MESSAGE_HPP_
 
+#include <functional>
+#include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 #include "realtime_tools/realtime_buffer.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "rosidl_runtime_cpp/traits.hpp"
 
 namespace policy_framework
 {
@@ -68,10 +72,69 @@ public:
   /// @return Current time of the node clock (the receive_time clock), seconds.
   double now() const {return clock_->now().seconds();}
 
+  /// Take the latest message as the one latched() returns. Real-time safe; call from the
+  /// thread that reads latched().
+  void latch() {latched_ = get();}
+
+  /// @return The message taken by the last latch() (null before any). Real-time safe.
+  const Received & latched() const {return latched_;}
+
 private:
   rclcpp::Clock::SharedPtr clock_;
   typename rclcpp::Subscription<MsgT>::SharedPtr sub_;
   realtime_tools::RealtimeBuffer<Received> buffer_;
+  Received latched_;
+};
+
+/**
+ * @brief One LatestMessage per topic, shared by every reader of the topic (the topic
+ *        observation terms of all the policies of a host), latched once per cycle.
+ *
+ * Two terms on one topic (e.g. the joint positions and the joint velocities of one reference
+ * message) then read the same message in a cycle: with a subscription each, a message arriving
+ * between their two reads would mix two messages in one observation. The host calls latch()
+ * before every policy step, from the thread that steps.
+ */
+class TopicCache
+{
+public:
+  /**
+   * @brief The shared LatestMessage of @p topic, subscribed on @p node on first use.
+   * @param topic Resolved against @p node, so `~/x` and its full name are the same topic.
+   * @throws std::runtime_error when @p topic is already read with another message type.
+   */
+  template<typename MsgT>
+  std::shared_ptr<LatestMessage<MsgT>> subscribe(
+    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic)
+  {
+    const auto name = node->get_node_topics_interface()->resolve_topic_name(topic);
+    const std::string type = rosidl_generator_traits::name<MsgT>();
+    auto it = entries_.find(name);
+    if (it == entries_.end()) {
+      auto latest = std::make_shared<LatestMessage<MsgT>>();
+      latest->subscribe(node, name);
+      it = entries_.emplace(name, Entry{type, latest, [latest]() {latest->latch();}}).first;
+    } else if (it->second.type != type) {
+      throw std::runtime_error(
+              "topic " + name + " is read as " + it->second.type + ", not as " + type);
+    }
+    return std::static_pointer_cast<LatestMessage<MsgT>>(it->second.latest);
+  }
+
+  /// Latch every topic (LatestMessage::latch()). Real-time safe.
+  void latch()
+  {
+    for (auto & [name, entry] : entries_) {entry.latch();}
+  }
+
+private:
+  struct Entry
+  {
+    std::string type;
+    std::shared_ptr<void> latest;
+    std::function<void()> latch;
+  };
+  std::map<std::string, Entry> entries_;
 };
 
 }  // namespace policy_framework
