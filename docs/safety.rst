@@ -222,20 +222,44 @@ report a fault long after its cause is gone. The reason names the joint and both
      persist: true   # never recover by itself
 
 When the controller's ``state_interface_remap`` reads ``<joint>/position`` from the absolute
-encoder, the check would compare the absolute encoder with itself, so the controller refuses
-to configure. Give the incremental encoder its own entry and point the check at it:
+encoder, the check would compare the absolute encoder with itself: both of its entries read the
+same state interface, and the controller refuses to configure (`Shared state interfaces`_). Give
+the incremental encoder its own entry, point the check at it, and allow the shared interface:
 
 .. code-block:: yaml
 
    state_interface_remap:
      - leg_left_1_joint/position:=leg_left_1_joint/absolute_position
      - leg_left_1_joint/incremental_position:=leg_left_1_joint/position
+   allow_shared_state_interfaces: true   # position and absolute_position: absolute encoder
    homing:
      type: policy_framework/EncoderMismatchCheck
      on_fault: neutral_commands
      joints: [leg_left_1_joint]
      position_interface: incremental_position
      tolerance: 0.05
+
+Shared state interfaces
+-----------------------
+
+With ``state_interface_remap``, one state interface can feed several entries: above,
+``leg_left_1_joint/position`` and ``leg_left_1_joint/absolute_position`` both read the absolute
+encoder. Two readers then always see the same value. That is what a PD loop on the absolute
+encoder wants, but a safety check comparing those two entries can never fail, and nothing else
+warns about it.
+
+``PolicyController`` therefore refuses to configure while an interface feeds several entries,
+and names them. ``allow_shared_state_interfaces: true`` accepts it with a warning that names
+them again.
+
+.. warning::
+
+   With ``allow_shared_state_interfaces: true``, making sure that the configuration is right is
+   the user's responsibility. The controller does not know what a plugin compares: it accepts a
+   check that compares a value with itself (for example ``EncoderMismatchCheck`` on a remapped
+   joint without ``position_interface``) as readily as the setup above. Before setting it,
+   read the entries the warning lists and check that no safety check, observation or executor
+   relies on two of them differing.
 
 ``StateValueCheck`` fails while an entry has one of the ``<interface>.fault_values`` (compared
 after rounding to the nearest integer), or is not finite: codes whose faulty values are not at
