@@ -36,10 +36,11 @@ namespace policy_framework_mjlab
  * - `components`: the Twist components the term writes, in order, among `linear.x`,
  *   `linear.y`, `linear.z`, `angular.x`, `angular.y`, `angular.z` (default `linear.x`,
  *   `linear.y`, `angular.z`);
- * - `max`: empty (default) or one bound per component, not negative: each is clamped to
- *   [-max, max], e.g. the velocity range the policy is trained with.
+ * - `range.<component>`: `[min, max]` (min <= max) the component is clamped to, e.g. the
+ *   velocity range the policy is trained with; a component without one is not clamped.
  *
- * configure() throws std::runtime_error on an unknown or empty `components` or an invalid `max`.
+ * configure() throws std::runtime_error on an unknown or empty `components`, an invalid range,
+ * or a range of a component that is not in `components`.
  */
 class TwistCommandTerm : public policy_framework::CommandTerm<geometry_msgs::msg::Twist>
 {
@@ -59,7 +60,8 @@ protected:
 private:
   /// Per written value: its component, as an index in [linear.x .. angular.z].
   std::vector<size_t> components_;
-  /// Per written value: its bound (infinity for none).
+  /// Per written value: its range (infinite for none).
+  std::vector<double> min_;
   std::vector<double> max_;
 };
 
