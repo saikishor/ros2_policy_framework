@@ -207,11 +207,6 @@ public:
   /// @return Every reaction the configuration can lead to, for hosts to check their support.
   std::vector<FaultReaction> fault_reactions() const;
 
-  /// SafetyCheck::validate() of every `safety_checks` plugin, for hosts to call once they set
-  /// the state's DataStore::source() (e.g. the controller's `state_interface_remap`).
-  /// @throws std::runtime_error from the first check that refuses.
-  void validate_checks() const;
-
   /// @return Whether any `safety.*` check or `safety_checks` plugin is configured.
   bool has_safety_checks() const
   {

@@ -373,11 +373,6 @@ FaultReaction PolicyRunner::reaction_of(
          *verdict.reaction : FaultReaction::ERROR;
 }
 
-void PolicyRunner::validate_checks() const
-{
-  for (const auto & c : checks_) {c.check->validate(state_);}
-}
-
 std::vector<FaultReaction> PolicyRunner::fault_reactions() const
 {
   std::vector<FaultReaction> all{policy_failure_reaction_};

@@ -129,9 +129,6 @@ class EncoderMismatchCheck : public SafetyCheck
 public:
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
   Verdict check(const DataStore & state, double now, std::string & reason) override;
-  /// @throws std::runtime_error when both entries of a joint read the same source, e.g.
-  ///         `<joint>/position` remapped to the absolute encoder: it would never fail.
-  void validate(const DataStore & state) const override;
   /// Forgets a persisting failure.
   void reset() override;
 
