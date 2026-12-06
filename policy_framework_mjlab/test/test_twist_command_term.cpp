@@ -29,13 +29,59 @@ using policy_framework::DataStore;
 using policy_framework::ModelInfo;
 using policy_framework::TensorMap;
 using policy_framework_mjlab::TwistCommandTerm;
+using Twist = geometry_msgs::msg::Twist;
+
+namespace
+{
+
+/// A node named @p name with the parameters @p params.
+rclcpp_lifecycle::LifecycleNode::SharedPtr make_node(
+  const std::string & name, const std::vector<rclcpp::Parameter> & params)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides(params);
+  return std::make_shared<rclcpp_lifecycle::LifecycleNode>(name, opts);
+}
+
+/// Configure a TwistCommandTerm "p.terms.command" on a node with the parameters @p params.
+void configure(const std::string & name, const std::vector<rclcpp::Parameter> & params)
+{
+  DataStore state;
+  TwistCommandTerm term;
+  term.configure({make_node(name, params), "p.terms.command"}, ModelInfo{}, state);
+}
+
+/**
+ * @brief Publish @p msg on @p topic, spinning @p node and computing @p term into @p out, until
+ *        @p done() (at most 5 s).
+ * @return The stamp of the last compute().
+ */
+template<typename Done>
+double publish_until(
+  const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
+  const Twist & msg, TwistCommandTerm & term, const DataStore & state, float * out, Done done)
+{
+  auto pub_node = std::make_shared<rclcpp::Node>(node->get_name() + std::string("_pub"));
+  auto pub = pub_node->create_publisher<Twist>(topic, 10);
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node->get_node_base_interface());
+  double stamp = 0.0;
+  for (int i = 0; i < 500 && !done(); ++i) {
+    pub->publish(msg);
+    exec.spin_some();
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    stamp = term.compute(state, TensorMap{}, out);
+  }
+  return stamp;
+}
+
+}  // namespace
 
 TEST(TwistCommandTerm, IsLinearXYAngularZOfTheTopicAndZeroWhenAbsentOrStale)
 {
-  rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.command.topic", "/test_twist_term"},
-      {"p.terms.command.timeout", 0.3}});
-  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_twist_term", opts);
+  auto node = make_node(
+    "test_twist_term",
+    {{"p.terms.command.topic", "/test_twist_term"}, {"p.terms.command.timeout", 0.3}});
   DataStore state;
   TwistCommandTerm term;
   ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
@@ -51,22 +97,13 @@ TEST(TwistCommandTerm, IsLinearXYAngularZOfTheTopicAndZeroWhenAbsentOrStale)
   EXPECT_FLOAT_EQ(out[1], 0.0F);
   EXPECT_FLOAT_EQ(out[2], 0.0F);
 
-  auto pub_node = std::make_shared<rclcpp::Node>("test_twist_term_pub");
-  auto pub = pub_node->create_publisher<geometry_msgs::msg::Twist>("/test_twist_term", 10);
-  rclcpp::executors::SingleThreadedExecutor exec;
-  exec.add_node(node->get_node_base_interface());
-  geometry_msgs::msg::Twist msg;
+  Twist msg;
   msg.linear.x = 0.6;
   msg.linear.y = -0.1;
   msg.linear.z = 5.0;  // not part of the mjlab command
   msg.angular.z = 0.3;
-  double stamp = 0.0;
-  for (int i = 0; i < 500 && out[0] < 0.5F; ++i) {
-    pub->publish(msg);
-    exec.spin_some();
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    stamp = term.compute(state, TensorMap{}, out);
-  }
+  const double stamp = publish_until(
+    node, "/test_twist_term", msg, term, state, out, [&]() {return out[0] > 0.5F;});
   EXPECT_GT(stamp, before);
   EXPECT_FLOAT_EQ(out[0], 0.6F);
   // A Twist has no header: the command in effect is stamped with its receive time.
@@ -85,38 +122,24 @@ TEST(TwistCommandTerm, IsLinearXYAngularZOfTheTopicAndZeroWhenAbsentOrStale)
 TEST(TwistCommandTerm, RejectsADisabledTimeout)
 {
   // Without a timeout a lost operator would keep the last command applied for ever.
-  rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.command.timeout", 0.0}});
-  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_twist_no_timeout", opts);
-  DataStore state;
-  TwistCommandTerm term;
-  EXPECT_ANY_THROW(term.configure({node, "p.terms.command"}, ModelInfo{}, state));
+  EXPECT_ANY_THROW(configure("test_twist_no_timeout", {{"p.terms.command.timeout", 0.0}}));
 }
 
 TEST(TwistCommandTerm, IsZeroWhileTheSafetyEntryIsZero)
 {
-  rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.command.topic", "/test_twist_term_safety"}});
-  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_twist_term_safety", opts);
+  auto node =
+    make_node("test_twist_term_safety", {{"p.terms.command.topic", "/test_twist_term_safety"}});
   DataStore state;
   const auto safe = state.add("safety/safe");
   state.set(safe, 1.0, 0.0);
   TwistCommandTerm term;
   ASSERT_EQ(term.configure({node, "p.terms.command", nullptr, "safety/safe"}, ModelInfo{}, state), 3U);
 
-  auto pub_node = std::make_shared<rclcpp::Node>("test_twist_term_safety_pub");
-  auto pub = pub_node->create_publisher<geometry_msgs::msg::Twist>("/test_twist_term_safety", 10);
-  rclcpp::executors::SingleThreadedExecutor exec;
-  exec.add_node(node->get_node_base_interface());
-  geometry_msgs::msg::Twist msg;
+  Twist msg;
   msg.linear.x = 0.6;
   float out[3] = {};
-  for (int i = 0; i < 500 && out[0] < 0.5F; ++i) {
-    pub->publish(msg);
-    exec.spin_some();
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    term.compute(state, TensorMap{}, out);
-  }
+  publish_until(
+    node, "/test_twist_term_safety", msg, term, state, out, [&]() {return out[0] > 0.5F;});
   ASSERT_FLOAT_EQ(out[0], 0.6F);
 
   state.set(safe, 0.0, 0.0);
@@ -126,32 +149,22 @@ TEST(TwistCommandTerm, IsZeroWhileTheSafetyEntryIsZero)
 
 TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToMax)
 {
-  rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.command.topic", "/test_twist_term_components"},
+  auto node = make_node(
+    "test_twist_components", {{"p.terms.command.topic", "/test_twist_term_components"},
       {"p.terms.command.components",
         std::vector<std::string>{"linear.z", "linear.x", "angular.y"}},
       {"p.terms.command.max", std::vector<double>{0.2, 0.5, 0.5}}});
-  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_twist_components", opts);
   DataStore state;
   TwistCommandTerm term;
   ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
 
-  auto pub_node = std::make_shared<rclcpp::Node>("test_twist_components_pub");
-  auto pub =
-    pub_node->create_publisher<geometry_msgs::msg::Twist>("/test_twist_term_components", 10);
-  rclcpp::executors::SingleThreadedExecutor exec;
-  exec.add_node(node->get_node_base_interface());
-  geometry_msgs::msg::Twist msg;
+  Twist msg;
   msg.linear.x = 0.6;   // above max
   msg.linear.z = 0.1;
   msg.angular.y = -0.9;  // below -max
   float out[3] = {};
-  for (int i = 0; i < 500 && out[1] < 0.4F; ++i) {
-    pub->publish(msg);
-    exec.spin_some();
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    term.compute(state, TensorMap{}, out);
-  }
+  publish_until(
+    node, "/test_twist_term_components", msg, term, state, out, [&]() {return out[1] > 0.4F;});
   EXPECT_FLOAT_EQ(out[0], 0.1F);
   EXPECT_FLOAT_EQ(out[1], 0.5F);
   EXPECT_FLOAT_EQ(out[2], -0.5F);
@@ -159,14 +172,6 @@ TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToMax)
 
 TEST(TwistCommandTerm, RejectsInvalidComponentsOrMax)
 {
-  const auto configure = [](const std::string & name, std::vector<rclcpp::Parameter> params) {
-      rclcpp::NodeOptions opts;
-      opts.parameter_overrides(params);
-      auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(name, opts);
-      DataStore state;
-      TwistCommandTerm term;
-      term.configure({node, "p.terms.command"}, ModelInfo{}, state);
-    };
   using Names = std::vector<std::string>;
   using Bounds = std::vector<double>;
   EXPECT_THROW(
