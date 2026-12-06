@@ -392,6 +392,11 @@ optional, cover the situations described in the other pages:
      - Once configured: the reactions a ``Verdict`` may ask for besides ``on_fault``. The
        ``PolicyController`` refuses to configure when an executor cannot apply one. Default:
        none.
+   * - ``SafetyCheck::validate()``
+     - Once the host knows where every state entry is read from (``DataStore::source()``, set
+       by the controller's ``state_interface_remap``): throw to refuse a configuration that
+       cannot work. ``EncoderMismatchCheck`` refuses two entries read from the same encoder.
+       Default: accept.
    * - ``SafetyCheck::reset()``
      - When the host is reactivated, when its safety is reset (``~/reset_safety``), and when
        a check disabled by the previous policy applies again (:ref:`checks-per-policy`):
