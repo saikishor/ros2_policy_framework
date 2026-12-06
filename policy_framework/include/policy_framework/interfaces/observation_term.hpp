@@ -15,6 +15,7 @@
 #ifndef POLICY_FRAMEWORK__INTERFACES__OBSERVATION_TERM_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__OBSERVATION_TERM_HPP_
 
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -96,6 +97,10 @@ protected:
 /**
  * @brief Observation term fed directly by a topic (parameter `topic`, default given by the
  *        derived class). Ready once a message arrived; override ready() otherwise.
+ *
+ * Configured with the host's TopicCache (PluginContext::topics), the terms of all policies on
+ * one topic share one subscription and read the message latched for the cycle; without it (a
+ * test), the term subscribes itself and reads the latest message.
  */
 template<typename MsgT>
 class TopicTerm : public ObservationTerm
@@ -125,7 +130,14 @@ public:
               ctx.name + ".max_age: a command term has a timeout instead (its staleness is normal)");
     }
     const auto dim = configure_term(ctx, model);
-    topic_.subscribe(ctx.node, topic_parameter(ctx, default_topic_));
+    const auto topic = topic_parameter(ctx, default_topic_);
+    shared_ = ctx.topics != nullptr;
+    if (shared_) {
+      topic_ = ctx.topics->subscribe<MsgT>(ctx.node, topic);
+    } else {
+      topic_ = std::make_shared<LatestMessage<MsgT>>();
+      topic_->subscribe(ctx.node, topic);
+    }
     return dim;
   }
 
@@ -141,15 +153,20 @@ protected:
    */
   virtual size_t configure_term(const PluginContext & ctx, const ModelInfo & model) = 0;
 
-  /// @return The latest message (null until the first one) and when it arrived. Real-time safe.
-  Received latest() {return topic_.get();}
+  /**
+   * @return The latest message (null until the first one) and when it arrived; with the host's
+   *         TopicCache, the one latched for this cycle, the same for every term of the topic.
+   *         Real-time safe.
+   */
+  Received latest() {return shared_ ? topic_->latched() : topic_->get();}
 
   /// @return Current time of the node clock (the receive_time clock), seconds.
-  double now() const {return topic_.now();}
+  double now() const {return topic_->now();}
 
 private:
   std::string default_topic_;
-  LatestMessage<MsgT> topic_;
+  std::shared_ptr<LatestMessage<MsgT>> topic_;
+  bool shared_ = false;
 };
 
 namespace detail
