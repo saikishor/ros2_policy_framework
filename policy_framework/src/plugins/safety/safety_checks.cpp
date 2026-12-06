@@ -195,6 +195,19 @@ SafetyCheck::Verdict EncoderMismatchCheck::check(
   return {};
 }
 
+void EncoderMismatchCheck::validate(const DataStore & state) const
+{
+  for (const auto & j : joints_) {
+    if (state.source(j.absolute) == state.source(j.position)) {
+      throw std::runtime_error(
+              fmt::format(
+                "{} and {} both read {}: the check would compare an encoder with itself (see "
+                "position_interface)", state.names()[j.absolute], state.names()[j.position],
+                state.source(j.absolute)));
+    }
+  }
+}
+
 void EncoderMismatchCheck::reset() {persisted_reason_.clear();}
 
 void StateValueCheck::configure(const PluginContext & ctx, const DataStore &, DataStore & state)
