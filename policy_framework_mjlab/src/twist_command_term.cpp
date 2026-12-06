@@ -40,6 +40,8 @@ size_t TwistCommandTerm::configure_command(
     throw std::runtime_error(ctx.name + ".components is empty");
   }
   components_.clear();
+  min_.clear();
+  max_.clear();
   for (const auto & name : names) {
     const auto it = std::find(kComponents.begin(), kComponents.end(), name);
     if (it == kComponents.end()) {
@@ -48,17 +50,34 @@ size_t TwistCommandTerm::configure_command(
               "' (linear.x/y/z, angular.x/y/z)");
     }
     components_.push_back(static_cast<size_t>(it - kComponents.begin()));
+    const auto range =
+      policy_framework::get_parameter<std::vector<double>>(ctx, "range." + name, {});
+    if (range.empty()) {
+      // No range: an infinite one, so that write_command() always clamps.
+      min_.push_back(-std::numeric_limits<double>::infinity());
+      max_.push_back(std::numeric_limits<double>::infinity());
+    } else if (range.size() != 2 || !(range[0] <= range[1])) {
+      throw std::runtime_error(
+              ctx.name + ".range." + name + " must be [min, max] with min <= max");
+    } else {
+      min_.push_back(range[0]);
+      max_.push_back(range[1]);
+    }
   }
 
-  max_ = policy_framework::get_parameter<std::vector<double>>(ctx, "max", {});
-  if (!max_.empty() && max_.size() != components_.size()) {
-    throw std::runtime_error(ctx.name + ".max must be empty or have one bound per component");
+  // A range of a component the term does not write is a typo that would leave the intended
+  // component unbounded. Undeclared parameters are only seen among the overrides.
+  const auto prefix = ctx.name + ".range.";
+  for (const auto & [param, value] :
+    ctx.node->get_node_parameters_interface()->get_parameter_overrides())
+  {
+    if (param.rfind(prefix, 0) != 0) {continue;}
+    const auto name = param.substr(prefix.size());
+    if (std::find(names.begin(), names.end(), name) == names.end()) {
+      throw std::runtime_error(
+              ctx.name + ".range." + name + ": " + name + " is not among the components");
+    }
   }
-  if (std::any_of(max_.begin(), max_.end(), [](double m) {return !(m >= 0.0);})) {
-    throw std::runtime_error(ctx.name + ".max must not be negative");
-  }
-  // No bound: an infinite one, so that write_command() always clamps.
-  if (max_.empty()) {max_.assign(components_.size(), std::numeric_limits<double>::infinity());}
   return components_.size();
 }
 
@@ -68,7 +87,7 @@ void TwistCommandTerm::write_command(
   const std::array<double, 6> twist{{
     msg.linear.x, msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y, msg.angular.z}};
   for (size_t i = 0; i < components_.size(); ++i) {
-    out[i] = static_cast<float>(std::clamp(twist[components_[i]], -max_[i], max_[i]));
+    out[i] = static_cast<float>(std::clamp(twist[components_[i]], min_[i], max_[i]));
   }
 }
 

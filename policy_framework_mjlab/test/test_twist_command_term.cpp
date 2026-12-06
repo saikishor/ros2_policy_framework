@@ -147,43 +147,49 @@ TEST(TwistCommandTerm, IsZeroWhileTheSafetyEntryIsZero)
   EXPECT_FLOAT_EQ(out[0], 0.0F);
 }
 
-TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToMax)
+TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToTheirRange)
 {
   auto node = make_node(
     "test_twist_components", {{"p.terms.command.topic", "/test_twist_term_components"},
       {"p.terms.command.components",
         std::vector<std::string>{"linear.z", "linear.x", "angular.y"}},
-      {"p.terms.command.max", std::vector<double>{0.2, 0.5, 0.5}}});
+      {"p.terms.command.range.linear.x", std::vector<double>{-0.3, 0.5}},
+      {"p.terms.command.range.angular.y", std::vector<double>{-0.4, 1.0}}});
   DataStore state;
   TwistCommandTerm term;
   ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
 
   Twist msg;
-  msg.linear.x = 0.6;   // above max
-  msg.linear.z = 0.1;
-  msg.angular.y = -0.9;  // below -max
+  msg.linear.x = 0.6;    // above its range
+  msg.linear.z = 7.0;    // no range: as is
+  msg.angular.y = -0.9;  // below its (asymmetric) range
   float out[3] = {};
   publish_until(
     node, "/test_twist_term_components", msg, term, state, out, [&]() {return out[1] > 0.4F;});
-  EXPECT_FLOAT_EQ(out[0], 0.1F);
+  EXPECT_FLOAT_EQ(out[0], 7.0F);
   EXPECT_FLOAT_EQ(out[1], 0.5F);
-  EXPECT_FLOAT_EQ(out[2], -0.5F);
+  EXPECT_FLOAT_EQ(out[2], -0.4F);
 }
 
-TEST(TwistCommandTerm, RejectsInvalidComponentsOrMax)
+TEST(TwistCommandTerm, RejectsInvalidComponentsOrRanges)
 {
   using Names = std::vector<std::string>;
-  using Bounds = std::vector<double>;
+  using Range = std::vector<double>;
   EXPECT_THROW(
     configure("twist_unknown", {{"p.terms.command.components", Names{"linear.w"}}}),
     std::runtime_error);
   EXPECT_THROW(
-    configure("twist_max_size", {{"p.terms.command.max", Bounds{0.5, 0.5}}}),
+    configure("twist_range_size", {{"p.terms.command.range.linear.x", Range{0.5}}}),
     std::runtime_error);
   EXPECT_THROW(
-    configure("twist_max_negative", {{"p.terms.command.max", Bounds{0.5, -0.5, 0.5}}}),
+    configure("twist_range_order", {{"p.terms.command.range.linear.x", Range{0.5, -0.5}}}),
     std::runtime_error);
-  EXPECT_NO_THROW(configure("twist_max_ok", {{"p.terms.command.max", Bounds{0.5, 0.5, 0.8}}}));
+  // linear.z is not among the default components: a typo would leave it unbounded.
+  EXPECT_THROW(
+    configure("twist_range_unlisted", {{"p.terms.command.range.linear.z", Range{-0.2, 0.2}}}),
+    std::runtime_error);
+  EXPECT_NO_THROW(
+    configure("twist_range_ok", {{"p.terms.command.range.angular.z", Range{-0.8, 0.8}}}));
 }
 
 int main(int argc, char ** argv)
