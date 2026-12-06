@@ -162,8 +162,9 @@ void ExtraInputs::configure(
               ".type to an ExtraInput plugin, or " + ctx.name +
               ".unknown_extra_inputs to 'ignore' to leave it at zero");
     }
-    filler->configure(
-      {ctx.node, ctx.name + "." + prefix, ctx.kinematics, ctx.safety_entry, ctx.topics}, model, name, state);
+    auto filler_ctx = ctx;
+    filler_ctx.name = ctx.name + "." + prefix;
+    filler->configure(filler_ctx, model, name, state);
     inputs_.push_back({name, std::move(filler)});
   }
 }
