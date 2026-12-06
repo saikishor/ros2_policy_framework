@@ -111,8 +111,9 @@ command straight from its topic:
          timeout: 1.0
 
 By default it writes linear.x, linear.y and angular.z. ``components`` picks other Twist
-components, in order, and ``max`` clamps each one to ``[-max, max]`` (e.g. the training
-range):
+components, in order, and ``range.<component>: [min, max]`` clamps a component to its range
+(e.g. the training range; a component without one is not clamped, and a range of a component
+not in ``components`` fails configuration):
 
 .. code-block:: yaml
 
@@ -122,7 +123,10 @@ range):
          type: policy_framework_mjlab/TwistCommandTerm
          topic: /cmd_vel
          components: [angular.x, angular.y, angular.z]
-         max: [0.52, 0.52, 0.78]
+         range:
+           angular.x: [-0.52, 0.52]
+           angular.y: [-0.52, 0.52]
+           angular.z: [-0.78, 0.78]
 
 Topic terms share one subscription per topic on the host, across terms and policies, latched
 once before each policy step: terms on one topic read the same message in a cycle. To put the
