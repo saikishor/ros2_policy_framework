@@ -299,6 +299,8 @@ private:
   std::vector<size_t> kinematics_position_idx_;
   std::vector<size_t> kinematics_velocity_idx_;
   std::vector<std::shared_ptr<InputSource>> sources_;
+  /// Topic subscriptions of the observation terms of every policy, latched by step().
+  std::shared_ptr<TopicCache> topics_;
   std::vector<std::shared_ptr<Executor>> executors_;
   std::vector<std::pair<std::string, std::string>> executor_types_;
   // unique_ptr: the pipeline holds atomics, so it is replaced rather than reassigned.
