@@ -148,7 +148,7 @@ Easy to extend
 - **Plugins for every stage**: input sources, preprocessors, observation terms, inference,
   postprocessors, executors and safety checks, all loaded with pluginlib.
 - **Observation terms**: replace or add a single term of an mjlab observation without writing
-  a preprocessor. ``TopicTerm`` owns the subscription, and ``CommandTerm`` handles the gate,
+  a preprocessor. ``TopicTerm`` shares one subscription per topic, latched once per step, and ``CommandTerm`` handles the gate,
   the timeout and the stamps of a user command so that a term cannot forget them.
 - **Validated parameters**: the parameters are declared with generate_parameter_library, and
   an invalid value fails configuration with the parameter name. The observation term

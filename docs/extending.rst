@@ -123,8 +123,9 @@ under its name, so two policies can use the same plugin class with different set
 Example: an observation term from a topic
 -----------------------------------------
 
-``TopicTerm`` owns the subscription and hands the latest message to the control cycle
-safely. A term only says how big it is and how to write its value. Its ``max_age`` parameter
+``TopicTerm`` subscribes through the host's ``TopicCache`` and hands the message to the control
+cycle safely: every term on a topic, in any policy, shares one subscription and reads the
+message latched before the step. A term only says how big it is and how to write its value. Its ``max_age`` parameter
 makes the host fault when the topic stops (:doc:`safety`):
 
 .. code-block:: cpp
