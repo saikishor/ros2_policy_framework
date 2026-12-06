@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -56,6 +57,8 @@ size_t TwistCommandTerm::configure_command(
   if (std::any_of(max_.begin(), max_.end(), [](double m) {return !(m >= 0.0);})) {
     throw std::runtime_error(ctx.name + ".max must not be negative");
   }
+  // No bound: an infinite one, so that write_command() always clamps.
+  if (max_.empty()) {max_.assign(components_.size(), std::numeric_limits<double>::infinity());}
   return components_.size();
 }
 
@@ -65,9 +68,7 @@ void TwistCommandTerm::write_command(
   const std::array<double, 6> twist{{
     msg.linear.x, msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y, msg.angular.z}};
   for (size_t i = 0; i < components_.size(); ++i) {
-    double v = twist[components_[i]];
-    if (!max_.empty()) {v = std::clamp(v, -max_[i], max_[i]);}
-    out[i] = static_cast<float>(v);
+    out[i] = static_cast<float>(std::clamp(twist[components_[i]], -max_[i], max_[i]));
   }
 }
 
