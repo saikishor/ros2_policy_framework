@@ -15,6 +15,8 @@
 #ifndef POLICY_FRAMEWORK_MJLAB__TWIST_COMMAND_TERM_HPP_
 #define POLICY_FRAMEWORK_MJLAB__TWIST_COMMAND_TERM_HPP_
 
+#include <vector>
+
 #include "geometry_msgs/msg/twist.hpp"
 #include "policy_framework/interfaces/observation_term.hpp"
 
@@ -22,13 +24,22 @@ namespace policy_framework_mjlab
 {
 
 /**
- * @brief mjlab velocity `command` term (linear.x, linear.y, angular.z) read directly from a
- *        geometry_msgs/Twist topic, without going through the state store.
+ * @brief Velocity command term of chosen geometry_msgs/Twist components, read directly from
+ *        the topic without going through the state store: by default the mjlab velocity
+ *        `command` (linear.x, linear.y, angular.z); e.g. a WBC's `ref_base_lin_vel_b` (linear
+ *        x, y, z) and `ref_base_ang_vel_b` (angular x, y, z) from the same topic.
  *
  * A policy_framework::CommandTerm: parameters (under `<policy>.terms.<term>.`) `topic`
  * (default `cmd_vel`) and `timeout` (seconds, default 1.0, above zero); zero velocity is its
  * neutral command (no command, an old one, a closed CommandGate). Stamped now: a Twist has no
- * header.
+ * header. Also:
+ * - `components`: the Twist components the term writes, in order, among `linear.x`,
+ *   `linear.y`, `linear.z`, `angular.x`, `angular.y`, `angular.z` (default `linear.x`,
+ *   `linear.y`, `angular.z`);
+ * - `max`: empty (default) or one bound per component, not negative: each is clamped to
+ *   [-max, max], e.g. the velocity range the policy is trained with.
+ *
+ * configure() throws std::runtime_error on an unknown or empty `components` or an invalid `max`.
  */
 class TwistCommandTerm : public policy_framework::CommandTerm<geometry_msgs::msg::Twist>
 {
@@ -36,6 +47,7 @@ public:
   TwistCommandTerm() : CommandTerm("cmd_vel", 1.0) {}
 
 protected:
+  /// @return Number of floats of the term: one per component.
   size_t configure_command(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model)
   override;
@@ -43,6 +55,12 @@ protected:
     const geometry_msgs::msg::Twist & msg, const policy_framework::DataStore & state,
     float * out) override;
   void write_neutral(const policy_framework::DataStore & state, float * out) override;
+
+private:
+  /// Per written value: its component, as an index in [linear.x .. angular.z].
+  std::vector<size_t> components_;
+  /// Per written value: its bound; empty for none.
+  std::vector<double> max_;
 };
 
 }  // namespace policy_framework_mjlab
