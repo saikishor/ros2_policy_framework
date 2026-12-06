@@ -47,9 +47,11 @@ namespace policy_framework
  * `state_interface_remap` (string array of ROS-style `<entry>:=<interface>` remaps) reads a
  * state entry from another state interface, e.g. `[j1/position:=j1/absolute_position]`: every
  * reader of `j1/position` (observations, executors, safety checks, kinematics) then gets the
- * absolute encoder. One interface may feed several entries (claimed once; see
- * EncoderMismatchCheck for a remapped joint). Throws from configure() on a remap without `:=`,
- * an empty side, or an entry not read from a state interface.
+ * absolute encoder. Throws from configure() on a remap without `:=`, an empty side, or an entry
+ * not read from a state interface, and while one interface feeds several entries: two readers
+ * of the same value (e.g. a safety check comparing it with itself) may never fail.
+ * `allow_shared_state_interfaces: true` accepts it (claimed once, a warning names the entries),
+ * leaving the configuration to the user's responsibility (docs/safety.rst).
  *
  * Outputs: `executors` are InterfaceExecutor plugins (each needs `<name>.type`) that turn the
  * commands into command interface values, e.g. policy_framework/PdEffortExecutor (PD law into
