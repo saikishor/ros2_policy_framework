@@ -192,7 +192,7 @@ interface. A non-finite value is out of bounds; an entry never received is not c
 ``JumpCheck`` fails when an entry changes more than ``<interface>.max_delta`` between two
 cycles, for example an encoder glitch, or when it is not finite. The first value is never a
 jump, and after a jump it keeps comparing with the last value before it, so a lasting offset
-keeps it failing. Do not use it on values that wrap, such as the position of a continuous joint in
+keeps it failing. The other entries are still compared cycle to cycle meanwhile. Do not use it on values that wrap, such as the position of a continuous joint in
 [-pi, pi]:
 
 .. code-block:: yaml

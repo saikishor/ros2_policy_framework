@@ -81,7 +81,8 @@ private:
  * - `<interface>.max_delta` (double, required, > 0): largest change between two cycles
  *
  * The first value received after configure() or reset() is never a jump. A non-finite value is
- * a jump. A wrapping value (the position of a continuous joint reported in [-pi, pi]) jumps by
+ * a jump. Every entry is checked each cycle; an entry that jumped keeps its value from before
+ * the jump (so a lasting offset keeps failing), the others keep following their own. A wrapping value (the position of a continuous joint reported in [-pi, pi]) jumps by
  * 2 pi at the wrap: do not check those.
  */
 class JumpCheck : public SafetyCheck
