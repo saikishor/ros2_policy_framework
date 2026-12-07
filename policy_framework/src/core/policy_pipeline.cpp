@@ -144,7 +144,9 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
   ++steps_;
   if (e.policy.max_steps > 0 && steps_ >= e.policy.max_steps) {
     // Bypasses request_switch() on purpose: the interruptible check must not block the return.
-    requested_.store(static_cast<int>(return_to_));
+    // Only when nothing is pending: a switch accepted (and answered) during this step wins.
+    int none = -1;
+    requested_.compare_exchange_strong(none, static_cast<int>(return_to_));
   }
   return Status::OK;
 }
