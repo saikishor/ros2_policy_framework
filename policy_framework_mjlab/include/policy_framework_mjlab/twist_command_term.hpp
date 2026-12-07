@@ -31,8 +31,8 @@ namespace policy_framework_mjlab
  *
  * A policy_framework::CommandTerm: parameters (under `<policy>.terms.<term>.`) `topic`
  * (default `cmd_vel`) and `timeout` (seconds, default 1.0, above zero); zero velocity is its
- * neutral command (no command, an old one, a closed CommandGate). Stamped now: a Twist has no
- * header. Also:
+ * neutral command (no command, an old one, a closed CommandGate, a written component that is
+ * not finite). Stamped now: a Twist has no header. Also:
  * - `components`: the Twist components the term writes, in order, among `linear.x`,
  *   `linear.y`, `linear.z`, `angular.x`, `angular.y`, `angular.z` (default `linear.x`,
  *   `linear.y`, `angular.z`);
@@ -52,6 +52,8 @@ protected:
   size_t configure_command(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model)
   override;
+  /// @return false when a written component is not finite: the neutral (zero) command is used.
+  bool usable(const geometry_msgs::msg::Twist & msg) override;
   void write_command(
     const geometry_msgs::msg::Twist & msg, const policy_framework::DataStore & state,
     float * out) override;
