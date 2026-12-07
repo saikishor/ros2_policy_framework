@@ -17,6 +17,8 @@
 #include "core/entry_name.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -162,6 +164,12 @@ void TwistSource::read(DataStore & state, double now)
   }
   const auto & m = *in.msg;
   const double v[] = {m.linear.x, m.linear.y, m.linear.z, m.angular.x, m.angular.y, m.angular.z};
+  // A malformed command stops, like a missing one: NaN would fail the policy step.
+  if (!std::all_of(std::begin(v), std::end(v), [](double x) {return std::isfinite(x);})) {
+    const double zero[6] = {};
+    fields_.write(state, zero, now);
+    return;
+  }
   // A Twist has no header: the command in effect now (its staleness is the timeout's job).
   fields_.write(state, v, now);
 }
