@@ -135,20 +135,31 @@ void JumpCheck::configure(const PluginContext & ctx, const DataStore &, DataStor
 
 SafetyCheck::Verdict JumpCheck::check(const DataStore & state, double, std::string & reason)
 {
+  // Every entry is evaluated, also after a failing one: an entry skipped in a cycle would be
+  // compared over two cycles in the next one and could report a jump it did not make.
+  const Entry * first = nullptr;
+  double first_value = 0.0;
   for (auto & e : entries_) {
     if (!state.received(e.index)) {continue;}
     const double v = state.get(e.index);
     // isfinite() for a first value; the negated comparison also fails a NaN difference.
     if (!std::isfinite(v) || (e.has_previous && !(std::abs(v - e.previous) <= e.max_delta))) {
-      reason = fmt::format(
-        "{} jumped from {} to {}, more than {}", state.names()[e.index], e.previous, v,
-        e.max_delta);
-      return {false, std::nullopt};
+      // The jumping entry keeps its value from before the jump, until it is back near it or
+      // reset() is called.
+      if (!first) {
+        first = &e;
+        first_value = v;
+      }
+      continue;
     }
     e.previous = v;
     e.has_previous = true;
   }
-  return {};
+  if (!first) {return {};}
+  reason = fmt::format(
+    "{} jumped from {} to {}, more than {}", state.names()[first->index], first->previous,
+    first_value, first->max_delta);
+  return {false, std::nullopt};
 }
 
 void JumpCheck::reset()
