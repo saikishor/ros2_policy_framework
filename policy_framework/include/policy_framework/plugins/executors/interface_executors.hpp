@@ -40,7 +40,8 @@ namespace policy_framework
  *   otherwise the parameters.
  *
  * Parameters (under `<name>.`):
- * - `joints` (string array, default: every command entry ending in `/position`)
+ * - `joints` (string array, default: every command entry ending in `/position`); configure()
+ *   throws when there is none
  * - `effort_interface` (default `effort`)
  * - `stiffness`, `damping` (double arrays, one per joint): fallback gains
  * - `effort_limits.<joint>` (double per joint name, default 0 = no clamping; no `joints` list
@@ -110,7 +111,8 @@ private:
  * Parameters (under `<name>.`):
  * - `prefix` (default empty: the entry name is the interface name)
  * - `interfaces` (string array, default `[position, velocity]`): only entries
- *   `<joint>/<interface>` with one of these interfaces are written.
+ *   `<joint>/<interface>` with one of these interfaces are written. configure() throws
+ *   std::runtime_error when no command entry matches (e.g. a typo).
  *
  * Entries the policy never wrote are left unchanged; safe_values() leaves everything
  * unchanged (the chained controller keeps holding the last reference).
