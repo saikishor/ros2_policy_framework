@@ -166,7 +166,8 @@ private:
   // Only touched from step().
   bool needs_activate_ = true;
   int steps_ = 0;
-  size_t return_to_ = 0;  ///< Where a policy with max_steps returns to.
+  /// Where a policy with max_steps returns to, unless a switch is already pending then.
+  size_t return_to_ = 0;
   double observation_stamp_ = 0.0;
   StageTimes stage_times_;
   std::string error_;

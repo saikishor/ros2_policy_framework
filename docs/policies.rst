@@ -48,7 +48,8 @@ Two per-policy parameters shape this:
 ``max_steps``
    After this many steps the pipeline returns by itself to the policy it interrupted (the
    default, first, policy after an activation or a safety reset); switching from one such
-   motion to another keeps the original one to return to. Use it
+   motion to another keeps the original one to return to. A switch accepted during the last
+   step wins over this return. Use it
    for a motion of a known length.
 
 ``interruptible``
