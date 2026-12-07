@@ -64,7 +64,8 @@ public:
   struct Violation
   {
     Check check;
-    /// Measured value: tilt (rad), observation age (s); unused (0) for the joint check.
+    /// Measured value: tilt (rad, NaN for a non-finite orientation), observation age (s);
+    /// unused (0) for the joint check.
     double value;
     /// For the joint check, every joint out of its limits: its index among the checked joints
     /// (see joint_name()), and its position at the same index of @p positions.
@@ -83,7 +84,8 @@ public:
 
   /**
    * @return The violation of every check, indexed by bit(); for the joint positions, every
-   *         joint out of its limits. Does not allocate unless a check is violated.
+   *         joint out of its limits. A non-finite orientation or joint position is a
+   *         violation (a failing sensor). Does not allocate unless a check is violated.
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).

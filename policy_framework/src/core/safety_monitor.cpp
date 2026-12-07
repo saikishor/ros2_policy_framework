@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <fmt/format.h>
@@ -30,6 +31,7 @@ std::string SafetyMonitor::describe(const Violation & violation) const
 {
   switch (violation.check) {
     case Check::TILT:
+      if (std::isnan(violation.value)) {return "non-finite IMU orientation (safety.max_tilt)";}
       return fmt::format("tilt of {} rad above safety.max_tilt", violation.value);
     case Check::JOINT_POSITION: {
         const auto & joints = violation.joints;
@@ -87,7 +89,11 @@ SafetyMonitor::Violations SafetyMonitor::check(
     const double z = state.get(orientation_[2]);
     const double w = state.get(orientation_[3]);
     const double norm2 = x * x + y * y + z * z + w * w;
-    if (norm2 > 0.0) {
+    // A non-finite orientation is a failing IMU: no tilt can be ruled out, so it is a violation
+    // (NaN would otherwise pass every comparison below).
+    if (!std::isfinite(norm2)) {
+      v[bit(Check::TILT)] = Violation{Check::TILT, std::numeric_limits<double>::quiet_NaN(), {}, {}};
+    } else if (norm2 > 0.0) {
       // z component of the IMU z axis in the world: the cosine of the tilt.
       const double c = std::clamp(1.0 - 2.0 * (x * x + y * y) / norm2, -1.0, 1.0);
       const double tilt = std::acos(c);
@@ -99,7 +105,8 @@ SafetyMonitor::Violations SafetyMonitor::check(
     const auto & j = positions_[i];
     if (!state.received(j.index)) {continue;}
     const double q = state.get(j.index);
-    if (q < j.lower || q > j.upper) {
+    // Negated so a NaN position (a failing encoder) is outside the limits too.
+    if (!(q >= j.lower && q <= j.upper)) {
       auto & joint = v[bit(Check::JOINT_POSITION)];
       if (!joint) {joint = Violation{Check::JOINT_POSITION, 0.0, {}, {}};}
       joint->joints.push_back(i);
