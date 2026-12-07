@@ -542,7 +542,7 @@ too fast is better stopped at once. The reactions, from the most control kept to
      - PD law around the position at the fault; zero effort for a joint without gains
      - not supported
    * - ``DAMP``
-     - ``effort = -fault_damping * velocity`` within ``effort_limits``; needs a
+     - ``effort = -fault_damping * velocity`` within ``effort_limits.<joint>``; needs a
        ``fault_damping.<joint>`` above zero on every joint
      - not supported
    * - ``SAFE``
@@ -795,7 +795,7 @@ The checks above detect a fault and the reactions stop the policy; nothing corre
 commands instead:
 
 - Commands are never clamped to joint position or velocity limits: leaving a limit is a
-  fault. Only ``PdEffortExecutor`` clamps its efforts (``effort_limits``).
+  fault. Only ``PdEffortExecutor`` clamps its efforts (``effort_limits.<joint>``).
 - There is no self-collision check.
 - There is no recovery motion, such as going to a predefined pose: that is the job of a
   fallback controller, reached with ``ERROR``.
