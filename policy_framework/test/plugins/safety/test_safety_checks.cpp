@@ -254,6 +254,21 @@ TEST_F(JumpCheckTest, FaultsOnAChangeAboveMaxDeltaBetweenTwoCycles)
   EXPECT_NE(reason.find("j2/position"), std::string::npos) << reason;
 }
 
+TEST_F(JumpCheckTest, KeepsTheOtherEntriesCurrentWhileOneJumps)
+{
+  set("j1/position", 0.0);
+  set("j2/position", 0.0);
+  EXPECT_TRUE(ok());
+  set("j1/position", 1.0);  // a jump
+  set("j2/position", 0.08);
+  EXPECT_FALSE(ok());
+  EXPECT_NE(reason.find("j1/position"), std::string::npos) << reason;
+  // j1 is back; j2 moved 0.08 again, not 0.16 since the cycle before the jump.
+  set("j1/position", 0.0);
+  set("j2/position", 0.16);
+  EXPECT_TRUE(ok()) << reason;
+}
+
 TEST_F(JumpCheckTest, FaultsOnANonFiniteValue)
 {
   set("j1/position", std::nan(""));  // even as a first value
