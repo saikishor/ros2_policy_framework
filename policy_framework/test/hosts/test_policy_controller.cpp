@@ -797,6 +797,29 @@ TEST_F(ControllerSafetyTest, RefusesToActivateWhileACheckStopsThePolicy)
   EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));  // following the policy
 }
 
+TEST_F(ControllerSafetyTest, TheActivationCheckSeesTheInputSources)
+{
+  // A check on an entry that only a source provides (e.g. a topic) must see it at activation.
+  init_checked("damp", {
+    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0},
+    {"sources", StringArray{"fixed"}},
+    {"fixed.type", "policy_framework/ConstantSource"},
+    {"fixed.entries", StringArray{"robot/mode"}},
+    {"fixed.values", std::vector<double>{5.0}},
+    {"safety_checks", StringArray{"speed", "mode"}},
+    {"mode.type", "policy_framework/StateBoundsCheck"},
+    {"mode.prefixes", StringArray{"robot"}},
+    {"mode.interfaces", StringArray{"mode"}},
+    {"mode.mode.min", 0.0},
+    {"mode.mode.max", 1.0},
+    {"mode.on_fault", "damp"}});
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  assign();
+  set_state("j1/position", 1.0);
+  set_state("j2/position", 2.0);
+  set_state("j3/position", 3.0);
+  EXPECT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_INACTIVE);
+}
 
 TEST_F(ControllerSafetyTest, WithoutTheActivationCheckAFailingCheckReactsInTheFirstUpdate)
 {
