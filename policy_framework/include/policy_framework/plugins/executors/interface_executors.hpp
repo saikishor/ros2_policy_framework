@@ -43,7 +43,9 @@ namespace policy_framework
  * - `joints` (string array, default: every command entry ending in `/position`)
  * - `effort_interface` (default `effort`)
  * - `stiffness`, `damping` (double arrays, one per joint): fallback gains
- * - `effort_limits` (double array, one per joint, default empty = no clamping): |effort| bound
+ * - `effort_limits.<joint>` (double per joint name, default 0 = no clamping; no `joints` list
+ *   needed): |effort| bound. A negative value, or a name that is not a driven joint, throws from
+ *   configure()
  * - `fault_damping.<joint>` (double per joint name, default 0; no `joints` list needed): the
  *   DAMP fault reaction writes effort = -fault_damping * velocity, within the effort limits
  *   (zero effort for a joint without a valid velocity); DAMP is only supported when every joint
@@ -63,7 +65,8 @@ namespace policy_framework
 class PdEffortExecutor : public InterfaceExecutor
 {
 public:
-  /// @throws std::runtime_error without gains for a joint, or on array size mismatch.
+  /// @throws std::runtime_error without gains for a joint, on array size mismatch, or on a
+  ///         negative or unknown-joint `effort_limits`/`fault_damping`.
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
   const std::vector<std::string> & command_interfaces() const override {return interfaces_;}
   /// Joint positions and velocities: the PD feedback.
