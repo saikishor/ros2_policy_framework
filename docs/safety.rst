@@ -42,7 +42,8 @@ From activation to deactivation
 Refused activation
 ~~~~~~~~~~~~~~~~~~
 
-The controller reads its state interfaces and runs the safety checks when it is activated. It
+The controller reads its state interfaces and input sources, and runs the safety checks, when
+it is activated. It
 refuses to activate (it stays inactive) while a state interface reads NaN, or while a check
 whose reaction stops the policy already fails; ``log`` and ``neutral_commands`` do not
 refuse. A failed activation also stops the switch of the command interfaces, for example to
