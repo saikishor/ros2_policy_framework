@@ -178,6 +178,7 @@ Defined in ``policy_framework/params/plugins/executors/pd_effort_executor_parame
    :prefix: <executor>
 
 .. generate_parameter_library_details:: ../policy_framework/params/plugins/executors/pd_effort_executor_parameters.yaml
+   parameters_context/pd_effort_executor.yaml
 
 ``reference_interface_executor``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

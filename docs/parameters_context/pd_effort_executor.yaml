@@ -1,0 +1,16 @@
+# Context for the generate_parameter_library_details directive of pd_effort_executor (parameters.rst):
+# parameters declared in code, one per joint name, because the joints may come from the command
+# entries (empty joints), which generate_parameter_library cannot know. Each key is rendered as a
+# parameter entry, appended after the generated ones.
+"effort_limits.<joint> (double)": |
+  Bound on the absolute effort of <joint>, e.g. effort_limits.leg_left_1_joint: 150.0. No joints
+  list needed. Refused in configure() when <joint> is not a driven joint.
+  Default:  0.0 (no clamping)
+  Constraints: greater than or equal to 0.0
+"fault_damping.<joint> (double)": |
+  Damping of <joint> in the DAMP fault reaction: effort = -fault_damping * velocity, within
+  effort_limits.<joint> (zero effort without a valid velocity), e.g.
+  fault_damping.leg_left_1_joint: 3.0. No joints list needed. DAMP is supported only when every
+  driven joint has a value above zero. Refused in configure() when <joint> is not a driven joint.
+  Default:  0.0 (DAMP not supported)
+  Constraints: greater than or equal to 0.0
