@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <functional>
 #include <string>
 #include <thread>
 
@@ -47,6 +48,7 @@ public:
   bool run(const TensorMap & in, TensorMap & out) override
   {
     ++runs;
+    if (during_run) {during_run();}
     std::this_thread::sleep_for(delay);
     out.at("actions").data[0] = nan ? std::nanf("") : in.at("obs").data[0] + offset_;
     return true;
@@ -54,6 +56,7 @@ public:
   int runs = 0;
   bool nan = false;  ///< Answer NaN, as a diverged model does.
   std::chrono::microseconds delay{0};  ///< Duration of each run.
+  std::function<void()> during_run;  ///< Called in each run, e.g. a request from another thread.
 
 private:
   ModelInfo model_;
@@ -314,6 +317,23 @@ TEST_F(PolicyPipelineTest, NonInterruptiblePolicyRejectsSwitchAndReturnsToDefaul
   pipeline.step(state, commands);  // auto-return applied
   EXPECT_EQ(pipeline.active_policy(), "a");
   EXPECT_TRUE(pipeline.request_switch("jump", msg));
+}
+
+TEST_F(PolicyPipelineTest, ASwitchRequestedDuringTheLastMaxStepWinsOverTheReturn)
+{
+  Fakes a(1.0F), b(2.0F), motion(10.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.add_policy(motion.policy("motion", 1));
+  std::string msg;
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  // The service thread accepts a switch while the last step of 'motion' runs.
+  bool accepted = false;
+  motion.inf->during_run = [&] {accepted = pipeline.request_switch("b", msg);};
+  pipeline.step(state, commands);
+  ASSERT_TRUE(accepted) << msg;
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
 }
 
 TEST_F(PolicyPipelineTest, MaxStepsPolicyReturnsToThePolicyRunningBeforeIt)
