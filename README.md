@@ -177,8 +177,8 @@ or, chaining into a pid_controller that closes the loop:
     controller stays inactive. A failed activation also stops the switch of the command
     interfaces (e.g. to effort mode), whereas a `damp` or `safe` reaction in effort mode lets
     the robot fall. After activation a NaN goes through and fails the step
-    (`on_policy_failure`). Topic sources are not affected: the policy waits for their first
-    message. `check_on_activation: false` turns this off: the controller activates, waits for
+    (`on_policy_failure`). The input sources are read before the checks, so a check on a
+    topic entry sees its latest message; the policy still waits for a source's first message. `check_on_activation: false` turns this off: the controller activates, waits for
     a state interface that reads NaN, and applies a failing check's reaction in the first
     update.
   - *Waiting for input data*: while the active policy waits, a warning names the inputs it

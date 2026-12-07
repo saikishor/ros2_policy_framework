@@ -91,8 +91,9 @@ namespace policy_framework
  * on every update. Not on the controller manager's shared introspection topic.
  *
  * With `check_on_activation` (default), activation fails (the controller stays inactive) while
- * a state interface reads NaN or a safety check whose reaction stops the policy already fails
- * (see docs/safety.rst, Refused activation).
+ * a state interface reads NaN or a safety check whose reaction stops the policy already fails;
+ * the checks see the state interfaces and the input sources read at activation (see
+ * docs/safety.rst, Refused activation).
  *
  * On activation the first policy restarts from scratch. Policies are switched with the
  * `~/switch_policy` service, listed by `~/list_policies`, and the running one is published on
