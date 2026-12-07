@@ -211,7 +211,8 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
     // step is triggered by update(), and the first trigger must not be waited for.
     async_params.scheduling_policy = realtime_tools::AsyncSchedulingPolicy::SYNCHRONIZED;
     async_params.wait_until_initial_trigger = false;
-    async_params.logger = node->get_logger();  // e.g. its SCHED_FIFO warning
+    // e.g. its SCHED_FIFO warning, tagged so it is told apart from the controller's own logs
+    async_params.logger = node->get_logger().get_child("async_inference");
     inference_->init(
       [this](const rclcpp::Time &, const rclcpp::Duration &) {
         return runner_->step(async_state_, async_commands_);
