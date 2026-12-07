@@ -342,6 +342,9 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   // interfaces (e.g. to effort), whereas a damp or safe reaction in effort mode lets the robot
   // fall. log and neutral_commands do not stop the policy, so they do not refuse.
   if (!check_on_activation_) {return CallbackReturn::SUCCESS;}
+  // The state interfaces were copied above; the sources (e.g. topics) fill the rest, as in
+  // update(), so a check on their entries does not see the value from before the deactivation.
+  runner_->read_sources(now);
   runner_->update_kinematics();
   if (const auto reaction = runner_->update_safety(0.0, now); reaction && is_stop(*reaction)) {
     RCLCPP_ERROR(
