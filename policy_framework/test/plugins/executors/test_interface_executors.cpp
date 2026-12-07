@@ -117,7 +117,7 @@ TEST_F(PdEffortExecutorTest, GainsWrittenByThePolicyOverrideTheParameters)
 TEST_F(PdEffortExecutorTest, ClampsToTheEffortLimits)
 {
   configure({{"pd.stiffness", Doubles{100.0, 100.0}}, {"pd.damping", Doubles{0.0, 0.0}},
-      {"pd.effort_limits", Doubles{10.0, 30.0}}});
+      {"pd.effort_limits.a", 10.0}, {"pd.effort_limits.b", 30.0}});
   set_robot_and_references();
   pd.write(commands, state, values);
   EXPECT_DOUBLE_EQ(values[0], 10.0);   // 50 clamped
@@ -186,7 +186,7 @@ TEST_F(PdEffortExecutorTest, FaultDampIsTheFaultDampingAgainstTheVelocityWithinT
 {
   configure({
     {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 2.0}, {"pd.effort_limits", Doubles{1.0, 0.0}}});
+    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 2.0}, {"pd.effort_limits.a", 1.0}});
   set_robot_and_references();
   pd.fault(commands, state, values, FaultReaction::DAMP, true);
   EXPECT_DOUBLE_EQ(values[0], -1.0);  // -4 * 0.5, clamped
@@ -271,7 +271,15 @@ TEST_F(PdEffortExecutorTest, RejectsNegativeGainsAndLimits)
   EXPECT_ANY_THROW(
     other.configure(
       make_context({{"pd.stiffness", Doubles{1.0, 1.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-        {"pd.effort_limits", Doubles{-5.0, 5.0}}}), commands, state));
+        {"pd.effort_limits.a", -5.0}}), commands, state));
+}
+
+TEST_F(PdEffortExecutorTest, RejectsAnEffortLimitForAnUnknownJoint)
+{
+  // A typo in a joint name must not leave the real joint unclamped unnoticed.
+  EXPECT_THROW(
+    configure({{"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
+        {"pd.effort_limits.a", 4.0}, {"pd.effort_limits.c", 2.0}}), std::runtime_error);
 }
 
 TEST_F(PdEffortExecutorTest, RejectsMissingGainsAndSizeMismatch)

@@ -43,14 +43,15 @@ std::optional<double> valid(const DataStore & store, size_t i)
 }
 
 /**
- * Refuses a `<name>.fault_damping.<joint>` parameter whose joint is not driven. The values are
- * declared per joint in configure() (the joints may come from the command entries, so
+ * Refuses a `<name>.<key>.<joint>` parameter whose joint is not driven. The values are declared
+ * per joint in configure() (the joints may come from the command entries, so
  * generate_parameter_library cannot know the names), and an undeclared one would be ignored: a
- * typo would leave the real joint undamped, which DAMP only reports as unsupported.
+ * typo would silently leave the real joint undamped or unclamped.
  */
-void check_fault_damping_names(const PluginContext & ctx, const std::vector<std::string> & joints)
+void check_joint_names(
+  const PluginContext & ctx, const std::string & key, const std::vector<std::string> & joints)
 {
-  const auto prefix = ctx.name + ".fault_damping.";
+  const auto prefix = ctx.name + "." + key + ".";
   const auto overrides =
     ctx.node->get_node_parameters_interface()->get_parameter_overrides();
   for (const auto & [name, value] : overrides) {
@@ -58,7 +59,7 @@ void check_fault_damping_names(const PluginContext & ctx, const std::vector<std:
     const auto joint = name.substr(prefix.size());
     if (std::find(joints.begin(), joints.end(), joint) == joints.end()) {
       throw std::runtime_error(
-              fmt::format("{}: fault_damping for {}, which is not a driven joint", ctx.name, joint));
+              fmt::format("{}: {} for {}, which is not a driven joint", ctx.name, key, joint));
     }
   }
 }
@@ -78,7 +79,6 @@ void PdEffortExecutor::configure(
   const auto & effort = params.effort_interface;
   const auto & kp = params.stiffness;
   const auto & kd = params.damping;
-  const auto & limits = params.effort_limits;
   auto check_size = [&](const std::vector<double> & v, const std::string & what) {
       if (!v.empty() && v.size() != names.size()) {
         throw std::runtime_error(
@@ -88,8 +88,8 @@ void PdEffortExecutor::configure(
     };
   check_size(kp, "stiffness");
   check_size(kd, "damping");
-  check_size(limits, "effort_limits");
-  check_fault_damping_names(ctx, names);
+  check_joint_names(ctx, "fault_damping", names);
+  check_joint_names(ctx, "effort_limits", names);
 
   joints_.clear();
   interfaces_.clear();
@@ -113,12 +113,15 @@ void PdEffortExecutor::configure(
     joint.has_kd = !kd.empty();
     joint.kp = joint.has_kp ? kp[i] : 0.0;
     joint.kd = joint.has_kd ? kd[i] : 0.0;
-    joint.limit = limits.empty() ? 0.0 : limits[i];
-    joint.fault_kd = get_parameter<double>(ctx, "fault_damping." + j, 0.0);
-    if (joint.fault_kd < 0.0) {
-      throw std::runtime_error(
-              fmt::format("{}: fault_damping.{} is {}, below zero", ctx.name, j, joint.fault_kd));
-    }
+    auto non_negative = [&](const std::string & key) {
+        const double v = get_parameter<double>(ctx, key + "." + j, 0.0);
+        if (v < 0.0) {
+          throw std::runtime_error(fmt::format("{}: {}.{} is {}, below zero", ctx.name, key, j, v));
+        }
+        return v;
+      };
+    joint.limit = non_negative("effort_limits");
+    joint.fault_kd = non_negative("fault_damping");
     joints_.push_back(joint);
     interfaces_.push_back(j + "/" + effort);
     feedback_.push_back(j + "/position");
