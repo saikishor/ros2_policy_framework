@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework/pd_effort_executor_parameters.hpp"
@@ -75,6 +76,11 @@ void PdEffortExecutor::configure(
     for (const auto & n : commands.names()) {
       if (const auto joint = strip_suffix(n, "/position")) {names.push_back(*joint);}
     }
+  }
+  // An executor that drives nothing would let the host run the policy without commanding.
+  if (names.empty()) {
+    throw std::runtime_error(
+            fmt::format("{}: no joints, and no <joint>/position command entry", ctx.name));
   }
   const auto & effort = params.effort_interface;
   const auto & kp = params.stiffness;
@@ -226,6 +232,13 @@ void ReferenceInterfaceExecutor::configure(
     if (!selected) {continue;}
     entries_.push_back(i);
     interfaces_.push_back(prefix.empty() ? name : prefix + "/" + name);
+  }
+  // E.g. a typo in `interfaces`: the executor would claim and write nothing.
+  if (entries_.empty()) {
+    throw std::runtime_error(
+            fmt::format(
+              "{}: no command entry <joint>/<interface> for interfaces [{}]", ctx.name,
+              fmt::join(kinds, ", ")));
   }
 }
 
