@@ -282,6 +282,18 @@ TEST_F(PdEffortExecutorTest, RejectsAnEffortLimitForAnUnknownJoint)
         {"pd.effort_limits.a", 4.0}, {"pd.effort_limits.c", 2.0}}), std::runtime_error);
 }
 
+TEST(PdEffortExecutor, RejectsCommandsWithoutAPositionEntry)
+{
+  // Without `joints`, the joints are those with a position command: none drives nothing.
+  DataStore commands, state;
+  commands.add("a/effort");
+  PdEffortExecutor pd;
+  EXPECT_THROW(
+    pd.configure(
+      make_context({{"pd.stiffness", Doubles{}}, {"pd.damping", Doubles{}}}), commands, state),
+    std::runtime_error);
+}
+
 TEST_F(PdEffortExecutorTest, RejectsMissingGainsAndSizeMismatch)
 {
   EXPECT_THROW(configure({}), std::runtime_error);  // no gains from the policy nor parameters
@@ -315,6 +327,17 @@ TEST(ReferenceInterfaceExecutor, WritesReceivedCommandsToPrefixedInterfaces)
   EXPECT_DOUBLE_EQ(values[2], -0.5);
   ref.safe_values(values);
   EXPECT_TRUE(std::isnan(values[0]));  // the chained controller keeps its last reference
+}
+
+TEST(ReferenceInterfaceExecutor, RejectsInterfacesThatMatchNoCommandEntry)
+{
+  // A typo would otherwise give an executor that claims and writes nothing.
+  DataStore commands, state;
+  commands.add("a/position");
+  policy_framework::ReferenceInterfaceExecutor ref;
+  EXPECT_THROW(
+    ref.configure(make_context({{"pd.interfaces", StringArray{"positon"}}}), commands, state),
+    std::runtime_error);
 }
 
 TEST(ReferenceInterfaceExecutor, SupportsNeutralCommandsSafeAndErrorFaultReactionsOnly)
