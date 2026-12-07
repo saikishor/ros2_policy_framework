@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <limits>
 #include <memory>
 #include <string>
 #include <thread>
@@ -152,6 +153,23 @@ TEST_F(TopicSourcesTest, TwistIsZeroBeforeFirstMessageAndAfterTimeout)
   EXPECT_DOUBLE_EQ(store.stamp(vx), now + 0.1);
 
   src.read(store, now + 1.0);  // older than the 0.5 s timeout
+  EXPECT_DOUBLE_EQ(store.get(vx), 0.0);
+  EXPECT_DOUBLE_EQ(store.get(wz), 0.0);
+}
+
+TEST_F(TopicSourcesTest, TwistIsZeroForANonFiniteField)
+{
+  make_node({{"cmd_vel.topic", "/test_cmd_vel_nan"}});
+  policy_framework::TwistSource src;
+  src.configure({node, "cmd_vel"});
+  const auto vx = store.add("cmd_vel/linear.x");
+  const auto wz = store.add("cmd_vel/angular.z");
+  geometry_msgs::msg::Twist msg;
+  msg.linear.x = 0.3;
+  msg.angular.z = std::numeric_limits<double>::infinity();
+  publish("/test_cmd_vel_nan", msg);
+  ASSERT_GT(src.receive_time(), 0.0);
+  src.read(store, node->get_clock()->now().seconds());
   EXPECT_DOUBLE_EQ(store.get(vx), 0.0);
   EXPECT_DOUBLE_EQ(store.get(wz), 0.0);
 }

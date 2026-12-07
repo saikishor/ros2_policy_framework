@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -169,6 +170,30 @@ TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToTheirRange)
   EXPECT_FLOAT_EQ(out[0], 7.0F);
   EXPECT_FLOAT_EQ(out[1], 0.5F);
   EXPECT_FLOAT_EQ(out[2], -0.4F);
+}
+
+TEST(TwistCommandTerm, IsZeroForANonFiniteComponent)
+{
+  // A malformed command must not make the observation, and so the policy output, non-finite.
+  auto node = make_node(
+    "test_twist_term_nan", {{"p.terms.command.topic", "/test_twist_term_nan"},
+      {"p.terms.command.range.linear.x", std::vector<double>{-1.0, 1.0}}});
+  DataStore state;
+  TwistCommandTerm term;
+  ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
+
+  Twist msg;
+  msg.linear.x = std::nan("");  // clamped NaN stays NaN
+  msg.angular.z = 0.3;
+  float out[3] = {9.0F, 9.0F, 9.0F};
+  publish_until(
+    node, "/test_twist_term_nan", msg, term, state, out,
+    [&]() {return term.receive_time() > 0.0;});
+  ASSERT_GT(term.receive_time(), 0.0);
+  term.compute(state, TensorMap{}, out);
+  EXPECT_FLOAT_EQ(out[0], 0.0F);
+  EXPECT_FLOAT_EQ(out[1], 0.0F);
+  EXPECT_FLOAT_EQ(out[2], 0.0F);
 }
 
 TEST(TwistCommandTerm, RejectsInvalidComponentsOrRanges)
