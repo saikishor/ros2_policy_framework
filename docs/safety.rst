@@ -342,11 +342,12 @@ that was never received is not checked. The name in the first column is the one
      - Violated when
    * - ``tilt`` (``safety.max_tilt``, ``safety.imu``)
      - the IMU z axis is tilted more than ``max_tilt`` (rad) from the vertical: the robot is
-       falling. Reads ``<imu>/orientation.{x,y,z,w}``.
+       falling, or the orientation is not finite. Reads ``<imu>/orientation.{x,y,z,w}``.
    * - ``joint_position_limits`` (``safety.joint_position_limits``,
        ``safety.position_margin``)
      - the position of a commanded joint leaves the limits of the robot description, narrowed
-       by the margin; continuous joints have none. ``joint_position_limits: true`` enables it
+       by the margin, or is not finite; continuous joints have none.
+       ``joint_position_limits: true`` enables it
        and needs the robot description (the node's ``robot_description`` parameter; in the
        controller, the controller manager's).
    * - ``max_input_age`` (``safety.max_input_age``)

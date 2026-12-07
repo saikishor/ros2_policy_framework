@@ -97,6 +97,19 @@ TEST_F(SafetyMonitorTest, DetectsATiltAboveTheLimit)
   EXPECT_NE(monitor.describe(*v).find("tilt"), std::string::npos);
 }
 
+TEST_F(SafetyMonitorTest, ANonFiniteOrientationIsATilt)
+{
+  config.max_tilt = 0.5;
+  config.imu = "imu";
+  configure();
+  tilt_imu(0.0);
+  set("imu/orientation.x", std::nan(""));
+  EXPECT_TRUE(violated(SafetyMonitor::Check::TILT, 0.0, 0.0));
+  tilt_imu(0.0);
+  set("imu/orientation.w", INFINITY);
+  EXPECT_TRUE(violated(SafetyMonitor::Check::TILT, 0.0, 0.0));
+}
+
 TEST_F(SafetyMonitorTest, TiltNeedsAnImu)
 {
   config.max_tilt = 0.5;
@@ -118,6 +131,17 @@ TEST_F(SafetyMonitorTest, DetectsAJointPositionOutsideItsLimitsMinusTheMargin)
   const auto v = violated(SafetyMonitor::Check::JOINT_POSITION, 0.0, 0.0);
   ASSERT_TRUE(v);
   EXPECT_EQ(v->check, SafetyMonitor::Check::JOINT_POSITION);
+  ASSERT_EQ(v->joints.size(), 1u);
+  EXPECT_EQ(monitor.joint_name(v->joints[0]), "j1");
+}
+
+TEST_F(SafetyMonitorTest, ANonFiniteJointPositionIsOutsideItsLimits)
+{
+  config.joint_limits = {{"j1", {-1.0, 1.0}}};
+  configure();
+  set("j1/position", std::nan(""));
+  const auto v = violated(SafetyMonitor::Check::JOINT_POSITION, 0.0, 0.0);
+  ASSERT_TRUE(v);
   ASSERT_EQ(v->joints.size(), 1u);
   EXPECT_EQ(monitor.joint_name(v->joints[0]), "j1");
 }
