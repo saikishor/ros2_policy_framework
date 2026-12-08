@@ -64,7 +64,7 @@ policy_runner:
     interruptible:
       type: bool
       default_value: true
-      description: "false: switch requests are rejected while this policy is active."
+      description: "false: switch requests are rejected while this policy is active. Refused on the first (default) policy."
       read_only: true
     disabled_safety_checks:
       type: string_array
