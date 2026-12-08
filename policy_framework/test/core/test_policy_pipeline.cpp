@@ -16,8 +16,8 @@
 
 #include <chrono>
 #include <cmath>
-#include <memory>
 #include <functional>
+#include <memory>
 #include <string>
 #include <thread>
 
