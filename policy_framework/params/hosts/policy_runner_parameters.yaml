@@ -101,7 +101,7 @@ policy_runner:
     joint_position_limits:
       type: bool
       default_value: false
-      description: "Fault when a commanded joint leaves the position limits of the robot description, narrowed by position_margin."
+      description: "Fault when a commanded joint leaves the position limits of the robot description, narrowed by position_margin. Refused when it covers no joint (no <joint>/position command of a joint with limits)."
       read_only: true
     position_margin:
       type: double

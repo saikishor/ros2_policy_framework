@@ -349,7 +349,9 @@ that was never received is not checked. The name in the first column is the one
        by the margin, or is not finite; continuous joints have none.
        ``joint_position_limits: true`` enables it
        and needs the robot description (the node's ``robot_description`` parameter; in the
-       controller, the controller manager's).
+       controller, the controller manager's). It must cover at least one joint (a
+       ``<joint>/position`` command of a joint with limits): the configuration fails otherwise,
+       for example with effort-only commands.
    * - ``max_input_age`` (``safety.max_input_age``)
      - the observation of the last policy step (its oldest input, user commands and values
        fed back from the previous outputs excluded) is older than this many seconds: a topic

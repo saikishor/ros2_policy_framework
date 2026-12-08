@@ -248,7 +248,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `kinematics.enabled`, `kinematics.joints`, `kinematics.excluded_joints` | Whole-body kinematics (default false), see below |
 | `safety_entry` | State entry that is 0 while user commands must be ignored (default empty: always accepted), see Safety |
 | `safety.max_tilt`, `safety.imu` | Fault when the IMU z axis tilts more than this from the vertical, in rad, or the orientation is not finite (default 0: off) |
-| `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin, or its position is not finite (default false, 0) |
+| `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin, or its position is not finite (default false, 0); refused when it covers no joint (no `<joint>/position` command of a joint with limits) |
 | `safety.max_input_age` | Fault when the observation of the last step is older than this, in s (default 0: off) |
 | `safety.tilt_on_fault`, `.joint_position_on_fault`, `.input_age_on_fault` | Reaction to each of these checks (default `error`): `log` (tilt and joint position limits only), `neutral_commands`, `hold`, `damp`, `safe`, `error`, see `docs/safety.rst` |
 | `safety_checks` | `SafetyCheck` plugin names; each needs `<check>.type` and has a reaction `<check>.on_fault` (default `error`; `log` to only flag it, see [Safety status](#safety-status)). There is no global default reaction: every check states its own |
