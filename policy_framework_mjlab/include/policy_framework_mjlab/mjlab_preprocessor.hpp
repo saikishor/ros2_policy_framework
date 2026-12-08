@@ -97,7 +97,9 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
 class MjlabPreprocessor : public policy_framework::Preprocessor
 {
 public:
-  /// @throws std::runtime_error on missing metadata, unknown term or size mismatch.
+  /// @throws std::runtime_error on missing metadata, unknown term or size mismatch, or a
+  ///         `terms.<term>.*` / `extra_inputs.<input>.*` parameter of no term or input of the
+  ///         model.
   void configure(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     policy_framework::DataStore & state) override;
