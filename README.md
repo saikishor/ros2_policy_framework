@@ -671,9 +671,10 @@ entries, see [#45](https://github.com/saikishor/ros2_policy_framework/issues/45)
 - A term that feeds a user command (a velocity command, a motion reference) derives from
   `CommandTerm<Msg>` (below): it handles the `CommandGate` (`safety_entry`, the
   `NEUTRAL_COMMANDS` fault reaction), a `timeout` above zero measured on the receive time (the
-  only thing that catches an operator who stopped sending), the stamp and the user command
-  flag, so a command term cannot forget them. An `InputSource` feeding commands (like
-  `TwistSource`) does the gate and the timeout itself.
+  only thing that catches an operator who stopped sending), a malformed command (a written
+  value that is not finite gets the neutral command), the stamp and the user command flag, so
+  a command term cannot forget them. An `InputSource` feeding commands (like `TwistSource`)
+  does the gate, the timeout and the finite check itself.
 - A `SafetyCheck` registers the state entries it reads in `configure()` and returns a `Verdict`
   from `check()`: `safe`, and when it is not, an optional `reaction`; it writes the reason only
   on failure (no allocation while it passes). Its reaction is configured per instance
@@ -712,8 +713,8 @@ protected:
 
 A user command term derives from `CommandTerm<Msg>` instead, and only says how to write the
 command and the neutral command; the base writes the neutral command without a message,
-after its `timeout` and while the `CommandGate` is closed, stamps it, and flags it so that it
-does not count for the observation stamp:
+after its `timeout`, while the `CommandGate` is closed and when the command written is not
+finite, stamps it, and flags it so that it does not count for the observation stamp:
 
 ```cpp
 class HeadingCommand : public CommandTerm<std_msgs::msg::Float64>
