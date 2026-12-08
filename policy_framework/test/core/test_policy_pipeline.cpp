@@ -453,6 +453,15 @@ TEST_F(PolicyPipelineTest, AddPolicyRejectsDuplicateNames)
   EXPECT_THROW(pipeline.add_policy(a.policy("a")), std::invalid_argument);
 }
 
+TEST_F(PolicyPipelineTest, AddPolicyRejectsMaxStepsOnTheDefaultPolicy)
+{
+  // It would return to itself: a reactivation every max_steps steps.
+  Fakes a(1.0F), b(2.0F);
+  EXPECT_THROW(pipeline.add_policy(a.policy("a", 5)), std::invalid_argument);
+  pipeline.add_policy(b.policy("b"));
+  EXPECT_NO_THROW(pipeline.add_policy(a.policy("a", 5)));  // not the default
+}
+
 TEST_F(PolicyPipelineTest, RestartActivatesDefaultPolicyFromScratchEvenWhenNotInterruptible)
 {
   Fakes a(1.0F), jump(10.0F);
