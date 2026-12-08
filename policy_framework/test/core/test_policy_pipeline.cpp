@@ -301,6 +301,21 @@ TEST_F(PolicyPipelineTest, SwitchToUnknownPolicyIsRejected)
   EXPECT_NE(msg.find("nope"), std::string::npos);
 }
 
+TEST_F(PolicyPipelineTest, RequestingTheActivePolicySucceedsWithoutReactivatingIt)
+{
+  Fakes a(1.0F), b(2.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.step(state, commands);
+  ASSERT_EQ(a.pre->activations, 1);
+  std::string msg;
+  EXPECT_TRUE(pipeline.request_switch("a", msg));
+  EXPECT_EQ(msg.find("Switching"), std::string::npos) << msg;
+  pipeline.step(state, commands);
+  EXPECT_EQ(a.pre->activations, 1);  // its history is kept
+  EXPECT_EQ(pipeline.active_policy(), "a");
+}
+
 TEST_F(PolicyPipelineTest, NonInterruptiblePolicyRejectsSwitchAndReturnsToDefaultAfterMaxSteps)
 {
   Fakes a(1.0F), jump(10.0F);
