@@ -63,6 +63,7 @@ PolicyNode::CallbackReturn PolicyNode::on_activate(const rclcpp_lifecycle::State
 PolicyNode::CallbackReturn PolicyNode::on_deactivate(const rclcpp_lifecycle::State &)
 {
   timer_.reset();
+  runner_->deactivate();
   return CallbackReturn::SUCCESS;
 }
 

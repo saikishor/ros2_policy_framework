@@ -346,6 +346,7 @@ PolicyController::CallbackReturn PolicyController::on_activate(const rclcpp_life
   if (const auto reaction = runner_->update_safety(0.0, now); reaction && is_stop(*reaction)) {
     RCLCPP_ERROR(
       get_node()->get_logger(), "Not activating: a safety check already fails (see above)");
+    runner_->deactivate();
     return CallbackReturn::FAILURE;
   }
   return CallbackReturn::SUCCESS;
@@ -356,6 +357,7 @@ PolicyController::CallbackReturn PolicyController::on_deactivate(const rclcpp_li
   if (inference_) {inference_->wait_for_trigger_cycle_to_finish();}
   inference_pending_ = false;
   write_safe_values();
+  runner_->deactivate();
   return CallbackReturn::SUCCESS;
 }
 
