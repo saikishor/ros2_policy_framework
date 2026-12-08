@@ -301,6 +301,20 @@ TEST_F(PolicyPipelineTest, SwitchToUnknownPolicyIsRejected)
   EXPECT_NE(msg.find("nope"), std::string::npos);
 }
 
+TEST_F(PolicyPipelineTest, RefusesSwitchesWhileHeldUntilARestart)
+{
+  // A restart() would drop a pending switch: the host holds them until it restarts.
+  Fakes a(1.0F), b(2.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.hold("the host is not active");
+  std::string msg;
+  EXPECT_FALSE(pipeline.request_switch("b", msg));
+  EXPECT_NE(msg.find("the host is not active"), std::string::npos) << msg;
+  pipeline.restart();
+  EXPECT_TRUE(pipeline.request_switch("b", msg)) << msg;
+}
+
 TEST_F(PolicyPipelineTest, RequestingTheActivePolicySucceedsWithoutReactivatingIt)
 {
   Fakes a(1.0F), b(2.0F);

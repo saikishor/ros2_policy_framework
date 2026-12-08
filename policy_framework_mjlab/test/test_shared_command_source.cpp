@@ -72,6 +72,7 @@ TEST(SharedCommandSource, PoliciesShareOneVelocityCommandSubscription)
   exec.add_node(helper);
   PolicyRunner runner;
   runner.configure(node, false);
+  runner.restart();  // as the host does when activated
 
   auto pub = helper->create_publisher<geometry_msgs::msg::Twist>(kTopic, 10);
   for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {spin_for(exec, 10);}

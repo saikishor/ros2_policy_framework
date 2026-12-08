@@ -225,6 +225,7 @@ TEST_P(ActivePoliciesTest, PublishesTheActivePolicyWhenItChanges)
   step_in_other_thread = GetParam();
   configure(runner_params(GetParam() ? "/runner_js_active_thread" : "/runner_js_active"));
   runner.step();  // waiting for data, but the policy is active
+  runner.restart();  // as the host does when activated
   subscribe();
   EXPECT_EQ(next(), StringArray{"walk"});
 
@@ -965,6 +966,7 @@ protected:
   void configure_with(std::vector<rclcpp::Parameter> extra, const StringArray & jump_disables)
   {
     auto params = runner_params("/runner_per_policy");
+    runner.restart();  // as the host does when activated
     params.push_back({"jump.disabled_safety_checks", jump_disables});
     params.insert(params.end(), extra.begin(), extra.end());
     configure(params);
@@ -1011,12 +1013,14 @@ TEST_F(PerPolicySafetyTest, AReenabledCheckStartsAfresh)
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);
 }
 
-TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultSurvivesASwitch)
+TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultRefusesASwitch)
 {
   configure_with(
     {{"safety.max_tilt", 0.5}, {"safety.imu", "imu"}, {"safety.tilt_on_fault", "hold"}},
     {"tilt"});
-  step_into("jump");
+  // A policy disabling the check cannot be switched into to escape the latched fault.
+  std::string msg;
+  EXPECT_FALSE(runner.pipeline().request_switch("jump", msg));
   upside_down();
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);  // back to walk

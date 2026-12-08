@@ -43,6 +43,10 @@ void PolicyPipeline::add_policy(Policy policy)
 
 bool PolicyPipeline::request_switch(const std::string & name, std::string & message)
 {
+  if (const char * reason = held_.load()) {
+    message = fmt::format("Not switching: {}", reason);
+    return false;
+  }
   const auto it = std::find_if(
     entries_.begin(), entries_.end(), [&](const Entry & e) {return e.policy.name == name;});
   if (it == entries_.end()) {

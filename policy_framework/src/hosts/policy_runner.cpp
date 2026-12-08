@@ -142,17 +142,7 @@ void PolicyRunner::configure(
     [this](
       const std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Request> req,
       std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Response> res) {
-      // Refused rather than accepted and dropped: the restart() of the next activation or
-      // safety reset starts over from the default policy.
-      if (!active_host_.load()) {
-        res->success = false;
-        res->message = "Not switching: the host is not active";
-      } else if (stopped_.load()) {
-        res->success = false;
-        res->message = "Not switching: a safety stop is latched, call ~/reset_safety first";
-      } else {
-        res->success = pipeline_->request_switch(req->policy_name, res->message);
-      }
+      res->success = pipeline_->request_switch(req->policy_name, res->message);
       RCLCPP_INFO(logger_, "switch_policy: %s", res->message.c_str());
     });
   list_service_ = node->create_service<policy_framework_msgs::srv::ListPolicies>(
@@ -183,8 +173,8 @@ void PolicyRunner::configure(
   active_pending_ = false;
 
   latched_.reset();
-  stopped_.store(false);
-  active_host_.store(false);
+  // Until the host activates: restart() lifts it.
+  pipeline_->hold(kHostInactive);
   reported_.reset();
   last_status_ = PolicyPipeline::Status::OK;
   last_policy_.clear();
@@ -351,14 +341,12 @@ void PolicyRunner::restart()
   pipeline_->write_initial_commands(commands_);
   clear_safety();
   reset_requested_.store(false);
-  active_host_.store(true);
 }
 
 void PolicyRunner::clear_safety()
 {
   set_neutral_commands(false, 0.0);
   latched_.reset();
-  stopped_.store(false);
   reported_.reset();
   for (auto & c : checks_) {c.check->reset();}
   // Published by the next update_safety(), and logged again if still failing (set_fault()).
@@ -549,8 +537,9 @@ FaultReaction PolicyRunner::policy_failure(const std::string & reason)
 
 void PolicyRunner::escalate(FaultReaction reaction)
 {
+  // The safety reset restarts the pipeline, which would drop a switch accepted meanwhile.
+  if (!latched_) {pipeline_->hold("a safety stop is latched, call ~/reset_safety first");}
   if (!latched_ || reaction > *latched_) {latched_ = reaction;}
-  stopped_.store(true);
 }
 
 void PolicyRunner::log_fault(size_t slot) const
