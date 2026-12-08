@@ -16,6 +16,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
 #include <thread>
@@ -47,6 +48,7 @@ public:
   bool run(const TensorMap & in, TensorMap & out) override
   {
     ++runs;
+    if (during_run) {during_run();}
     std::this_thread::sleep_for(delay);
     out.at("actions").data[0] = nan ? std::nanf("") : in.at("obs").data[0] + offset_;
     return true;
@@ -54,6 +56,7 @@ public:
   int runs = 0;
   bool nan = false;  ///< Answer NaN, as a diverged model does.
   std::chrono::microseconds delay{0};  ///< Duration of each run.
+  std::function<void()> during_run;  ///< Called in each run, e.g. a request from another thread.
 
 private:
   ModelInfo model_;
@@ -316,12 +319,53 @@ TEST_F(PolicyPipelineTest, NonInterruptiblePolicyRejectsSwitchAndReturnsToDefaul
   EXPECT_TRUE(pipeline.request_switch("jump", msg));
 }
 
+TEST_F(PolicyPipelineTest, ASwitchRequestedDuringTheLastMaxStepWinsOverTheReturn)
+{
+  Fakes a(1.0F), b(2.0F), motion(10.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.add_policy(motion.policy("motion", 1));
+  std::string msg;
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  // The service thread accepts a switch while the last step of 'motion' runs.
+  bool accepted = false;
+  motion.inf->during_run = [&] {accepted = pipeline.request_switch("b", msg);};
+  pipeline.step(state, commands);
+  ASSERT_TRUE(accepted) << msg;
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
+}
+
+TEST_F(PolicyPipelineTest, RefusesASwitchWhileAnotherIsPending)
+{
+  // The first accepted request runs: a later one cannot overwrite it after it was answered.
+  Fakes a(1.0F), b(2.0F), motion(10.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.add_policy(motion.policy("motion", 1));
+  std::string msg;
+  ASSERT_TRUE(pipeline.request_switch("b", msg));
+  EXPECT_FALSE(pipeline.request_switch("motion", msg));
+  EXPECT_NE(msg.find("'b' is already pending"), std::string::npos) << msg;
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
+
+  // The return of a max_steps policy is pending the same way after its last step.
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  pipeline.step(state, commands);  // its only step schedules the return to 'b'
+  EXPECT_FALSE(pipeline.request_switch("a", msg));
+  EXPECT_NE(msg.find("'b' is already pending"), std::string::npos) << msg;
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
+  EXPECT_TRUE(pipeline.request_switch("a", msg)) << msg;  // applied: free again
+}
+
 TEST_F(PolicyPipelineTest, MaxStepsPolicyReturnsToThePolicyRunningBeforeIt)
 {
   Fakes a(1.0F), b(2.0F), motion(10.0F), motion2(20.0F);
   pipeline.add_policy(a.policy("a"));
   pipeline.add_policy(b.policy("b"));
-  pipeline.add_policy(motion.policy("motion", 1));
+  pipeline.add_policy(motion.policy("motion", 2));
   pipeline.add_policy(motion2.policy("motion2", 1));
   std::string msg;
   ASSERT_TRUE(pipeline.request_switch("b", msg));
@@ -330,8 +374,8 @@ TEST_F(PolicyPipelineTest, MaxStepsPolicyReturnsToThePolicyRunningBeforeIt)
 
   // Motion to motion: the return target stays 'b', not the motion that came before.
   ASSERT_TRUE(pipeline.request_switch("motion", msg));
-  pipeline.step(state, commands);  // runs 'motion'; its only step schedules the return
-  ASSERT_TRUE(pipeline.request_switch("motion2", msg));
+  pipeline.step(state, commands);  // first of the two steps of 'motion'
+  ASSERT_TRUE(pipeline.request_switch("motion2", msg)) << msg;
   pipeline.step(state, commands);
   EXPECT_EQ(pipeline.active_policy(), "motion2");
   pipeline.step(state, commands);
@@ -345,6 +389,7 @@ TEST_F(PolicyPipelineTest, MaxStepsPolicyReturnsToThePolicyRunningBeforeIt)
   ASSERT_EQ(pipeline.active_policy(), "a");
   ASSERT_TRUE(pipeline.request_switch("motion", msg));
   pipeline.step(state, commands);
+  pipeline.step(state, commands);  // its last step schedules the return
   pipeline.step(state, commands);
   EXPECT_EQ(pipeline.active_policy(), "a");
 }
