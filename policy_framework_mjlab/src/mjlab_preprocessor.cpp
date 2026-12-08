@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "policy_framework_mjlab/mjlab_preprocessor_parameters.hpp"
 #include "pluginlib/class_list_macros.hpp"
@@ -52,6 +53,28 @@ using policy_framework::ModelInfo;
 using policy_framework::ObservationTerm;
 using policy_framework::PluginContext;
 using Names = std::vector<std::string>;
+
+/// @throws std::runtime_error on a parameter `<ctx.name>.<group>.<name>.*` whose name is not in
+///         @p known: a typo would otherwise be ignored. Undeclared parameters are only seen among
+///         the overrides. Matched by prefix, as names may contain dots.
+void reject_unknown(const PluginContext & ctx, const std::string & group, const Names & known)
+{
+  const auto prefix = ctx.name + "." + group + ".";
+  for (const auto & [param, value] :
+    ctx.node->get_node_parameters_interface()->get_parameter_overrides())
+  {
+    if (param.rfind(prefix, 0) != 0) {continue;}
+    const bool found = std::any_of(
+      known.begin(), known.end(), [&](const std::string & name) {
+        return param.rfind(prefix + name + ".", 0) == 0;
+      });
+    if (!found) {
+      throw std::runtime_error(
+              fmt::format("{}: not one of the model's {}: {}", param, group,
+              fmt::join(known, ", ")));
+    }
+  }
+}
 
 /// prefix + name + suffix for every name.
 Names entries(const std::string & prefix, const Names & names, const std::string & suffix = "")
@@ -269,6 +292,12 @@ void MjlabPreprocessor::configure(
     };
 
   const auto names = split(require(md, "observation_names"));
+  reject_unknown(ctx, "terms", names);
+  Names extra_inputs;
+  for (const auto & kv : model.inputs) {
+    if (kv.first != obs_input_) {extra_inputs.push_back(kv.first);}
+  }
+  reject_unknown(ctx, "extra_inputs", extra_inputs);
   terms_.clear();
   stamps_.clear();
   size_t single_dim = 0;
