@@ -98,6 +98,20 @@ protected:
 
   double command(const std::string & n) {return runner.commands().get(runner.commands().index(n));}
 
+  /// Call ~/switch_policy to @p name, as an operator would.
+  policy_framework_msgs::srv::SwitchPolicy::Response::SharedPtr switch_to(const std::string & name)
+  {
+    auto client = helper->create_client<policy_framework_msgs::srv::SwitchPolicy>(
+      "/runner/switch_policy");
+    EXPECT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
+    auto req = std::make_shared<policy_framework_msgs::srv::SwitchPolicy::Request>();
+    req->policy_name = name;
+    auto future = client->async_send_request(req);
+    EXPECT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
+      rclcpp::FutureReturnCode::SUCCESS);
+    return future.get();
+  }
+
   rclcpp_lifecycle::LifecycleNode::SharedPtr node;
   rclcpp::Node::SharedPtr helper;
   rclcpp::executors::SingleThreadedExecutor exec;
@@ -109,6 +123,7 @@ protected:
 TEST_F(PolicyRunnerTest, RunsPolicyFedByTopicSourceAndSwitchesViaService)
 {
   configure(runner_params("/runner_js"));
+  runner.restart();  // as the host does when activated
   EXPECT_TRUE(runner.unprovided_state().empty());
   EXPECT_EQ(runner.commands().size(), 2u);
 
@@ -128,21 +143,31 @@ TEST_F(PolicyRunnerTest, RunsPolicyFedByTopicSourceAndSwitchesViaService)
   EXPECT_DOUBLE_EQ(command("j1/position"), 1.0 + 3.0 + 0.5);
   EXPECT_DOUBLE_EQ(command("j2/position"), 2 * 2.0 + 3.0 - 0.5);
 
-  auto client = helper->create_client<policy_framework_msgs::srv::SwitchPolicy>(
-    "/runner/switch_policy");
-  ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
-  auto req = std::make_shared<policy_framework_msgs::srv::SwitchPolicy::Request>();
-  req->policy_name = "jump";
-  auto future = client->async_send_request(req);
-  ASSERT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
-    rclcpp::FutureReturnCode::SUCCESS);
-  EXPECT_TRUE(future.get()->success) << future.get()->message;
+  const auto res = switch_to("jump");
+  EXPECT_TRUE(res->success) << res->message;
 
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
   EXPECT_EQ(runner.pipeline().active_policy(), "jump");
   EXPECT_DOUBLE_EQ(command("j1/position"), 3.0 + 1.0 + 0.5);
   runner.step();  // max_steps reached on the previous step: back to the default
   EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+}
+
+TEST_F(PolicyRunnerTest, RefusesASwitchWhileTheHostIsInactive)
+{
+  // An accepted switch would be dropped by the restart() of the next activation.
+  configure(runner_params("/runner_switch_inactive"));
+  auto res = switch_to("jump");
+  EXPECT_FALSE(res->success);
+  EXPECT_NE(res->message.find("not active"), std::string::npos) << res->message;
+
+  runner.restart();
+  res = switch_to("jump");
+  EXPECT_TRUE(res->success) << res->message;
+
+  runner.deactivate();
+  res = switch_to("walk");
+  EXPECT_FALSE(res->success);
 }
 
 TEST_F(PolicyRunnerTest, ListsTheLoadedPolicies)
@@ -307,6 +332,34 @@ TEST_F(RunnerSafetyTest, AResetRecoversALatchedReactionOnceTheCheckPasses)
   EXPECT_TRUE(runner.apply_safety_reset());  // a stop was latched: the policy restarts
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
   EXPECT_FALSE(runner.apply_safety_reset());  // applied once
+}
+
+TEST_F(RunnerSafetyTest, RefusesASwitchWhileAStopIsLatched)
+{
+  // The policy does not step while stopped, and the reset restarts the default policy.
+  configure(safety_params("/runner_switch_latched", "damp", "neutral_commands"));
+  runner.restart();
+  set("j1/temperature", 85.0);
+  ASSERT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::DAMP);
+  auto res = switch_to("jump");
+  EXPECT_FALSE(res->success);
+  EXPECT_NE(res->message.find("reset_safety"), std::string::npos) << res->message;
+
+  set("j1/temperature", 70.0);
+  request_reset();
+  ASSERT_TRUE(runner.apply_safety_reset());
+  res = switch_to("jump");
+  EXPECT_TRUE(res->success) << res->message;
+}
+
+TEST_F(RunnerSafetyTest, NeutralCommandsDoNotRefuseASwitch)
+{
+  configure(safety_params("/runner_switch_neutral", "neutral_commands", "error"));
+  runner.restart();
+  set("j1/temperature", 85.0);
+  ASSERT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::NEUTRAL_COMMANDS);
+  const auto res = switch_to("jump");
+  EXPECT_TRUE(res->success) << res->message;  // the policy keeps running
 }
 
 TEST_F(RunnerSafetyTest, AResetWhileTheCheckStillFailsLatchesAgainAtOnce)

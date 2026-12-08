@@ -47,7 +47,8 @@ namespace policy_framework
 
 /**
  * @brief Everything a policy host (standalone node or ros2_control controller) needs: loads the
- *        plugins from parameters, owns the stores, serves `~/switch_policy`,
+ *        plugins from parameters, owns the stores, serves `~/switch_policy` (refused
+ *        between deactivate() and restart(), and while a stop is latched),
  *        `~/list_policies` (the loaded policies, policy_framework_msgs/srv/ListPolicies) and
  *        `~/reset_safety` (std_srvs/srv/Trigger, see apply_safety_reset()),
  *        publishes `~/active_policies` and runs the cycle.
@@ -121,11 +122,18 @@ public:
   /**
    * @brief Start over from the default policy with every policy cleared (at the next step()),
    *        and write its initial commands, with every safety check reset and nothing latched.
-   *        Hosts call it when they are activated. Drops a pending `~/reset_safety` request.
+   *        Hosts call it when they are activated. Drops a pending `~/reset_safety` request,
+   *        and accepts `~/switch_policy` requests until deactivate().
    *
    * Clears the faults, and the `~/safety_status` entries at the next update_safety().
    */
   void restart();
+
+  /**
+   * @brief Hosts call it when they are deactivated, or fail to activate after restart():
+   *        `~/switch_policy` is refused until the next restart().
+   */
+  void deactivate() {active_host_.store(false);}
 
   /**
    * @brief Apply a reset of the safety requested on `~/reset_safety` (std_srvs/Trigger), if
@@ -383,6 +391,10 @@ private:
   std::vector<FaultReaction> input_age_reactions_;  ///< Of the inputs with a max_age.
   std::vector<PolicyInputs> policy_inputs_;
   std::optional<FaultReaction> latched_;   ///< Latched reaction, until restart() or a reset.
+  /// latched_ is set, for `~/switch_policy` (another thread): latched_ is the control thread's.
+  std::atomic<bool> stopped_{false};
+  /// Between restart() and deactivate(): the host is active and its policy steps.
+  std::atomic<bool> active_host_{false};
   /// Set by `~/reset_safety`, applied by apply_safety_reset() in the control thread.
   std::atomic<bool> reset_requested_{false};
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_service_;
