@@ -34,6 +34,13 @@ void PolicyPipeline::add_policy(Policy policy)
       throw std::invalid_argument(fmt::format("Duplicate policy name '{}'", policy.name));
     }
   }
+  if (entries_.empty() && policy.max_steps > 0) {
+    // Its return would be to itself: a reactivation every max_steps steps.
+    throw std::invalid_argument(
+            fmt::format(
+              "Policy '{}' is the default one (the first): it has nothing to return to after "
+              "max_steps, set it to 0", policy.name));
+  }
   Entry entry;
   entry.inputs = policy.inference->model().inputs;
   entry.outputs = policy.inference->model().outputs;
