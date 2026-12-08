@@ -101,6 +101,9 @@ public:
   /// @return The name of the checked joint @p index (see Violation::joints).
   const std::string & joint_name(size_t index) const {return positions_[index].name;}
 
+  /// @return How many joints the position check covers.
+  size_t joint_count() const {return positions_.size();}
+
   /**
    * @return Position limits (lower, upper) of every single-dof joint of the URDF @p urdf that
    *         has finite ones (continuous joints have none).
