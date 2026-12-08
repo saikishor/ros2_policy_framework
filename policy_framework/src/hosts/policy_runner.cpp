@@ -409,7 +409,7 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   const auto & disabled = policy_safety_[pipeline_->active_index()];
   // Every failing check fills its own slot, logged once; the most severe reaction wins.
   const auto keep_worst = [&worst](FaultReaction r) {if (!worst || r > *worst) {worst = r;}};
-  const auto violations = monitor_.check(state_, observation_stamp, now, disabled.monitor);
+  const auto & violations = monitor_.check(state_, observation_stamp, now, disabled.monitor);
   // The slots are in the order of SafetyMonitor::Check.
   for (size_t slot = 0; slot < source_slots_; ++slot) {
     const auto & v = violations[slot];

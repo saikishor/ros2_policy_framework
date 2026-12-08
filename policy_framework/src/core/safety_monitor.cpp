@@ -77,12 +77,22 @@ void SafetyMonitor::configure(const Config & config, const DataStore & commands,
           it->second.second - config.position_margin});
     }
   }
+  violations_ = {};
+  spare_joints_.joints.reserve(positions_.size());
+  spare_joints_.positions.reserve(positions_.size());
 }
 
-SafetyMonitor::Violations SafetyMonitor::check(
-  const DataStore & state, double observation_stamp, double now, const Checks & skipped) const
+const SafetyMonitor::Violations & SafetyMonitor::check(
+  const DataStore & state, double observation_stamp, double now, const Checks & skipped)
 {
-  Violations v;
+  auto & v = violations_;
+  // The joint lists are moved back and forth, never reallocated: only spare_joints_ or the
+  // joint violation holds them.
+  auto & joint = v[bit(Check::JOINT_POSITION)];
+  if (joint) {spare_joints_ = std::move(*joint);}
+  v = {};
+  spare_joints_.joints.clear();
+  spare_joints_.positions.clear();
   if (!skipped[bit(Check::TILT)] && !orientation_.empty() && state.all_received(orientation_)) {
     const double x = state.get(orientation_[0]);
     const double y = state.get(orientation_[1]);
@@ -107,12 +117,11 @@ SafetyMonitor::Violations SafetyMonitor::check(
     const double q = state.get(j.index);
     // Negated so a NaN position (a failing encoder) is outside the limits too.
     if (!(q >= j.lower && q <= j.upper)) {
-      auto & joint = v[bit(Check::JOINT_POSITION)];
-      if (!joint) {joint = Violation{Check::JOINT_POSITION, 0.0, {}, {}};}
-      joint->joints.push_back(i);
-      joint->positions.push_back(q);
+      spare_joints_.joints.push_back(i);
+      spare_joints_.positions.push_back(q);
     }
   }
+  if (!spare_joints_.joints.empty()) {joint = std::move(spare_joints_);}
   if (!skipped[bit(Check::INPUT_AGE)] && config_.max_input_age > 0.0 &&
     observation_stamp > 0.0 && now - observation_stamp > config_.max_input_age)
   {
