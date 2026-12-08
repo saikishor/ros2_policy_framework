@@ -92,8 +92,10 @@ public:
    */
   void restart()
   {
+    // Not a pending request: one accepted right after it (the hold lifts last) applies at the
+    // first step, after the default policy took over.
+    requested_.store(-1);
     restart_requested_.store(true);
-    requested_.store(0);
     held_.store(nullptr);
   }
 

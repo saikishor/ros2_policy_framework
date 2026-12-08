@@ -94,6 +94,8 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
   if (restart_applied) {
     for (auto & entry : entries_) {entry.needs_clear = true;}
     return_to_ = 0;
+    active_.store(0);
+    needs_activate_ = true;
   }
   if (const int req = requested_.exchange(-1); req >= 0) {
     // A policy with max_steps is a temporary excursion: remember the one it interrupted, unless
