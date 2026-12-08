@@ -41,6 +41,13 @@ void PolicyPipeline::add_policy(Policy policy)
               "Policy '{}' is the default one (the first): it has nothing to return to after "
               "max_steps, set it to 0", policy.name));
   }
+  if (entries_.empty() && !policy.interruptible) {
+    // No switch could ever leave it: the other policies would be unreachable.
+    throw std::invalid_argument(
+            fmt::format(
+              "Policy '{}' is the default one (the first): it must be interruptible",
+              policy.name));
+  }
   Entry entry;
   entry.inputs = policy.inference->model().inputs;
   entry.outputs = policy.inference->model().outputs;

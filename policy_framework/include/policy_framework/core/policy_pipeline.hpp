@@ -67,8 +67,8 @@ public:
 
   /**
    * @brief Add a configured policy. The first one added is the default, active at start.
-   * @throws std::invalid_argument on duplicate name, missing stage, or max_steps on the first
-   *         (default) policy.
+   * @throws std::invalid_argument on duplicate name, missing stage, or max_steps or
+   *         interruptible: false on the first (default) policy.
    */
   void add_policy(Policy policy);
 
