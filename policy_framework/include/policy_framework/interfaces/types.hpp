@@ -133,7 +133,6 @@ struct InputStamp
   double receive_time = 0.0;
   /// Largest age of receive_time (seconds) before the host faults with max_age_on_fault; 0: off.
   double max_age = 0.0;
-  /// A stop (is_stop()) when max_age is set: PolicyPipeline::add_policy() refuses another one.
   FaultReaction max_age_on_fault = FaultReaction::ERROR;
 };
 using InputStamps = std::vector<InputStamp>;
