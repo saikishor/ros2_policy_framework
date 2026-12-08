@@ -24,7 +24,9 @@ Switching
 ---------
 
 A switch is requested with the ``~/switch_policy`` service of the host, from any thread. It
-is applied at the beginning of the next step, so one step never mixes two policies.
+is applied at the beginning of the next step, so one step never mixes two policies. Until
+then it is pending, and a second request is refused ("already pending"; retry once it is
+applied, one policy period later): an accepted switch always runs.
 
 .. graphviz::
 
@@ -49,7 +51,8 @@ Two per-policy parameters shape this:
    After this many steps the pipeline returns by itself to the policy it interrupted (the
    default, first, policy after an activation or a safety reset); switching from one such
    motion to another keeps the original one to return to. A switch accepted during the last
-   step wins over this return. Use it
+   step wins over this return; once the return is pending, a request is refused until it is
+   applied. Use it
    for a motion of a known length.
 
 ``interruptible``

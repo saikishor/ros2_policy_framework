@@ -75,7 +75,9 @@ public:
    * @brief Ask to activate @p name at the next step(). Thread-safe.
    * @param name Policy to activate. Requesting the active policy restarts it.
    * @param[out] message Human readable outcome.
-   * @return false when @p name is unknown or the active policy is not interruptible.
+   * @return false when @p name is unknown, the active policy is not interruptible, or a switch
+   *         is already pending (an earlier request, or the return of a max_steps policy): the
+   *         first one wins, so an accepted request is never overwritten before it applies.
    */
   bool request_switch(const std::string & name, std::string & message);
 
