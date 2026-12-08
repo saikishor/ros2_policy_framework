@@ -462,6 +462,15 @@ TEST_F(PolicyPipelineTest, AddPolicyRejectsMaxStepsOnTheDefaultPolicy)
   EXPECT_NO_THROW(pipeline.add_policy(a.policy("a", 5)));  // not the default
 }
 
+TEST_F(PolicyPipelineTest, AddPolicyRejectsANonInterruptibleDefaultPolicy)
+{
+  // No switch could ever leave it: the other policies would be unreachable.
+  Fakes a(1.0F), b(2.0F);
+  EXPECT_THROW(pipeline.add_policy(a.policy("a", 0, false)), std::invalid_argument);
+  pipeline.add_policy(b.policy("b"));
+  EXPECT_NO_THROW(pipeline.add_policy(a.policy("a", 0, false)));  // not the default
+}
+
 TEST_F(PolicyPipelineTest, RestartActivatesDefaultPolicyFromScratchEvenWhenNotInterruptible)
 {
   Fakes a(1.0F), jump(10.0F);
