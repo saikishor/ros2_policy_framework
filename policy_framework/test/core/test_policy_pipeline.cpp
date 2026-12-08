@@ -458,8 +458,11 @@ TEST_F(PolicyPipelineTest, AddPolicyRejectsAnInputAgeReactionThatIsNotAStop)
   // The policy would keep running on the stale input.
   using policy_framework::FaultReaction;
   Fakes a(1.0F);
-  // name, stamp, from_previous_outputs, user_command, receive_time, max_age, max_age_on_fault
-  a.pre->stamps = {{"js", 0.0, false, false, 0.0, 0.1, FaultReaction::NEUTRAL_COMMANDS}};
+  policy_framework::InputStamp stamp;
+  stamp.name = "js";
+  stamp.max_age = 0.1;
+  stamp.max_age_on_fault = FaultReaction::NEUTRAL_COMMANDS;
+  a.pre->stamps = {stamp};
   EXPECT_THROW(pipeline.add_policy(a.policy("a")), std::invalid_argument);
   a.pre->stamps[0].max_age = 0.0;  // no max_age: the reaction is never used
   EXPECT_NO_THROW(pipeline.add_policy(a.policy("b")));
