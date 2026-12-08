@@ -35,6 +35,8 @@ const std::array<std::string, 6> kComponents{{
 size_t TwistCommandTerm::configure_command(
   const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo &)
 {
+  logger_ = ctx.node->get_logger().get_child(ctx.name);
+  malformed_ = false;
   const auto names = policy_framework::get_parameter<std::vector<std::string>>(
     ctx, "components", {"linear.x", "linear.y", "angular.z"});
   if (names.empty()) {
@@ -94,8 +96,16 @@ bool TwistCommandTerm::usable(const geometry_msgs::msg::Twist & msg)
 {
   // std::clamp keeps a NaN: it would make the observation and the policy output non-finite.
   const auto twist = components_of(msg);
-  return std::all_of(
+  const bool malformed = !std::all_of(
     components_.begin(), components_.end(), [&](size_t c) {return std::isfinite(twist[c]);});
+  if (malformed != malformed_) {
+    // Edge triggered: usable() sees the same latest message again on every cycle.
+    RCLCPP_WARN_EXPRESSION(
+      logger_, malformed, "Velocity command has a non-finite component, using zero");
+    RCLCPP_INFO_EXPRESSION(logger_, !malformed, "Velocity command is valid again");
+    malformed_ = malformed;
+  }
+  return !malformed;
 }
 
 void TwistCommandTerm::write_command(

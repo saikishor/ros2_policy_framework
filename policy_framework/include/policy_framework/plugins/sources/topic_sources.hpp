@@ -128,7 +128,8 @@ private:
  *
  * A velocity command that never arrived, is older than `timeout` seconds (parameter, default
  * 1.0, above zero; measured on the receive time), arrives while the host's `safety_entry` is 0
- * (CommandGate) or has a field that is not finite is written as zero, so a policy never acts on a stale or unsafe command and does
+ * (CommandGate) or has a field that is not finite (logged once, and once when valid again) is
+ * written as zero, so a policy never acts on a stale or unsafe command and does
  * not wait for a command to start. The entries are stamped with the current time: a Twist has
  * no header, and the command applies now.
  */
@@ -144,6 +145,7 @@ private:
   CommandGate gate_;
   double timeout_ = 1.0;
   bool timed_out_ = false;
+  bool malformed_ = false;  ///< The latest command used had a non-finite field.
   rclcpp::Logger logger_ = rclcpp::get_logger("twist_source");
 };
 
