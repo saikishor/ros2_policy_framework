@@ -270,7 +270,10 @@ ros2 service call /<node or controller>/switch_policy policy_framework_msgs/srv/
 ```
 
 A switch applies at the start of the next step and calls `activate()` on the activated policy's
-stages; requesting the active policy restarts it. A policy keeps its memory (history, previous
+stages; requesting the active policy succeeds and changes nothing. A switch is refused while
+the node/controller is inactive or a safety stop is latched (call `~/reset_safety` first):
+the policy does not step then, and the next activation or reset starts over from the first
+policy. A policy keeps its memory (history, previous
 outputs) when switched away and back, as `pal_policy_deployer` does, and while it is not active
 its preprocessor still `observe()`s every step, so its observation history follows the robot
 and it resumes from the real recent past. The memory is cleared only before its first

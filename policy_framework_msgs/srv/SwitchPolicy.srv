@@ -4,7 +4,8 @@
 # Name of the policy to activate, as listed in the `policies` parameter.
 string policy_name
 ---
-# false when the policy is unknown, the active policy is not interruptible, or another
-# switch is already pending (retry once it is applied).
+# false when the policy is unknown, the active policy is not interruptible, another switch
+# is already pending (retry once it is applied), the host is not active, or a safety stop is
+# latched. true without a change when it is already active.
 bool success
 string message
