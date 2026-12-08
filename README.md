@@ -228,7 +228,9 @@ All parameters are declared and validated with
 [generate_parameter_library](https://github.com/PickNikRobotics/generate_parameter_library)
 (definitions in the `params/` YAML files of each package), read at configure time and read-only, except
 the observation term parameters (`<policy>.terms.<term>.type`, `.max_age`, `.max_age_on_fault`,
-`.timeout`, ...), which are declared when the term is configured and checked by its code. Invalid
+`.timeout`, ...), which are declared when the term is configured and checked by its code; a
+`terms.<term>.*` or `extra_inputs.<input>.*` parameter naming no term or input of the model is
+refused. Invalid
 values fail configuration with the parameter name. Write floating point values with a decimal point (`50.0`).
 The [Parameters page](docs/parameters.rst) of the docs is generated from these YAML files and lists
 every declared parameter with its type, default and constraints, each plugin's defaults as a

@@ -3,7 +3,8 @@
 # a parameter entry; a key matching no generated parameter is appended after them.
 "terms.<term>.type (string)": |
   ObservationTerm plugin class computing the term <term> of the model's observation_names.
-  Unset: the built-in term of that name. Declared when the policy is configured.
+  Unset: the built-in term of that name. Declared when the policy is configured. A
+  terms.<term>.* parameter of a term not in observation_names is refused (a typo).
 "terms.<term>.topic (string)": |
   TopicTerm: topic it subscribes to.
   Default:  set by the term
@@ -22,7 +23,8 @@
 "extra_inputs.<input>.type (string)": |
   ExtraInput plugin class filling the model input <input>, e.g.
   policy_framework_mjlab/DoubleParameterInput. Unset: the built-in filler of that name
-  (time_step), else unknown_extra_inputs applies.
+  (time_step), else unknown_extra_inputs applies. An extra_inputs.<input>.* parameter of an
+  input the model does not have (or of its observation input) is refused (a typo).
 "extra_inputs.<input>.value (double)": |
   DoubleParameterInput: value of the input, latched when the policy is activated.
   Default:  unset (.nan): the metadata default
