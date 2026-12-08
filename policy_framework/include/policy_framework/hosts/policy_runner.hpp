@@ -133,7 +133,7 @@ public:
    * @brief Hosts call it when they are deactivated, or fail to activate after restart():
    *        `~/switch_policy` is refused until the next restart().
    */
-  void deactivate() {active_host_.store(false);}
+  void deactivate() {pipeline_->hold(kHostInactive);}
 
   /**
    * @brief Apply a reset of the safety requested on `~/reset_safety` (std_srvs/Trigger), if
@@ -390,11 +390,9 @@ private:
   std::vector<SourceAge> source_ages_;
   std::vector<FaultReaction> input_age_reactions_;  ///< Of the inputs with a max_age.
   std::vector<PolicyInputs> policy_inputs_;
+  /// Why `~/switch_policy` is refused while the host is inactive (PolicyPipeline::hold()).
+  static constexpr const char * kHostInactive = "the host is not active";
   std::optional<FaultReaction> latched_;   ///< Latched reaction, until restart() or a reset.
-  /// latched_ is set, for `~/switch_policy` (another thread): latched_ is the control thread's.
-  std::atomic<bool> stopped_{false};
-  /// Between restart() and deactivate(): the host is active and its policy steps.
-  std::atomic<bool> active_host_{false};
   /// Set by `~/reset_safety`, applied by apply_safety_reset() in the control thread.
   std::atomic<bool> reset_requested_{false};
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_service_;

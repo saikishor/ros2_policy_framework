@@ -76,9 +76,10 @@ public:
    * @param name Policy to activate. Requesting the active policy succeeds and changes nothing
    *        (it is not activated again, so its state such as the history is kept).
    * @param[out] message Human readable outcome.
-   * @return false when @p name is unknown, the active policy is not interruptible, or a switch
-   *         is already pending (an earlier request, or the return of a max_steps policy): the
-   *         first one wins, so an accepted request is never overwritten before it applies.
+   * @return false when @p name is unknown, the active policy is not interruptible, switches
+   *         are held (hold()), or a switch is already pending (an earlier request, or the
+   *         return of a max_steps policy): the first one wins, so an accepted request is never
+   *         overwritten before it applies.
    */
   bool request_switch(const std::string & name, std::string & message);
 
@@ -93,7 +94,16 @@ public:
   {
     restart_requested_.store(true);
     requested_.store(0);
+    held_.store(nullptr);
   }
+
+  /**
+   * @brief Refuse switch requests until restart(), with @p reason in their message (e.g. the
+   *        host is inactive, a safety stop is latched): the restart() that ends it would drop
+   *        an accepted switch. Thread-safe and real-time safe.
+   * @param reason Static string (e.g. a literal): only its address is kept.
+   */
+  void hold(const char * reason) {held_.store(reason);}
 
   /// Postprocessor::initial_commands() of the default (first) policy. Not for the control cycle.
   void write_initial_commands(DataStore & commands)
@@ -166,6 +176,8 @@ private:
   /// Pending switch request (-1: none), written by any thread, consumed by step().
   std::atomic<int> requested_{-1};
   std::atomic<bool> restart_requested_{false};
+  /// Why switch requests are refused (see hold()), nullptr while they are accepted.
+  std::atomic<const char *> held_{nullptr};
   // Only touched from step().
   bool needs_activate_ = true;
   int steps_ = 0;
