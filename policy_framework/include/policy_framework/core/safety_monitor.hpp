@@ -84,10 +84,10 @@ public:
 
   /**
    * @return The result of every check, indexed by bit() (see Violation::violated); for the
-   *         joint positions, every joint out of its limits. A non-finite orientation or joint position is a
-   *         violation (a failing sensor). Does not allocate: it is called on every
-   *         real-time cycle, also while a fault is latched. The result is overwritten by the
-   *         next call.
+   *         joint positions, every joint out of its limits. A non-finite orientation or
+   *         joint position is a violation (a failing sensor). Does not allocate: it is called
+   *         on every real-time cycle, also while a fault is latched. The result is overwritten
+   *         by the next call.
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).
