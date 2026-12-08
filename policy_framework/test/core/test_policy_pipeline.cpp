@@ -313,6 +313,16 @@ TEST_F(PolicyPipelineTest, RefusesSwitchesWhileHeldUntilARestart)
   EXPECT_NE(msg.find("the host is not active"), std::string::npos) << msg;
   pipeline.restart();
   EXPECT_TRUE(pipeline.request_switch("b", msg)) << msg;
+  pipeline.step(state, commands);  // the restart, then the switch accepted after it
+  EXPECT_EQ(pipeline.active_policy(), "b");
+
+  // Until a restart applies, the default policy is the one that runs next.
+  pipeline.restart();
+  EXPECT_TRUE(pipeline.request_switch("a", msg));
+  EXPECT_NE(msg.find("already active"), std::string::npos) << msg;
+  EXPECT_TRUE(pipeline.request_switch("b", msg)) << msg;  // b is no longer the active one
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
 }
 
 TEST_F(PolicyPipelineTest, RequestingTheActivePolicySucceedsWithoutReactivatingIt)
@@ -330,16 +340,6 @@ TEST_F(PolicyPipelineTest, RequestingTheActivePolicySucceedsWithoutReactivatingI
   EXPECT_EQ(pipeline.active_policy(), "a");
 }
 
-TEST_F(PolicyPipelineTest, NonInterruptiblePolicyRejectsSwitchAndReturnsToDefaultAfterMaxSteps)
-{
-  Fakes a(1.0F), jump(10.0F);
-  pipeline.add_policy(a.policy("a"));
-  pipeline.add_policy(jump.policy("jump", 2, false));
-  std::string msg;
-  ASSERT_TRUE(pipeline.request_switch("jump", msg));
-  pipeline.step(state, commands);
-  EXPECT_EQ(pipeline.active_policy(), "jump");
-  EXPECT_FALSE(pipeline.request_switch("a", msg));
 TEST_F(PolicyPipelineTest, RequestingTheActivePolicyIsRefusedWhileAnotherSwitchIsPending)
 {
   // "Already active" would be wrong: the pending switch to 'b' runs at the next step.
@@ -353,6 +353,16 @@ TEST_F(PolicyPipelineTest, RequestingTheActivePolicyIsRefusedWhileAnotherSwitchI
   EXPECT_NE(msg.find("'b' is already pending"), std::string::npos) << msg;
 }
 
+TEST_F(PolicyPipelineTest, NonInterruptiblePolicyRejectsSwitchAndReturnsToDefaultAfterMaxSteps)
+{
+  Fakes a(1.0F), jump(10.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(jump.policy("jump", 2, false));
+  std::string msg;
+  ASSERT_TRUE(pipeline.request_switch("jump", msg));
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "jump");
+  EXPECT_FALSE(pipeline.request_switch("a", msg));
 
   pipeline.step(state, commands);  // second (= max) step of 'jump'
   EXPECT_EQ(pipeline.active_policy(), "jump");
