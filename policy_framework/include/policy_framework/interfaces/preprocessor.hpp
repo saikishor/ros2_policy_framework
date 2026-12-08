@@ -78,7 +78,9 @@ public:
   /**
    * @return One stamp per input of the last successful compute() (e.g. per observation term
    *         or per entry). The names and their order are fixed after configure(); only the
-   *         stamps change. Empty when the preprocessor does not report stamps.
+   *         stamps change. Empty when the preprocessor does not report stamps. A stamp with a
+   *         max_age needs a max_age_on_fault that is a stop (is_stop()): PolicyPipeline
+   *         refuses the policy otherwise.
    */
   virtual const InputStamps & input_stamps() const
   {

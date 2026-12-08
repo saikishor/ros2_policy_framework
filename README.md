@@ -780,7 +780,8 @@ ages and the latency down to the commands:
 | Command entry | observation stamp of the step that computed it |
 
 A preprocessor reports `input_stamps()` (per term for mjlab, per entry for
-`ConcatPreprocessor`), a postprocessor writes the stamp it receives on every command. The
+`ConcatPreprocessor`); a stamp with a `max_age` must have a `max_age_on_fault` that stops the
+policy, or the policy is refused at configuration. A postprocessor writes the stamp it receives on every command. The
 controller publishes the age of each step's observation as introspection (see Introspection);
 the node does not publish stamps (`MultiDOFCommand` has no header). Header stamps compare only
 when publishers use the node's clock.
