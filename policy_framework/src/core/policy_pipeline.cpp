@@ -55,7 +55,15 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
     message = fmt::format("Active policy '{}' is not interruptible", active.name);
     return false;
   }
-  requested_.store(static_cast<int>(it - entries_.begin()));
+  // First one wins, like the max_steps return in step(): a pending switch (a request already
+  // answered, or that return) is never overwritten, so every accepted request runs.
+  int pending = -1;
+  if (!requested_.compare_exchange_strong(pending, static_cast<int>(it - entries_.begin()))) {
+    message = fmt::format(
+      "A switch to policy '{}' is already pending, retry once it is applied",
+      entries_[static_cast<size_t>(pending)].policy.name);
+    return false;
+  }
   message = fmt::format("Switching to policy '{}'", name);
   return true;
 }
