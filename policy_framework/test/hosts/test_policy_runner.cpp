@@ -1092,6 +1092,19 @@ TEST_F(RunnerSafetyTest, JointPositionLimitsNeedARobotDescription)
   EXPECT_ANY_THROW(configure(params));
 }
 
+TEST_F(RunnerSafetyTest, JointPositionLimitsMustCoverAJoint)
+{
+  // Effort-only commands: no <joint>/position command, so the check would cover nothing.
+  auto params = runner_params("/runner_safety_limits_none");
+  params.push_back({"safety.joint_position_limits", true});
+  params.push_back({"walk.output_entries", StringArray{"j1/effort", "j2/effort"}});
+  params.push_back({"jump.output_entries", StringArray{"j1/effort", "j2/effort"}});
+  std::ifstream f(TEST_URDF);
+  std::stringstream urdf;
+  urdf << f.rdbuf();
+  EXPECT_THROW(configure(params, urdf.str()), std::runtime_error);
+}
+
 TEST_F(RunnerSafetyTest, RejectsAnUnknownReactionName)
 {
   EXPECT_ANY_THROW(configure(safety_params("/runner_safety_unknown", "explode", "error")));
