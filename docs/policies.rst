@@ -28,6 +28,13 @@ is applied at the beginning of the next step, so one step never mixes two polici
 then it is pending, and a second request is refused ("already pending"; retry once it is
 applied, one policy period later): an accepted switch always runs.
 
+A request is refused while the host is inactive, or while a safety stop (``hold``,
+``damp``, ``safe``, or ``error`` in the node) is latched: the policy does not step then, and
+the next activation or ``~/reset_safety`` starts over from the default policy anyway, so
+an accepted switch would be lost. ``neutral_commands`` and ``log`` do not refuse it, since
+the policy keeps running. Requesting the policy that is already active succeeds and changes
+nothing.
+
 .. graphviz::
 
    digraph switching {
@@ -41,7 +48,7 @@ applied, one policy period later): an accepted switch always runs.
      loco -> imitation [label="switch_policy(imitation)"];
      imitation -> loco [label="after 147 steps"];
      imitation -> imitation [label="switch_policy(...)\nrejected"];
-     loco -> loco [label="switch_policy(loco)\nrestarts it"];
+     loco -> loco [label="switch_policy(loco)\nno change"];
      imitation -> loco [label="host reactivated or safety\nreset after a stop\n(bypasses interruptible)", style=dashed];
    }
 
