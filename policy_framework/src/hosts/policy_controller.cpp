@@ -94,12 +94,33 @@ void PolicyController::load_executors()
   }
 }
 
-PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lifecycle::State &)
+void PolicyController::release()
 {
-  inference_.reset();  // stops the thread before the runner it uses is replaced
+  inference_.reset();  // stops the thread before the runner it uses is released
   executors_.clear();
+  runner_.reset();
   state_names_.clear();
   state_interface_names_.clear();
+  command_names_.clear();
+  async_state_ = DataStore();
+  async_commands_ = DataStore();
+  for (const auto & name : input_age_names_) {
+    UNREGISTER_ENTITY(introspection_key_, "input_age_ms." + name);
+  }
+  input_age_names_.clear();
+  input_age_offsets_.clear();
+  input_ages_ms_.clear();
+}
+
+PolicyController::CallbackReturn PolicyController::on_cleanup(const rclcpp_lifecycle::State &)
+{
+  release();
+  return CallbackReturn::SUCCESS;
+}
+
+PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lifecycle::State &)
+{
+  release();
   runner_ = std::make_unique<PolicyRunner>();
   policy_controller::Params params;
   try {
@@ -138,7 +159,6 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
     runner_->configure(get_node(), false, get_robot_description(), params.async_inference);
     load_executors();
     state_names_ = runner_->unprovided_state();
-    command_names_.clear();
     for (const auto & e : executors_) {
       for (const auto & name : e->state_entries()) {
         if (std::find(state_names_.begin(), state_names_.end(), name) == state_names_.end()) {
@@ -374,11 +394,6 @@ void PolicyController::apply_values()
 
 void PolicyController::register_input_ages()
 {
-  for (const auto & name : input_age_names_) {
-    UNREGISTER_ENTITY(introspection_key_, "input_age_ms." + name);
-  }
-  input_age_names_.clear();
-  input_age_offsets_.clear();
   for (const auto & p : runner_->policy_inputs()) {
     input_age_offsets_.push_back(input_age_names_.size());
     for (const auto & input : p.inputs) {input_age_names_.push_back(p.policy + "." + input);}

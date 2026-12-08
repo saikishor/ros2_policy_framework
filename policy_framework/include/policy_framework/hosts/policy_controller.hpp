@@ -114,6 +114,9 @@ public:
   CallbackReturn on_configure(const rclcpp_lifecycle::State & previous_state) override;
   CallbackReturn on_activate(const rclcpp_lifecycle::State & previous_state) override;
   CallbackReturn on_deactivate(const rclcpp_lifecycle::State & previous_state) override;
+  /// Release what on_configure() loaded: the inference thread, the runner (its plugins, models
+  /// and services) and the executors; no interface is claimed until configured again.
+  CallbackReturn on_cleanup(const rclcpp_lifecycle::State & previous_state) override;
   controller_interface::return_type update(
     const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
@@ -190,7 +193,9 @@ private:
   /// Forget the previous run of the policy (when activated, and when the safety is reset): the
   /// executors hold until a fresh step, a pending step is dropped, the observation is unknown.
   void start_over();
-  /// Register one introspection value per input of every policy (and drop the previous ones).
+  /// Drop everything on_configure() loaded, the input ages' introspection values included.
+  void release();
+  /// Register one introspection value per input of every policy.
   void register_input_ages();
   /// Update the input ages from the stamps of the step that just finished.
   void update_input_ages(double now);
