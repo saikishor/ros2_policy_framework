@@ -15,6 +15,8 @@
 #ifndef POLICY_FRAMEWORK__INTERFACES__OBSERVATION_TERM_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__OBSERVATION_TERM_HPP_
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -23,6 +25,7 @@
 
 #include "policy_framework/core/latest_message.hpp"
 #include "policy_framework/plugin_interfaces.hpp"
+#include "rclcpp/logging.hpp"
 
 namespace policy_framework
 {
@@ -185,9 +188,10 @@ struct has_header<MsgT, std::void_t<decltype(std::declval<MsgT>().header.stamp)>
  *
  * - the neutral command (write_neutral()) before the first message, once the last one was
  *   received longer ago than `timeout` (parameter, seconds, above zero: a command that never
- *   expired would stay applied after the operator is lost), while usable() refuses it, and
- *   while the CommandGate is closed (the host's `safety_entry` is 0, or the NEUTRAL_COMMANDS
- *   fault reaction is active);
+ *   expired would stay applied after the operator is lost), while usable() refuses it, while
+ *   the CommandGate is closed (the host's `safety_entry` is 0, or the NEUTRAL_COMMANDS fault
+ *   reaction is active), and while write_command() writes a non-finite value (a malformed
+ *   message; logged once, and once when valid again);
  * - the stamp: the header stamp of the message when its type has a header and it is set, else
  *   its receive time (so that its age is how long ago it arrived); the current time for the
  *   neutral command;
@@ -227,8 +231,9 @@ public:
   /**
    * @brief Write the command, or the neutral command, and return its stamp. The command is
    *        used when a message was received at most `timeout` seconds ago (on the receive
-   *        time), the CommandGate is open and usable() accepts it, stamped with its header
-   *        stamp, else its receive time; otherwise the neutral command, stamped now.
+   *        time), the CommandGate is open, usable() accepts it and write_command() writes
+   *        only finite values, stamped with its header stamp, else its receive time; otherwise
+   *        the neutral command, stamped now.
    */
   double compute(const DataStore & state, const TensorMap &, float * out) final
   {
@@ -237,7 +242,18 @@ public:
     // Measured on the receive time: whatever clock the publisher stamps with.
     if (in.msg && t - in.receive_time <= timeout_ && gate_.open(state) && usable(*in.msg)) {
       write_command(*in.msg, state, out);
-      return stamp_of(*in.msg, in.receive_time);
+      // A malformed command (e.g. a NaN field, or a double beyond float) would make the
+      // observation, and so the policy output, non-finite: it gets the neutral command.
+      const bool malformed =
+        !std::all_of(out, out + dim_, [](float v) {return std::isfinite(v);});
+      if (malformed != malformed_) {
+        // Edge triggered: the same latest message is written again on every cycle.
+        RCLCPP_WARN_EXPRESSION(
+          logger_, malformed, "Command has a non-finite value, using the neutral command");
+        RCLCPP_INFO_EXPRESSION(logger_, !malformed, "Command is valid again");
+        malformed_ = malformed;
+      }
+      if (!malformed) {return stamp_of(*in.msg, in.receive_time);}
     }
     write_neutral(state, out);
     return t;
@@ -268,7 +284,10 @@ protected:
       throw std::runtime_error(ctx.name + ".timeout must be above zero");
     }
     gate_ = CommandGate(ctx);
-    return configure_command(ctx, model);
+    logger_ = ctx.node->get_logger().get_child(ctx.name);
+    malformed_ = false;
+    dim_ = configure_command(ctx, model);
+    return dim_;
   }
 
 private:
@@ -284,6 +303,9 @@ private:
   double default_timeout_;
   double timeout_ = 0.0;
   CommandGate gate_;
+  size_t dim_ = 0;  ///< Floats written by write_command().
+  rclcpp::Logger logger_ = rclcpp::get_logger("command_term");
+  bool malformed_ = false;  ///< The latest command written had a non-finite value.
 };
 
 }  // namespace policy_framework
