@@ -511,7 +511,8 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
     const auto reaction = stamps[*worst].max_age_on_fault;
     escalate(reaction);
     // Indices into the active policy's inputs: no switch can happen while this slot is failing,
-    // as its reaction is always a stop (the policy is not stepped until a reset clears it).
+    // as its reaction is always a stop (PolicyPipeline::add_policy() refuses another one; the
+    // policy is not stepped until a reset clears it).
     if (set_fault(input_slot_, reaction, stale_)) {
       fault_slots_[input_slot_].reason =
         stale_inputs_reason(stamps, stale_, pipeline_->active_policy(), now);
