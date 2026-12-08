@@ -5,7 +5,8 @@ A *host* is the program that runs the cycle. There are two, and they share every
 how data enters and leaves. Both are built on the same ``PolicyRunner``, which loads the
 input sources, the policies and the safety checks (and the node's executors; the controller
 loads its interface executors itself) and owns the stores, so a policy is configured the same
-way for either.
+way for either. Both load everything when configured and release it when cleaned up: the
+inference thread, the models, the plugins and the services.
 
 Standalone node
 ---------------
