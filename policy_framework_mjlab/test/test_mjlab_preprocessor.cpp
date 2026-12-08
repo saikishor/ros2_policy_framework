@@ -486,6 +486,30 @@ TEST(MjlabPreprocessor, ExtraInputPluginFillsAnyInput)
   EXPECT_FLOAT_EQ(in["box_height"].data[0], 0.25F);
 }
 
+TEST(MjlabPreprocessor, RejectsParametersOfTermsAndInputsTheModelDoesNotHave)
+{
+  // A typo would otherwise be ignored: the built-in term or the zero input used instead.
+  DataStore state;
+  {
+    MjlabPreprocessor pre;
+    EXPECT_THROW(
+      pre.configure(
+        make_context({{"p.terms.comand.type", "policy_framework_mjlab/TwistCommandTerm"}}),
+        twist_model(1), state),
+      std::runtime_error);
+  }
+  auto model = motion_model();
+  model.inputs["box_height"] = zeros(1);
+  state = motion_state();
+  MjlabPreprocessor pre;
+  EXPECT_THROW(
+    pre.configure(
+      make_context({{"p.unknown_extra_inputs", "ignore"},
+        {"p.extra_inputs.box_heigth.type", "policy_framework_mjlab/DoubleParameterInput"}}),
+      model, state),
+    std::runtime_error);
+}
+
 TEST(MjlabPreprocessor, RejectsInconsistentModels)
 {
   DataStore state;
