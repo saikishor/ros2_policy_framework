@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -35,8 +34,6 @@ const std::array<std::string, 6> kComponents{{
 size_t TwistCommandTerm::configure_command(
   const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo &)
 {
-  logger_ = ctx.node->get_logger().get_child(ctx.name);
-  malformed_ = false;
   const auto names = policy_framework::get_parameter<std::vector<std::string>>(
     ctx, "components", {"linear.x", "linear.y", "angular.z"});
   if (names.empty()) {
@@ -84,34 +81,11 @@ size_t TwistCommandTerm::configure_command(
   return components_.size();
 }
 
-namespace
-{
-std::array<double, 6> components_of(const geometry_msgs::msg::Twist & msg)
-{
-  return {{msg.linear.x, msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y, msg.angular.z}};
-}
-}  // namespace
-
-bool TwistCommandTerm::usable(const geometry_msgs::msg::Twist & msg)
-{
-  // std::clamp keeps a NaN: it would make the observation and the policy output non-finite.
-  const auto twist = components_of(msg);
-  const bool malformed = !std::all_of(
-    components_.begin(), components_.end(), [&](size_t c) {return std::isfinite(twist[c]);});
-  if (malformed != malformed_) {
-    // Edge triggered: usable() sees the same latest message again on every cycle.
-    RCLCPP_WARN_EXPRESSION(
-      logger_, malformed, "Velocity command has a non-finite component, using zero");
-    RCLCPP_INFO_EXPRESSION(logger_, !malformed, "Velocity command is valid again");
-    malformed_ = malformed;
-  }
-  return !malformed;
-}
-
 void TwistCommandTerm::write_command(
   const geometry_msgs::msg::Twist & msg, const policy_framework::DataStore &, float * out)
 {
-  const auto twist = components_of(msg);
+  const std::array<double, 6> twist{{
+    msg.linear.x, msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y, msg.angular.z}};
   for (size_t i = 0; i < components_.size(); ++i) {
     out[i] = static_cast<float>(std::clamp(twist[components_[i]], min_[i], max_[i]));
   }
