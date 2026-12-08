@@ -64,7 +64,8 @@ Two per-policy parameters shape this:
 
 ``interruptible``
    When false, switch requests are rejected while the policy is active. Use it for a motion
-   that must not be cut short, such as a jump.
+   that must not be cut short, such as a jump. It is refused on the first (default) policy,
+   which no switch could then leave.
 
 A third one, ``disabled_safety_checks``, skips some safety checks while the policy is active,
 for instance a joint velocity bound during a jump; see :ref:`checks-per-policy`.
