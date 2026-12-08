@@ -185,7 +185,8 @@ does what keeps a command safe, so that no command term can forget it:
   than ``timeout`` (above zero), while ``usable()`` refuses the message, and while the
   ``CommandGate`` is closed (``safety_entry`` is set and its entry has not been received or is
   not above 0, or the
-  ``NEUTRAL_COMMANDS`` reaction is active);
+  ``NEUTRAL_COMMANDS`` reaction is active), and while the command written is not finite (a
+  malformed message, logged once and once when valid again);
 - the stamp: the header stamp when the message type has one and it is set, else the receive
   time, so that the input age of the command is how long ago it arrived (the neutral command
   is stamped now);
