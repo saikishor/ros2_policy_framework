@@ -18,7 +18,6 @@
 #include <array>
 #include <bitset>
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -60,9 +59,10 @@ public:
   /// @return The bit of @p check in Checks.
   static constexpr size_t bit(Check check) {return static_cast<size_t>(check);}
 
-  /// A violated check.
+  /// The result of one check.
   struct Violation
   {
+    bool violated = false;
     Check check;
     /// Measured value: tilt (rad, NaN for a non-finite orientation), observation age (s);
     /// unused (0) for the joint check.
@@ -72,8 +72,8 @@ public:
     std::vector<size_t> joints;
     std::vector<double> positions;
   };
-  /// The violation of each check, indexed by bit(); nothing for a check that passes.
-  using Violations = std::array<std::optional<Violation>, 3>;
+  /// The result of each check, indexed by bit().
+  using Violations = std::array<Violation, 3>;
 
   /**
    * @brief Register the state entries read by the enabled checks. The commanded joints are
@@ -83,8 +83,8 @@ public:
   void configure(const Config & config, const DataStore & commands, DataStore & state);
 
   /**
-   * @return The violation of every check, indexed by bit(); for the joint positions, every
-   *         joint out of its limits. A non-finite orientation or joint position is a
+   * @return The result of every check, indexed by bit() (see Violation::violated); for the
+   *         joint positions, every joint out of its limits. A non-finite orientation or joint position is a
    *         violation (a failing sensor). Does not allocate: it is called on every
    *         real-time cycle, also while a fault is latched. The result is overwritten by the
    *         next call.
@@ -125,9 +125,8 @@ private:
   Config config_;
   std::vector<size_t> orientation_;  ///< x, y, z, w; empty: tilt not checked.
   std::vector<Joint> positions_;
-  Violations violations_;  ///< Result of check().
-  /// The joint violation's lists while no joint is out of its limits, sized at configure().
-  Violation spare_joints_{Check::JOINT_POSITION, 0.0, {}, {}};
+  /// Result of check(), kept so the joint lists reserved at configure() are reused.
+  Violations violations_;
 };
 
 }  // namespace policy_framework

@@ -414,13 +414,13 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   for (size_t slot = 0; slot < source_slots_; ++slot) {
     const auto & v = violations[slot];
     const auto reaction = monitor_on_fault_[slot];
-    if (!v) {
+    if (!v.violated) {
       set_fault(slot, std::nullopt);
       continue;
     }
     // A joint joining or leaving those out of their limits renews the reason.
-    if (set_fault(slot, reaction, v->joints)) {
-      fault_slots_[slot].reason = monitor_.describe(*v);
+    if (set_fault(slot, reaction, v.joints)) {
+      fault_slots_[slot].reason = monitor_.describe(v);
       log_fault(slot);
     }
     keep_worst(reaction);

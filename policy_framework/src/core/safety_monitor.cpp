@@ -77,22 +77,24 @@ void SafetyMonitor::configure(const Config & config, const DataStore & commands,
           it->second.second - config.position_margin});
     }
   }
-  violations_ = {};
-  spare_joints_.joints.reserve(positions_.size());
-  spare_joints_.positions.reserve(positions_.size());
+  for (const auto check : {Check::TILT, Check::JOINT_POSITION, Check::INPUT_AGE}) {
+    violations_[bit(check)] = {false, check, 0.0, {}, {}};
+  }
+  auto & joint = violations_[bit(Check::JOINT_POSITION)];
+  joint.joints.reserve(positions_.size());
+  joint.positions.reserve(positions_.size());
 }
 
 const SafetyMonitor::Violations & SafetyMonitor::check(
   const DataStore & state, double observation_stamp, double now, const Checks & skipped)
 {
   auto & v = violations_;
-  // The joint lists are moved back and forth, never reallocated: only spare_joints_ or the
-  // joint violation holds them.
+  for (auto & c : v) {c.violated = false;}
+  auto & tilt_v = v[bit(Check::TILT)];
   auto & joint = v[bit(Check::JOINT_POSITION)];
-  if (joint) {spare_joints_ = std::move(*joint);}
-  v = {};
-  spare_joints_.joints.clear();
-  spare_joints_.positions.clear();
+  auto & age = v[bit(Check::INPUT_AGE)];
+  joint.joints.clear();  // keeps the capacity reserved at configure()
+  joint.positions.clear();
   if (!skipped[bit(Check::TILT)] && !orientation_.empty() && state.all_received(orientation_)) {
     const double x = state.get(orientation_[0]);
     const double y = state.get(orientation_[1]);
@@ -102,12 +104,16 @@ const SafetyMonitor::Violations & SafetyMonitor::check(
     // A non-finite orientation is a failing IMU: no tilt can be ruled out, so it is a violation
     // (NaN would otherwise pass every comparison below).
     if (!std::isfinite(norm2)) {
-      v[bit(Check::TILT)] = Violation{Check::TILT, std::numeric_limits<double>::quiet_NaN(), {}, {}};
+      tilt_v.violated = true;
+      tilt_v.value = std::numeric_limits<double>::quiet_NaN();
     } else if (norm2 > 0.0) {
       // z component of the IMU z axis in the world: the cosine of the tilt.
       const double c = std::clamp(1.0 - 2.0 * (x * x + y * y) / norm2, -1.0, 1.0);
       const double tilt = std::acos(c);
-      if (tilt > config_.max_tilt) {v[bit(Check::TILT)] = Violation{Check::TILT, tilt, {}, {}};}
+      if (tilt > config_.max_tilt) {
+        tilt_v.violated = true;
+        tilt_v.value = tilt;
+      }
     }
   }
   for (size_t i = 0; i < positions_.size(); ++i) {
@@ -117,15 +123,16 @@ const SafetyMonitor::Violations & SafetyMonitor::check(
     const double q = state.get(j.index);
     // Negated so a NaN position (a failing encoder) is outside the limits too.
     if (!(q >= j.lower && q <= j.upper)) {
-      spare_joints_.joints.push_back(i);
-      spare_joints_.positions.push_back(q);
+      joint.violated = true;
+      joint.joints.push_back(i);
+      joint.positions.push_back(q);
     }
   }
-  if (!spare_joints_.joints.empty()) {joint = std::move(spare_joints_);}
   if (!skipped[bit(Check::INPUT_AGE)] && config_.max_input_age > 0.0 &&
     observation_stamp > 0.0 && now - observation_stamp > config_.max_input_age)
   {
-    v[bit(Check::INPUT_AGE)] = Violation{Check::INPUT_AGE, now - observation_stamp, {}, {}};
+    age.violated = true;
+    age.value = now - observation_stamp;
   }
   return v;
 }
