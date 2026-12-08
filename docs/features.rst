@@ -75,6 +75,8 @@ Safety built in
   keeps balancing with neutral commands (for example zero velocity).
 - **Command timeouts**: a command that stops arriving falls back to the neutral command after
   its ``timeout``, which catches an operator who stopped sending.
+- **Malformed commands**: a command with a non-finite value (``TwistSource``, a
+  ``CommandTerm``) falls back to the neutral command instead of failing the policy step.
 - **Built-in checks**: IMU tilt (``max_tilt``), joint position limits from the robot description, and the
   age of the observation (``max_input_age``), plus a ``max_age`` per input source and per
   topic term.

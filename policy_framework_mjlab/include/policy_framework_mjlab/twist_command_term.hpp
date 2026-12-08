@@ -31,8 +31,8 @@ namespace policy_framework_mjlab
  *
  * A policy_framework::CommandTerm: parameters (under `<policy>.terms.<term>.`) `topic`
  * (default `cmd_vel`) and `timeout` (seconds, default 1.0, above zero); zero velocity is its
- * neutral command (no command, an old one, a closed CommandGate). Stamped now: a Twist has no
- * header. Also:
+ * neutral command (no command, an old one, a closed CommandGate, a non-finite component).
+ * Stamped now: a Twist has no header. Also:
  * - `components`: the Twist components the term writes, in order, among `linear.x`,
  *   `linear.y`, `linear.z`, `angular.x`, `angular.y`, `angular.z` (default `linear.x`,
  *   `linear.y`, `angular.z`);

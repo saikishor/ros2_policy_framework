@@ -17,6 +17,8 @@
 #include "core/entry_name.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -162,8 +164,19 @@ void TwistSource::read(DataStore & state, double now)
   }
   const auto & m = *in.msg;
   const double v[] = {m.linear.x, m.linear.y, m.linear.z, m.angular.x, m.angular.y, m.angular.z};
+  // A malformed command stops, like a missing one: NaN would fail the policy step.
+  const bool malformed =
+    !std::all_of(std::begin(v), std::end(v), [](double x) {return std::isfinite(x);});
+  if (malformed != malformed_) {
+    // Edge triggered, as for the timeout: the same message is read again every cycle.
+    RCLCPP_WARN_EXPRESSION(
+      logger_, malformed, "Velocity command has a non-finite field, using zero");
+    RCLCPP_INFO_EXPRESSION(logger_, !malformed, "Velocity command is valid again");
+    malformed_ = malformed;
+  }
   // A Twist has no header: the command in effect now (its staleness is the timeout's job).
-  fields_.write(state, v, now);
+  const double zero[6] = {};
+  fields_.write(state, malformed ? zero : v, now);
 }
 
 // ------------------------------------------------------------------------------------ Odometry
