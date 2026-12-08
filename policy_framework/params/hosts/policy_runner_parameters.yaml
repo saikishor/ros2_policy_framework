@@ -57,7 +57,7 @@ policy_runner:
     max_steps:
       type: int
       default_value: 0
-      description: "> 0: return to the policy this one interrupted after this many steps (e.g. a motion length)."
+      description: "> 0: return to the policy this one interrupted after this many steps (e.g. a motion length). Refused on the first (default) policy."
       read_only: true
       validation:
         gt_eq<>: [0]
