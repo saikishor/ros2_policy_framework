@@ -59,7 +59,7 @@ Two per-policy parameters shape this:
    default, first, policy after an activation or a safety reset); switching from one such
    motion to another keeps the original one to return to. A switch accepted during the last
    step wins over this return; once the return is pending, a request is refused until it is
-   applied. Use it
+   applied. It is refused on the first (default) policy, which has nothing to return to. Use it
    for a motion of a known length.
 
 ``interruptible``

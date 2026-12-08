@@ -280,7 +280,7 @@ and it resumes from the real recent past. The memory is cleared only before its 
 activation and on every (re)activation of the node/controller, which also restarts the first
 policy; a [safety reset](#safety-reset) after a latched `hold`, `damp` or `safe` does the
 same. Per policy, `max_steps` (default 0 = unlimited) returns to the policy that was
-running before it after N steps (e.g. a jump motion; the first policy after a restart), unless a switch accepted meanwhile is still pending, and `interruptible: false` rejects switches while it runs.
+running before it after N steps (e.g. a jump motion; the first policy after a restart), unless a switch accepted meanwhile is still pending (refused on the first policy, which has nothing to return to), and `interruptible: false` rejects switches while it runs.
 A request while another switch (or that return) is pending is refused until it applies, one
 policy period later, so an accepted switch always runs.
 All models are loaded at configuration: switching never loads a model; the only work on a
