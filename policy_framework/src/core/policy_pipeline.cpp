@@ -54,7 +54,18 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
       "Unknown policy '{}'. Available: {}", name, fmt::join(policy_names(), " "));
     return false;
   }
-  const auto & active = entries_[active_.load()].policy;
+  // First one wins, like the max_steps return in step(): a pending switch (a request already
+  // answered, or that return) is never overwritten, so every accepted request runs. Checked
+  // before "already active": the active policy is not the one that runs next then.
+  const auto refuse_pending = [&](int pending) {
+      message = fmt::format(
+        "A switch to policy '{}' is already pending, retry once it is applied",
+        entries_[static_cast<size_t>(pending)].policy.name);
+      return false;
+    };
+  if (const int pending = requested_.load(); pending >= 0) {return refuse_pending(pending);}
+  // The policy that runs next: the default one once a pending restart() applies.
+  const auto & active = entries_[restart_requested_.load() ? 0 : active_.load()].policy;
   // Already running: nothing to do, and activating it again would reset its state (history).
   if (&active == &it->policy) {
     message = fmt::format("Policy '{}' is already active", name);
@@ -64,14 +75,10 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
     message = fmt::format("Active policy '{}' is not interruptible", active.name);
     return false;
   }
-  // First one wins, like the max_steps return in step(): a pending switch (a request already
-  // answered, or that return) is never overwritten, so every accepted request runs.
+  // Again atomically: another request may have been stored since the check above.
   int pending = -1;
   if (!requested_.compare_exchange_strong(pending, static_cast<int>(it - entries_.begin()))) {
-    message = fmt::format(
-      "A switch to policy '{}' is already pending, retry once it is applied",
-      entries_[static_cast<size_t>(pending)].policy.name);
-    return false;
+    return refuse_pending(pending);
   }
   message = fmt::format("Switching to policy '{}'", name);
   return true;
