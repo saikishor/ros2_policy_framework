@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <new>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -75,13 +76,14 @@ protected:
   std::optional<SafetyMonitor::Violation> violated(
     SafetyMonitor::Check check, double observation_stamp, double now)
   {
-    return monitor.check(state, observation_stamp, now)[SafetyMonitor::bit(check)];
+    const auto & v = monitor.check(state, observation_stamp, now)[SafetyMonitor::bit(check)];
+    return v.violated ? std::optional{v} : std::nullopt;
   }
   /// @return true when no check is violated.
   bool passes(double observation_stamp, double now)
   {
     const auto v = monitor.check(state, observation_stamp, now);
-    return std::none_of(v.begin(), v.end(), [](const auto & c) {return c.has_value();});
+    return std::none_of(v.begin(), v.end(), [](const auto & c) {return c.violated;});
   }
 
   DataStore commands;
@@ -219,13 +221,13 @@ TEST_F(SafetyMonitorTest, ReportsEveryViolatedCheckAtOnce)
   configure();
   tilt_imu(0.6);
   const auto v = monitor.check(state, 9.7, 10.0);
-  EXPECT_TRUE(v[SafetyMonitor::bit(SafetyMonitor::Check::TILT)]);
-  EXPECT_FALSE(v[SafetyMonitor::bit(SafetyMonitor::Check::JOINT_POSITION)]);
-  EXPECT_TRUE(v[SafetyMonitor::bit(SafetyMonitor::Check::INPUT_AGE)]);
+  EXPECT_TRUE(v[SafetyMonitor::bit(SafetyMonitor::Check::TILT)].violated);
+  EXPECT_FALSE(v[SafetyMonitor::bit(SafetyMonitor::Check::JOINT_POSITION)].violated);
+  EXPECT_TRUE(v[SafetyMonitor::bit(SafetyMonitor::Check::INPUT_AGE)].violated);
   // A skipped check is not evaluated.
   SafetyMonitor::Checks skipped;
   skipped.set(SafetyMonitor::bit(SafetyMonitor::Check::TILT));
-  EXPECT_FALSE(monitor.check(state, 9.7, 10.0, skipped)[0]);
+  EXPECT_FALSE(monitor.check(state, 9.7, 10.0, skipped)[0].violated);
 }
 
 TEST(SafetyMonitor, ReadsTheJointLimitsOfARobotDescription)
