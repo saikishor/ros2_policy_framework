@@ -174,13 +174,9 @@ void TwistSource::read(DataStore & state, double now)
     RCLCPP_INFO_EXPRESSION(logger_, !malformed, "Velocity command is valid again");
     malformed_ = malformed;
   }
-  if (malformed) {
-    const double zero[6] = {};
-    fields_.write(state, zero, now);
-    return;
-  }
   // A Twist has no header: the command in effect now (its staleness is the timeout's job).
-  fields_.write(state, v, now);
+  const double zero[6] = {};
+  fields_.write(state, malformed ? zero : v, now);
 }
 
 // ------------------------------------------------------------------------------------ Odometry

@@ -19,7 +19,6 @@
 
 #include "geometry_msgs/msg/twist.hpp"
 #include "policy_framework/interfaces/observation_term.hpp"
-#include "rclcpp/logger.hpp"
 
 namespace policy_framework_mjlab
 {
@@ -32,8 +31,8 @@ namespace policy_framework_mjlab
  *
  * A policy_framework::CommandTerm: parameters (under `<policy>.terms.<term>.`) `topic`
  * (default `cmd_vel`) and `timeout` (seconds, default 1.0, above zero); zero velocity is its
- * neutral command (no command, an old one, a closed CommandGate, a written component that is
- * not finite: logged once, and once when valid again). Stamped now: a Twist has no header. Also:
+ * neutral command (no command, an old one, a closed CommandGate). Stamped now: a Twist has no
+ * header. Also:
  * - `components`: the Twist components the term writes, in order, among `linear.x`,
  *   `linear.y`, `linear.z`, `angular.x`, `angular.y`, `angular.z` (default `linear.x`,
  *   `linear.y`, `angular.z`);
@@ -53,9 +52,6 @@ protected:
   size_t configure_command(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model)
   override;
-  /// @return false when a written component is not finite: the neutral (zero) command is used.
-  ///         Logs a warning when that starts and an info when a valid command follows.
-  bool usable(const geometry_msgs::msg::Twist & msg) override;
   void write_command(
     const geometry_msgs::msg::Twist & msg, const policy_framework::DataStore & state,
     float * out) override;
@@ -67,8 +63,6 @@ private:
   /// Per written value: its range (infinite for none).
   std::vector<double> min_;
   std::vector<double> max_;
-  rclcpp::Logger logger_ = rclcpp::get_logger("twist_command_term");
-  bool malformed_ = false;  ///< The latest command checked had a non-finite component.
 };
 
 }  // namespace policy_framework_mjlab
