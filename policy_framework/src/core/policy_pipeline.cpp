@@ -51,6 +51,11 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
     return false;
   }
   const auto & active = entries_[active_.load()].policy;
+  // Already running: nothing to do, and activating it again would reset its state (history).
+  if (&active == &it->policy) {
+    message = fmt::format("Policy '{}' is already active", name);
+    return true;
+  }
   if (!active.interruptible) {
     message = fmt::format("Active policy '{}' is not interruptible", active.name);
     return false;
