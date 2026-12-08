@@ -145,6 +145,24 @@ TEST_F(PolicyControllerTest, ClaimsUnprovidedInputsAsStateInterfacesAndCommandsW
   EXPECT_EQ(cmd_cfg.names, (StringArray{"pid/j1/position", "pid/j2/position"}));
 }
 
+TEST_F(PolicyControllerTest, CleanupReleasesWhatConfigureLoaded)
+{
+  init({}, 50);
+  ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+  const auto node = controller.get_node();
+  const auto has_switch_service = [&node]() {
+      const auto services = node->get_service_names_and_types_by_node("policy_controller", "/");
+      return services.count("/policy_controller/switch_policy") > 0;
+    };
+  ASSERT_TRUE(has_switch_service());
+  ASSERT_EQ(node->cleanup().id(), State::PRIMARY_STATE_UNCONFIGURED);
+  EXPECT_TRUE(controller.command_interface_configuration().names.empty());
+  EXPECT_TRUE(controller.state_interface_configuration().names.empty());
+  EXPECT_FALSE(has_switch_service());  // the runner and its services are gone
+  // And it configures again.
+  EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
+}
+
 TEST_F(PolicyControllerTest, ClaimsTheKinematicsInputsFromTheRobotDescription)
 {
   std::ifstream f(TEST_URDF);
