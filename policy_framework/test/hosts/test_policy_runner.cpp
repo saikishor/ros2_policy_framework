@@ -98,18 +98,26 @@ protected:
 
   double command(const std::string & n) {return runner.commands().get(runner.commands().index(n));}
 
-  /// Call ~/switch_policy to @p name, as an operator would.
-  policy_framework_msgs::srv::SwitchPolicy::Response::SharedPtr switch_to(const std::string & name)
+  /// Call the runner's service `/runner/<name>` with @p req, as an operator would.
+  template<typename Srv>
+  typename Srv::Response::SharedPtr call(
+    const std::string & name,
+    typename Srv::Request::SharedPtr req = std::make_shared<typename Srv::Request>())
   {
-    auto client = helper->create_client<policy_framework_msgs::srv::SwitchPolicy>(
-      "/runner/switch_policy");
+    auto client = helper->create_client<Srv>("/runner/" + name);
     EXPECT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
-    auto req = std::make_shared<policy_framework_msgs::srv::SwitchPolicy::Request>();
-    req->policy_name = name;
     auto future = client->async_send_request(req);
     EXPECT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
       rclcpp::FutureReturnCode::SUCCESS);
     return future.get();
+  }
+
+  /// Call ~/switch_policy to @p name.
+  policy_framework_msgs::srv::SwitchPolicy::Response::SharedPtr switch_to(const std::string & name)
+  {
+    auto req = std::make_shared<policy_framework_msgs::srv::SwitchPolicy::Request>();
+    req->policy_name = name;
+    return call<policy_framework_msgs::srv::SwitchPolicy>("switch_policy", req);
   }
 
   rclcpp_lifecycle::LifecycleNode::SharedPtr node;
@@ -173,14 +181,7 @@ TEST_F(PolicyRunnerTest, RefusesASwitchWhileTheHostIsInactive)
 TEST_F(PolicyRunnerTest, ListsTheLoadedPolicies)
 {
   configure(runner_params("/runner_js_list"));
-  auto client = helper->create_client<policy_framework_msgs::srv::ListPolicies>(
-    "/runner/list_policies");
-  ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
-  auto future = client->async_send_request(
-    std::make_shared<policy_framework_msgs::srv::ListPolicies::Request>());
-  ASSERT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
-    rclcpp::FutureReturnCode::SUCCESS);
-  const auto policies = future.get()->policies;
+  const auto policies = call<policy_framework_msgs::srv::ListPolicies>("list_policies")->policies;
   ASSERT_EQ(policies.size(), 2u);
   EXPECT_EQ(policies[0].name, "walk");
   EXPECT_EQ(policies[0].preprocessor, "policy_framework/ConcatPreprocessor");
@@ -224,8 +225,8 @@ TEST_P(ActivePoliciesTest, PublishesTheActivePolicyWhenItChanges)
 {
   step_in_other_thread = GetParam();
   configure(runner_params(GetParam() ? "/runner_js_active_thread" : "/runner_js_active"));
-  runner.step();  // waiting for data, but the policy is active
   runner.restart();  // as the host does when activated
+  runner.step();  // waiting for data, but the policy is active
   subscribe();
   EXPECT_EQ(next(), StringArray{"walk"});
 
@@ -311,12 +312,8 @@ protected:
   /// Call ~/reset_safety, as an operator would; the runner applies it in apply_safety_reset().
   void request_reset()
   {
-    auto client = helper->create_client<std_srvs::srv::Trigger>("/runner/reset_safety");
-    ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
-    auto future = client->async_send_request(std::make_shared<std_srvs::srv::Trigger::Request>());
-    ASSERT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
-      rclcpp::FutureReturnCode::SUCCESS);
-    EXPECT_TRUE(future.get()->success) << future.get()->message;
+    const auto res = call<std_srvs::srv::Trigger>("reset_safety");
+    EXPECT_TRUE(res->success) << res->message;
   }
 };
 
@@ -966,10 +963,10 @@ protected:
   void configure_with(std::vector<rclcpp::Parameter> extra, const StringArray & jump_disables)
   {
     auto params = runner_params("/runner_per_policy");
-    runner.restart();  // as the host does when activated
     params.push_back({"jump.disabled_safety_checks", jump_disables});
     params.insert(params.end(), extra.begin(), extra.end());
     configure(params);
+    runner.restart();  // as the host does when activated
     for (const auto * n : {"j1/position", "j2/position", "j3/position"}) {set(n, 0.0);}
   }
   void step_into(const std::string & policy)
@@ -1018,14 +1015,14 @@ TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultRefusesASw
   configure_with(
     {{"safety.max_tilt", 0.5}, {"safety.imu", "imu"}, {"safety.tilt_on_fault", "hold"}},
     {"tilt"});
-  // A policy disabling the check cannot be switched into to escape the latched fault.
-  std::string msg;
-  EXPECT_FALSE(runner.pipeline().request_switch("jump", msg));
+  step_into("jump");
   upside_down();
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);  // back to walk
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);
-  step_into("jump");
+  // A policy disabling the check cannot be switched into to escape the latched fault.
+  std::string msg;
+  EXPECT_FALSE(runner.pipeline().request_switch("jump", msg));
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);  // latched
 }
 
