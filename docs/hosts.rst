@@ -115,7 +115,8 @@ in the control loop.
 - **Outputs.** *Interface executors* turn the commands into command interface values. They
   can compute: ``PdEffortExecutor`` runs a joint PD law and writes efforts, so no other
   controller is needed. ``ReferenceInterfaceExecutor`` only copies references into the
-  interfaces of a chained controller.
+  interfaces of a chained controller. An executor that matches no command entry (for example a
+  typo in its ``interfaces``) is refused at configuration rather than writing nothing.
 - **Two rates in one loop.** The state interfaces, the kinematics, the safety checks and the
   executors run on every update; the policy and the topic sources only every
   ``update_rate / policy_rate`` updates.
