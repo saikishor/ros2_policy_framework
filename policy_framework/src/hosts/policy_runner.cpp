@@ -212,6 +212,12 @@ void PolicyRunner::configure_safety(
     config.joint_limits = SafetyMonitor::joint_limits_from_urdf(robot_description);
   }
   monitor_.configure(config, commands_, state_);
+  // Enabled but checking nothing would look protected while it is not.
+  if (s.joint_position_limits && monitor_.joint_count() == 0) {
+    throw std::runtime_error(
+            "safety.joint_position_limits covers no joint: it needs <joint>/position commands "
+            "of joints with position limits in the robot description");
+  }
   monitor_reactions_.clear();
   if (s.max_tilt > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[tilt]);}
   if (s.joint_position_limits) {monitor_reactions_.push_back(monitor_on_fault_[position]);}
