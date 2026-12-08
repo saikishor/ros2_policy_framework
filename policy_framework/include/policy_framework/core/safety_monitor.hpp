@@ -85,14 +85,16 @@ public:
   /**
    * @return The violation of every check, indexed by bit(); for the joint positions, every
    *         joint out of its limits. A non-finite orientation or joint position is a
-   *         violation (a failing sensor). Does not allocate unless a check is violated.
+   *         violation (a failing sensor). Does not allocate: it is called on every
+   *         real-time cycle, also while a fault is latched. The result is overwritten by the
+   *         next call.
    * @param observation_stamp Stamp of the observation of the last policy step (0: none yet).
    * @param now Current time, on the clock of the stamps.
    * @param skipped Checks not evaluated (e.g. disabled by the active policy).
    */
-  Violations check(
+  const Violations & check(
     const DataStore & state, double observation_stamp, double now,
-    const Checks & skipped = {}) const;
+    const Checks & skipped = {});
 
   /// @return A human readable description of @p violation. Allocates: for logging the fault,
   ///         not every cycle.
@@ -123,6 +125,9 @@ private:
   Config config_;
   std::vector<size_t> orientation_;  ///< x, y, z, w; empty: tilt not checked.
   std::vector<Joint> positions_;
+  Violations violations_;  ///< Result of check().
+  /// The joint violation's lists while no joint is out of its limits, sized at configure().
+  Violation spare_joints_{Check::JOINT_POSITION, 0.0, {}, {}};
 };
 
 }  // namespace policy_framework
