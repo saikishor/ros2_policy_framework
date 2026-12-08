@@ -86,7 +86,7 @@ void SafetyMonitor::configure(const Config & config, const DataStore & commands,
 }
 
 const SafetyMonitor::Violations & SafetyMonitor::check(
-  const DataStore & state, double observation_stamp, double now, const Checks & skipped)
+  const DataStore & state, double observation_stamp, double now, const Checks & skipped) const
 {
   auto & v = violations_;
   for (auto & c : v) {c.violated = false;}

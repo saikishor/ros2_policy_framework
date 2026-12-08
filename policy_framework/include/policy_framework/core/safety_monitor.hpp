@@ -94,7 +94,7 @@ public:
    */
   const Violations & check(
     const DataStore & state, double observation_stamp, double now,
-    const Checks & skipped = {});
+    const Checks & skipped = {}) const;
 
   /// @return A human readable description of @p violation. Allocates: for logging the fault,
   ///         not every cycle.
@@ -125,8 +125,9 @@ private:
   Config config_;
   std::vector<size_t> orientation_;  ///< x, y, z, w; empty: tilt not checked.
   std::vector<Joint> positions_;
-  /// Result of check(), kept so the joint lists reserved at configure() are reused.
-  Violations violations_;
+  /// Result of check(), kept so the joint lists reserved at configure() are reused; mutable:
+  /// a scratch buffer, not state of the monitor.
+  mutable Violations violations_;
 };
 
 }  // namespace policy_framework
