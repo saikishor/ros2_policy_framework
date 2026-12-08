@@ -15,12 +15,30 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
+#include <new>
 #include <sstream>
 #include <string>
 
 #include "policy_framework/core/safety_monitor.hpp"
+
+// Every allocation of this test binary is counted, to check the real-time path does not allocate.
+namespace
+{
+std::atomic<size_t> g_allocations{0};
+}  // namespace
+
+void * operator new(std::size_t size)
+{
+  ++g_allocations;
+  if (void * p = std::malloc(size == 0 ? 1 : size)) {return p;}
+  throw std::bad_alloc();
+}
+void operator delete(void * p) noexcept {std::free(p);}
+void operator delete(void * p, std::size_t) noexcept {std::free(p);}
 
 using policy_framework::DataStore;
 using policy_framework::SafetyMonitor;
@@ -161,6 +179,24 @@ TEST_F(SafetyMonitorTest, ListsEveryJointOutsideItsLimits)
   const auto reason = monitor.describe(*v);
   EXPECT_NE(reason.find("j1"), std::string::npos);
   EXPECT_NE(reason.find("j2"), std::string::npos);
+}
+
+TEST_F(SafetyMonitorTest, DoesNotAllocateWhileAJointStaysOrComesBackOutsideItsLimits)
+{
+  // Checked on every real-time cycle, also while the fault is latched.
+  config.joint_limits = {{"j1", {-1.0, 1.0}}, {"j2", {-1.0, 1.0}}};
+  configure();
+  set("j1/position", 1.5);
+  set("j2/position", -2.0);
+  const size_t before = g_allocations;
+  monitor.check(state, 0.0, 0.0);  // fail
+  monitor.check(state, 0.0, 0.0);  // fail
+  set("j1/position", 0.0);
+  set("j2/position", 0.0);
+  monitor.check(state, 0.0, 0.0);  // pass
+  set("j2/position", 2.0);
+  monitor.check(state, 0.0, 0.0);  // fail
+  EXPECT_EQ(g_allocations - before, 0u);
 }
 
 TEST_F(SafetyMonitorTest, DetectsAnObservationOlderThanTheLimit)
