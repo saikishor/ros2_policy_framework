@@ -67,16 +67,8 @@ size_t TwistCommandTerm::configure_command(
 
   // A range of a component the term does not write is a typo that would leave the intended
   // component unbounded. Undeclared parameters are only seen among the overrides.
-  const auto prefix = ctx.name + ".range.";
-  for (const auto & [param, value] :
-    ctx.node->get_node_parameters_interface()->get_parameter_overrides())
-  {
-    if (param.rfind(prefix, 0) != 0) {continue;}
-    const auto name = param.substr(prefix.size());
-    if (std::find(names.begin(), names.end(), name) == names.end()) {
-      throw std::runtime_error(
-              ctx.name + ".range." + name + ": " + name + " is not among the components");
-    }
+  if (const auto param = policy_framework::unknown_parameter(ctx, "range", names)) {
+    throw std::runtime_error(*param + ": not among the components");
   }
   return components_.size();
 }
