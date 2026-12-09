@@ -88,15 +88,12 @@ void PolicyNode::update()
     return;
   }
   const auto status = runner_->step();
-  if (status == PolicyPipeline::Status::ERROR) {
-    runner_->policy_failure("The policy step failed: " + runner_->pipeline().error());
-    return;
-  }
   if (status == PolicyPipeline::Status::OK) {
     observation_stamp_ = runner_->pipeline().observation_stamp();
-    if (runner_->check_input_ages(t)) {return;}  // a stale input: not sent
-    runner_->write_executors();
   }
+  // A failed step, or a stale input: nothing is sent.
+  if (runner_->finish_step(status, t)) {return;}
+  if (status == PolicyPipeline::Status::OK) {runner_->write_executors();}
 }
 
 }  // namespace policy_framework
