@@ -52,16 +52,8 @@ std::optional<double> valid(const DataStore & store, size_t i)
 void check_joint_names(
   const PluginContext & ctx, const std::string & key, const std::vector<std::string> & joints)
 {
-  const auto prefix = ctx.name + "." + key + ".";
-  const auto overrides =
-    ctx.node->get_node_parameters_interface()->get_parameter_overrides();
-  for (const auto & [name, value] : overrides) {
-    if (name.rfind(prefix, 0) != 0) {continue;}
-    const auto joint = name.substr(prefix.size());
-    if (std::find(joints.begin(), joints.end(), joint) == joints.end()) {
-      throw std::runtime_error(
-              fmt::format("{}: {} for {}, which is not a driven joint", ctx.name, key, joint));
-    }
+  if (const auto param = unknown_parameter(ctx, key, joints)) {
+    throw std::runtime_error(fmt::format("{}: not a driven joint", *param));
   }
 }
 

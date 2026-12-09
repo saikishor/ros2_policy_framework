@@ -55,24 +55,12 @@ using policy_framework::PluginContext;
 using Names = std::vector<std::string>;
 
 /// @throws std::runtime_error on a parameter `<ctx.name>.<group>.<name>.*` whose name is not in
-///         @p known: a typo would otherwise be ignored. Undeclared parameters are only seen among
-///         the overrides. Matched by prefix, as names may contain dots.
+///         @p known: a typo would otherwise be ignored.
 void reject_unknown(const PluginContext & ctx, const std::string & group, const Names & known)
 {
-  const auto prefix = ctx.name + "." + group + ".";
-  for (const auto & [param, value] :
-    ctx.node->get_node_parameters_interface()->get_parameter_overrides())
-  {
-    if (param.rfind(prefix, 0) != 0) {continue;}
-    const bool found = std::any_of(
-      known.begin(), known.end(), [&](const std::string & name) {
-        return param.rfind(prefix + name + ".", 0) == 0;
-      });
-    if (!found) {
-      throw std::runtime_error(
-              fmt::format("{}: not one of the model's {}: {}", param, group,
-              fmt::join(known, ", ")));
-    }
+  if (const auto param = policy_framework::unknown_parameter(ctx, group, known, true)) {
+    throw std::runtime_error(
+            fmt::format("{}: not one of the model's {}: {}", *param, group, fmt::join(known, ", ")));
   }
 }
 
