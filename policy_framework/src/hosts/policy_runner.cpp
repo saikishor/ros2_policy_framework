@@ -528,6 +528,19 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
   return latched_;
 }
 
+std::optional<FaultReaction> PolicyRunner::finish_step(PolicyPipeline::Status status, double now)
+{
+  switch (status) {
+    case PolicyPipeline::Status::ERROR:
+      return policy_failure("The policy step failed: " + pipeline_->error());
+    case PolicyPipeline::Status::OK:
+      return check_input_ages(now);
+    case PolicyPipeline::Status::WAITING_FOR_DATA:
+      break;
+  }
+  return std::nullopt;
+}
+
 FaultReaction PolicyRunner::policy_failure(const std::string & reason)
 {
   escalate(policy_failure_reaction_);
