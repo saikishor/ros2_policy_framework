@@ -171,12 +171,8 @@ void PdEffortExecutor::write_initial(
 {
   for (size_t i = 0; i < joints_.size(); ++i) {
     auto & j = joints_[i];
-    if (start || std::isnan(j.hold_q)) {
-      j.hold_q = valid(state, j.q).value_or(std::numeric_limits<double>::quiet_NaN());
-    }
-    values[i] = effort(
-      j, std::isnan(j.hold_q) ? std::nullopt : std::optional<double>(j.hold_q), 0.0, commands,
-      state);
+    if (start || !j.hold_q) {j.hold_q = valid(state, j.q);}
+    values[i] = effort(j, j.hold_q, 0.0, commands, state);
   }
 }
 
