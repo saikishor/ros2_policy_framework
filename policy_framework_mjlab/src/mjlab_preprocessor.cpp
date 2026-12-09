@@ -378,7 +378,6 @@ void MjlabPreprocessor::clear()
 
 void MjlabPreprocessor::activate()
 {
-  step_ = 0;
   extra_inputs_.reset();
   for (auto & t : terms_) {t.term->activate();}
 }
