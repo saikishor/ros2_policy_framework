@@ -113,8 +113,9 @@ TEST_F(TermMaxAgeTest, AStaleSensorTermFaultsWithItsReactionAfterTheStep)
   runner.read_sources(received);
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
   EXPECT_DOUBLE_EQ(runner.commands().get(runner.commands().index("a/position")), 0.7F);
-  EXPECT_FALSE(runner.check_input_ages(sent + 0.4).has_value());  // younger than 0.5 s
-  EXPECT_EQ(runner.check_input_ages(received + 0.6), FaultReaction::DAMP);
+  const auto ok = PolicyPipeline::Status::OK;
+  EXPECT_FALSE(runner.finish_step(ok, sent + 0.4).has_value());  // younger than 0.5 s
+  EXPECT_EQ(runner.finish_step(ok, received + 0.6), FaultReaction::DAMP);
 }
 
 TEST_F(TermMaxAgeTest, ASensorTermWithoutMaxAgeIsNotChecked)
@@ -123,7 +124,7 @@ TEST_F(TermMaxAgeTest, ASensorTermWithoutMaxAgeIsNotChecked)
   const double received = publish();
   runner.read_sources(received);
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
-  EXPECT_FALSE(runner.check_input_ages(received + 100.0).has_value());
+  EXPECT_FALSE(runner.finish_step(PolicyPipeline::Status::OK, received + 100.0).has_value());
 }
 
 TEST_F(TermMaxAgeTest, ThePoliciesShareOneSubscriptionPerTopic)
