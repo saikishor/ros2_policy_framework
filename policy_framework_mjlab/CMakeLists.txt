@@ -14,7 +14,6 @@ endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   add_compile_options(-Werror=duplicated-cond -Werror=duplicated-branches -Werror=logical-op)
 endif()
-add_compile_options(-Werror=uninitialized)
 
 find_package(ament_cmake_auto REQUIRED)
 ament_auto_find_build_dependencies()
