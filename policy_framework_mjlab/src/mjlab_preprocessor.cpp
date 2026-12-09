@@ -58,7 +58,7 @@ using Names = std::vector<std::string>;
 ///         @p known: a typo would otherwise be ignored.
 void reject_unknown(const PluginContext & ctx, const std::string & group, const Names & known)
 {
-  if (const auto param = policy_framework::unknown_parameter(ctx, group, known)) {
+  if (const auto param = policy_framework::unknown_parameter(ctx, group, known, true)) {
     throw std::runtime_error(
             fmt::format("{}: not one of the model's {}: {}", *param, group, fmt::join(known, ", ")));
   }

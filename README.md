@@ -667,7 +667,8 @@ entries, see [#45](https://github.com/saikishor/ros2_policy_framework/issues/45)
   `policy_framework::get_parameter<T>(ctx, "param", default)` for names only known at runtime.
   Refuse a typo among such per-name parameters with
   `policy_framework::unknown_parameter(ctx, "group", known_names)`, which returns the first
-  override `<ctx.name>.<group>.<key>` naming none of them.
+  override `<ctx.name>.<group>.<key>` naming none of them (`nested = true` for
+  `<group>.<name>.<param>`).
 - Register every state/command entry in `configure()`; in the cycle use only indices, and do
   not allocate, block or log every cycle.
 - `Preprocessor::compute` and `ObservationTerm::ready` return false until their inputs arrived.

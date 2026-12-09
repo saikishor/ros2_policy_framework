@@ -43,14 +43,18 @@ TEST(UnknownParameter, FindsAnOverrideOfAGroupNamingNothingKnown)
   EXPECT_EQ(unknown_parameter(ctx, "kp", Names{"a", "b"}), "p.kp.c");
   EXPECT_EQ(unknown_parameter(ctx, "kp", Names{"a", "c"}), std::nullopt);
   EXPECT_EQ(unknown_parameter(ctx, "kd", Names{}), std::nullopt);
+  // Not nested: nothing under a name.
+  const auto under = make_context({{"p.kp.a.x", 1.0}});
+  EXPECT_EQ(unknown_parameter(under, "kp", Names{"a"}), "p.kp.a.x");
 }
 
-TEST(UnknownParameter, AcceptsParametersUnderAKnownNameEvenWithDots)
+TEST(UnknownParameter, AcceptsNestedParametersUnderAKnownNameEvenWithDots)
 {
   const auto ctx = make_context({{"p.terms.base.lin_vel.scale", 1.0}});
-  EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base.lin_vel"}), std::nullopt);
-  EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base"}), std::nullopt);
-  EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base.lin"}), "p.terms.base.lin_vel.scale");
+  EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base.lin_vel"}, true), std::nullopt);
+  EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base"}, true), std::nullopt);
+  EXPECT_EQ(
+    unknown_parameter(ctx, "terms", Names{"base.lin"}, true), "p.terms.base.lin_vel.scale");
 }
 
 int main(int argc, char ** argv)

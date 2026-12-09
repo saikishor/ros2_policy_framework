@@ -113,16 +113,18 @@ T get_parameter(const PluginContext & ctx, const std::string & param, const T & 
 }
 
 /**
- * @brief Find a parameter override `<ctx.name>.<group>.<key>` whose key is none of @p known nor
- *        under one of them (`<known>.<...>`, so names may contain dots).
+ * @brief Find a parameter override `<ctx.name>.<group>.<key>` whose key is none of @p known.
  *
  * For per-name parameters (per joint, component, term...) that a plugin can only declare once
  * it knows the names, in configure(): an undeclared one, a typo, would be ignored silently.
  * Only the overrides list undeclared parameters.
+ * @param nested The parameters are under the names, `<known>.<param>` (names may then contain
+ *        dots); false: the key is the name itself.
  * @return The full name of the first such parameter, if any; the caller refuses it.
  */
 inline std::optional<std::string> unknown_parameter(
-  const PluginContext & ctx, const std::string & group, const std::vector<std::string> & known)
+  const PluginContext & ctx, const std::string & group, const std::vector<std::string> & known,
+  bool nested = false)
 {
   const auto prefix = ctx.name + "." + group + ".";
   for (const auto & [param, value] :
@@ -132,7 +134,7 @@ inline std::optional<std::string> unknown_parameter(
     const auto key = param.substr(prefix.size());
     const bool found = std::any_of(
       known.begin(), known.end(), [&](const std::string & name) {
-        return key == name || key.rfind(name + ".", 0) == 0;
+        return nested ? key.rfind(name + ".", 0) == 0 : key == name;
       });
     if (!found) {return param;}
   }
