@@ -557,6 +557,18 @@ TEST_F(RunnerSafetyTest, APolicyFailureHasItsOwnReaction)
   EXPECT_NE(std::find(reactions.begin(), reactions.end(), FaultReaction::DAMP), reactions.end());
 }
 
+TEST_F(RunnerSafetyTest, FinishingAStepLatchesAFailureOnlyWhenItFailed)
+{
+  using Status = policy_framework::PolicyPipeline::Status;
+  auto params = runner_params("/runner_safety_finish_step");
+  params.push_back({"on_policy_failure", "damp"});
+  configure(params);
+  // No input with a max_age: nothing to react to after a step that wrote commands or waited.
+  EXPECT_EQ(runner.finish_step(Status::OK, 1.0), std::nullopt);
+  EXPECT_EQ(runner.finish_step(Status::WAITING_FOR_DATA, 1.0), std::nullopt);
+  EXPECT_EQ(runner.finish_step(Status::ERROR, 1.0), FaultReaction::DAMP);
+}
+
 TEST_F(RunnerSafetyTest, RejectsNeutralCommandsForAPolicyFailure)
 {
   // Neutral commands keep the policy running: no answer when the policy itself failed.
