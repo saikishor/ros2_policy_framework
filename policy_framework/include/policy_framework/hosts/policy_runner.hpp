@@ -215,12 +215,6 @@ public:
   /// @return Every reaction the configuration can lead to, for hosts to check their support.
   std::vector<FaultReaction> fault_reactions() const;
 
-  /// @return Whether any `safety.*` check or `safety_checks` plugin is configured.
-  bool has_safety_checks() const
-  {
-    return monitor_enabled_ || !checks_.empty() || !source_ages_.empty();
-  }
-
   /**
    * @return The reaction of a failed @p verdict: the one it asks for when @p declared has it,
    *         ERROR when it does not, @p configured when it asks for none.
@@ -372,7 +366,6 @@ private:
   void publish_status();
 
   SafetyMonitor monitor_;
-  bool monitor_enabled_ = false;
   FaultReaction policy_failure_reaction_ = FaultReaction::ERROR;
   /// Reaction of each monitor check, indexed by SafetyMonitor::bit().
   std::array<FaultReaction, 3> monitor_on_fault_{};

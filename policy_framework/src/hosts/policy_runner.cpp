@@ -222,7 +222,6 @@ void PolicyRunner::configure_safety(
   if (s.max_tilt > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[tilt]);}
   if (s.joint_position_limits) {monitor_reactions_.push_back(monitor_on_fault_[position]);}
   if (s.max_input_age > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[input_age]);}
-  monitor_enabled_ = !monitor_reactions_.empty();
 
   for (size_t i = 0; i < params.sources.size(); ++i) {
     const auto & entry = params.sources_map.at(params.sources[i]);
