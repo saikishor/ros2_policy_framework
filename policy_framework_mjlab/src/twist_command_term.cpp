@@ -66,7 +66,7 @@ size_t TwistCommandTerm::configure_command(
   }
 
   // A range of a component the term does not write is a typo that would leave the intended
-  // component unbounded. Undeclared parameters are only seen among the overrides.
+  // component unbounded.
   if (const auto param = policy_framework::unknown_parameter(ctx, "range", names)) {
     throw std::runtime_error(*param + ": not among the components");
   }
