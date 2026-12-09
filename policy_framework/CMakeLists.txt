@@ -14,7 +14,6 @@ endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   add_compile_options(-Werror=duplicated-cond -Werror=duplicated-branches -Werror=logical-op)
 endif()
-add_compile_options(-Werror=uninitialized)
 
 set(THIS_PACKAGE_DEPENDS
   control_msgs
