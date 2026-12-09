@@ -91,7 +91,7 @@ namespace policy_framework
  *
  * A cycle: [controller: copy state interfaces] → read_sources() → update_kinematics() →
  * apply_safety_reset() → update_safety() → step() (unless a latched reaction is active) →
- * check_input_ages() (after a successful step) → node: write_executors() / controller: its
+ * finish_step() (with the step's result) → node: write_executors() / controller: its
  * InterfaceExecutors.
  *
  * Every failing check is published latched on `~/safety_status`
@@ -177,15 +177,17 @@ public:
   FaultReaction policy_failure(const std::string & reason);
 
   /**
-   * @brief Check the inputs of the step that just finished against their `max_age` (see
-   *        TopicTerm), and latch the reaction of the most severe stale one. Hosts call it right
-   *        after a successful step, in their own thread (with an inference thread: when they
-   *        collect the step's result, before the next step starts). A stale input is listed as
-   *        `policy_input` on `~/safety_status`.
+   * @brief Take the result of a step that just finished: a failed one is latched with
+   *        policy_failure(); the inputs of a successful one are checked against their
+   *        `max_age` (see TopicTerm), and the reaction of the most severe stale one is latched,
+   *        listed as `policy_input` on `~/safety_status`. Hosts call it when they get the
+   *        result, in their own thread (with an inference thread: when they collect it, before
+   *        the next step starts).
+   * @param status What step() returned.
    * @param now Current time in seconds, on the clock of the receive times.
-   * @return The latched reaction in effect, if any.
+   * @return The reaction the host applies before using the commands, if any.
    */
-  std::optional<FaultReaction> check_input_ages(double now);
+  std::optional<FaultReaction> finish_step(PolicyPipeline::Status status, double now);
 
   /**
    * @return The index in @p stamps of the stale input (received longer ago than its max_age)
@@ -271,6 +273,9 @@ public:
   PolicyPipeline & pipeline() {return *pipeline_;}
 
 private:
+  /// The input-age check of finish_step() after a successful step.
+  std::optional<FaultReaction> check_input_ages(double now);
+
   /// A kinematics model with the buffers to feed it from a store, one per feeding thread.
   struct KinematicsFeed
   {

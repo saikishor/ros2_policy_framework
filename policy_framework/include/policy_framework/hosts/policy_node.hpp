@@ -37,7 +37,7 @@ namespace policy_framework
  *   all policies cleared, even if a non-interruptible policy was active, and clears a fault.
  *
  * Safety (see PolicyRunner::update_safety()): the checks run on every tick, before the step,
- * and the `max_age` of the step's inputs after it (PolicyRunner::check_input_ages()). A fault
+ * and the `max_age` of the step's inputs after it (PolicyRunner::finish_step()). A fault
  * with a latched reaction (anything but neutral_commands), including a failed policy step or a
  * stale input, stops the commands until the node is reactivated or its safety is reset
  * (`~/reset_safety`, PolicyRunner::apply_safety_reset()): the node does not own the hardware,
