@@ -745,8 +745,8 @@ Going to a predefined pose, or any other recovery, is the job of a fallback cont
 example a joint trajectory controller): use ``ERROR``.
 
 ``PolicyRunner::update_safety()`` runs every check on every cycle and applies the most
-severe reaction; ``PolicyRunner::check_input_ages()`` checks the ``max_age`` of the terms
-after each successful step, before its commands are applied. A failed policy step is a fault
+severe reaction; ``PolicyRunner::finish_step()`` checks the ``max_age`` of the terms
+after each successful step, before its commands are applied, and latches a failed step. A failed policy step is a fault
 too: a stage that fails, including a model that answers a non-finite value (NaN or infinity)
 as a diverged one does, whose values therefore never reach the commands. Its reaction is
 ``on_policy_failure`` (default ``error``; ``hold``, ``damp`` or ``safe``
