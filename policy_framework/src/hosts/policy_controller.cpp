@@ -563,9 +563,7 @@ controller_interface::return_type PolicyController::update_items(
       status = runner_->step();
       timing_.step_time_us = elapsed_us(item_start);
       record_step();
-      if (status == PolicyPipeline::Status::OK) {
-        if (const auto r = runner_->check_input_ages(now)) {return react(*r);}
-      }
+      if (const auto r = runner_->finish_step(*status, now)) {return react(*r);}
     }
   } else {
     // Collect a finished step, then maybe trigger the next one; never wait for inference.
@@ -575,9 +573,10 @@ controller_interface::return_type PolicyController::update_items(
       timing_.step_time_us =
         std::chrono::duration<double, std::micro>(inference_->get_last_execution_time()).count();
       record_step();
+      // Before taking its commands: a stale input must not be acted on. After a failed step
+      // the next one is not triggered: on_policy_failure is always a stop.
+      if (const auto r = runner_->finish_step(*status, now)) {return react(*r);}
       if (status == PolicyPipeline::Status::OK) {
-        // Before taking its commands: a stale input must not be acted on.
-        if (const auto r = runner_->check_input_ages(now)) {return react(*r);}
         runner_->commands().copy_values_from(async_commands_);
       }
     }
@@ -595,10 +594,6 @@ controller_interface::return_type PolicyController::update_items(
           "skipping it");
       }
     }
-  }
-  if (status == PolicyPipeline::Status::ERROR) {
-    return react(
-      runner_->policy_failure("The policy step failed: " + runner_->pipeline().error()));
   }
   if (status == PolicyPipeline::Status::OK) {policy_ready_ = true;}
   // Before the first commands since activation the command store may still hold the previous
