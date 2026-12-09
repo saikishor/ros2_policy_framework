@@ -15,6 +15,7 @@
 #ifndef POLICY_FRAMEWORK__PLUGINS__EXECUTORS__INTERFACE_EXECUTORS_HPP_
 #define POLICY_FRAMEWORK__PLUGINS__EXECUTORS__INTERFACE_EXECUTORS_HPP_
 
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -92,7 +93,7 @@ private:
     double kp = 0.0, kd = 0.0, limit = 0.0;  // limit <= 0: none
     double fault_kd = 0.0;                   // the DAMP fault reaction
     bool has_kp = false, has_kd = false;     // the parameters give this gain
-    double hold_q = 0.0;                     // NaN until write_initial() saw the position
+    double hold_q = std::numeric_limits<double>::quiet_NaN();  // until write_initial() saw it
   };
   /// Effort of @p joint towards (@p ref, @p ref_vel), NaN when something is missing.
   static double effort(
