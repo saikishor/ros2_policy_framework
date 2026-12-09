@@ -21,6 +21,7 @@
 #include <string>
 #include <fmt/format.h>
 
+#include "core/entry_name.hpp"
 #include "pinocchio/multibody/model.hpp"
 #include "pinocchio/parsers/urdf.hpp"
 
@@ -63,17 +64,12 @@ void SafetyMonitor::configure(const Config & config, const DataStore & commands,
       orientation_.push_back(state.add(config.imu + "/orientation." + axis));
     }
   }
-  const std::string suffix = "/position";
   for (const auto & name : commands.names()) {
-    if (name.size() <= suffix.size() ||
-      name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0)
-    {
-      continue;
-    }
-    const auto joint = name.substr(0, name.size() - suffix.size());
-    if (const auto it = config.joint_limits.find(joint); it != config.joint_limits.end()) {
+    const auto joint = strip_suffix(name, "/position");
+    if (!joint) {continue;}
+    if (const auto it = config.joint_limits.find(*joint); it != config.joint_limits.end()) {
       positions_.push_back(
-        {joint, state.add(joint + "/position"), it->second.first + config.position_margin,
+        {*joint, state.add(name), it->second.first + config.position_margin,
           it->second.second - config.position_margin});
     }
   }
