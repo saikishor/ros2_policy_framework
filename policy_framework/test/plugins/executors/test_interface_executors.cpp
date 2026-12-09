@@ -156,6 +156,16 @@ TEST_F(PdEffortExecutorTest, HoldKeepsThePositionOfItsStart)
   EXPECT_DOUBLE_EQ(values[0], 0.0);
 }
 
+TEST_F(PdEffortExecutorTest, HoldWithoutAStartKeepsThePositionOfTheFirstCall)
+{
+  configure({{"pd.stiffness", Doubles{10.0, 20.0}}, {"pd.damping", Doubles{1.0, 2.0}}});
+  set_robot_and_references();
+  // Not towards position 0: nothing was held yet.
+  pd.write_initial(commands, state, values, false);
+  EXPECT_DOUBLE_EQ(values[0], -1.0 * 0.5);
+  EXPECT_DOUBLE_EQ(values[1], -2.0 * -1.0);
+}
+
 TEST_F(PdEffortExecutorTest, HoldUsesTheGainsWrittenByThePolicyAndNothingWithoutGains)
 {
   for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"}) {
