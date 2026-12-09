@@ -146,7 +146,6 @@ private:
   bool history_filled_ = false;
   policy_framework::InputStamps stamps_;
   double prev_obs_stamp_ = 0.0;  ///< Oldest input stamp of the previous step, 0 after clear().
-  int step_ = 0;  ///< Steps since activate().
 };
 
 }  // namespace policy_framework_mjlab
