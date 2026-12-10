@@ -129,7 +129,19 @@ TEST_F(TermMaxAgeTest, ASensorTermWithoutMaxAgeIsNotChecked)
 TEST_F(TermMaxAgeTest, ThePoliciesShareOneSubscriptionPerTopic)
 {
   configure("/term_shared", {}, {"walk", "run"});
-  EXPECT_EQ(node->count_subscribers("/term_shared"), 1U);
+  // Counted on the node itself: count_subscribers() asks the ROS graph, which DDS discovery
+  // fills in asynchronously, so it could still read 0 here.
+  size_t subscriptions = 0;
+  node->get_node_base_interface()->for_each_callback_group(
+    [&subscriptions](const rclcpp::CallbackGroup::SharedPtr & group) {
+      // find_subscription_ptrs_if stops at the first match: used to visit them all instead.
+      group->find_subscription_ptrs_if(
+        [&subscriptions](const rclcpp::SubscriptionBase::SharedPtr & sub) {
+          subscriptions += std::string(sub->get_topic_name()) == "/term_shared";
+          return false;
+        });
+    });
+  EXPECT_EQ(subscriptions, 1U);
   // Latched by the step: the term reads the message without a source in between.
   const double received = publish();
   runner.read_sources(received);
