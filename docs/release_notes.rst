@@ -144,3 +144,4 @@ Documentation
 - Features page :pr:`26`.
 - Parameters page generated from the ``generate_parameter_library`` YAML files :pr:`63`, with
   defaults and code-declared parameters :pr:`64`; docs CI fix :pr:`76`.
+- This release notes page :pr:`99`.
