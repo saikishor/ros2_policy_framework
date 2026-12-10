@@ -37,3 +37,4 @@ generated from the parameter definitions and lists every declared parameter.
    :caption: Reference
 
    parameters
+   release_notes
