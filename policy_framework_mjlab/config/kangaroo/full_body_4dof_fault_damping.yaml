@@ -18,13 +18,5 @@ policy_controller:
         leg_right_4_joint: 10.0
         leg_right_5_joint: 10.0
         leg_right_length_joint: 500.0
-        arm_left_1_joint: 15.0
-        arm_left_2_joint: 15.0
-        arm_left_3_joint: 15.0
-        arm_left_4_joint: 15.0
-        arm_right_1_joint: 15.0
-        arm_right_2_joint: 15.0
-        arm_right_3_joint: 15.0
-        arm_right_4_joint: 15.0
         pelvis_1_joint: 15.0
         pelvis_2_joint: 15.0
