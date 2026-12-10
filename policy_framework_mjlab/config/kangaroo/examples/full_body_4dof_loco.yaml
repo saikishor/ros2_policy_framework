@@ -17,7 +17,7 @@
 #   imitation_v30:
 #     model: imitation/v30
 #     max_steps: 300
-policies: [loco_v2715, loco_v2711, loco_v2712, loco_v2713, loco_v2714, loco_v2708, loco_v2709, loco_v2710, loco_v2707, loco_v2702, loco_v2704, loco_v2705, loco_v2700, loco_v2701, loco_v2703]
+policies: [loco_v2718, loco_v2717, loco_v2716, loco_v2715, loco_v2711, loco_v2712, loco_v2713, loco_v2714, loco_v2708, loco_v2709, loco_v2710, loco_v2707, loco_v2702, loco_v2704, loco_v2705, loco_v2700, loco_v2701, loco_v2703]
 loco_v2700:
   model: loco/v2700
   # Observed, not driven: no commands, no gains, not claimed.
@@ -110,6 +110,26 @@ loco_v2714:
 
 loco_v2715:
   model: loco/v2715
+  # Observed, not driven: no commands, no gains, not claimed.
+  uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
+                       arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
+
+                      arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
+
+loco_v2716:
+  model: loco/v2716
+  # Observed, not driven: no commands, no gains, not claimed.
+  uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
+                       arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
+
+loco_v2717:
+  model: loco/v2717
+  # Observed, not driven: no commands, no gains, not claimed.
+  uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
+                       arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
+
+loco_v2718:
+  model: loco/v2718
   # Observed, not driven: no commands, no gains, not claimed.
   uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
                        arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
