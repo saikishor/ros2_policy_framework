@@ -307,7 +307,19 @@ TEST(TopicTerm, SharesOneSubscriptionPerTopicThroughTheTopicCache)
   LinearXTerm b;
   a.configure({node, "p.terms.a", nullptr, "", topics}, ModelInfo{}, state);
   b.configure({node, "p.terms.b", nullptr, "", topics}, ModelInfo{}, state);
-  EXPECT_EQ(node->count_subscribers("/test_term_shared/shared_ref"), 1U);
+  // Counted on the node itself: count_subscribers() asks the ROS graph, which DDS discovery
+  // fills in asynchronously, so it could still read 0 here.
+  size_t subscriptions = 0;
+  node->get_node_base_interface()->for_each_callback_group(
+    [&subscriptions](const rclcpp::CallbackGroup::SharedPtr & group) {
+      // find_subscription_ptrs_if stops at the first match: used to visit them all instead.
+      group->find_subscription_ptrs_if(
+        [&subscriptions](const rclcpp::SubscriptionBase::SharedPtr & sub) {
+          subscriptions += std::string(sub->get_topic_name()) == "/test_term_shared/shared_ref";
+          return false;
+        });
+    });
+  EXPECT_EQ(subscriptions, 1U);
 }
 
 TEST(TopicTerm, ReadsTheMessageLatchedForTheCycle)
