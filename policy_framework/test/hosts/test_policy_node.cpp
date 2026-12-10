@@ -207,6 +207,9 @@ TEST(PolicyNode, SendsCommandsAgainAfterAResetOnceTheCheckPasses)
   EXPECT_EQ(counter.run(20.0, 300), 0);
   counter.reset_safety();
   EXPECT_EQ(counter.run(20.0, 300), 0);  // still failing: latched again at once
+  // The check must pass before the reset: a reset applied while the node still holds the
+  // j1/velocity of 20 latches again, and the next cycle can run before the next message is taken.
+  EXPECT_EQ(counter.run(0.0, 300), 0);  // latched: not back by itself
   counter.reset_safety();
   EXPECT_GT(counter.run(0.0, 500), 0);
   node->deactivate();
