@@ -13,7 +13,8 @@ and several policies can be loaded at once and **switched at runtime**.
 
 This README is the reference (parameters, plugins, behaviour). The concepts, with diagrams of
 how the data flows and how the pieces fit, are explained in [`docs/`](docs/index.rst); the
-features are summarised in [`docs/features.rst`](docs/features.rst).
+features are summarised in [`docs/features.rst`](docs/features.rst), and the changes merged
+so far in [`docs/release_notes.rst`](docs/release_notes.rst).
 
 ## Packages
 
