@@ -14,14 +14,13 @@
 
 #include "policy_framework/plugins/sources/topic_sources.hpp"
 
-#include "core/entry_name.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <iterator>
 #include <string>
 #include <vector>
 
+#include "core/entry_name.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework/imu_source_parameters.hpp"
 #include "policy_framework/joint_state_source_parameters.hpp"

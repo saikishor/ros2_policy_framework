@@ -14,12 +14,12 @@
 
 #include "policy_framework/plugins/executors/multi_dof_command_executor.hpp"
 
-#include "core/entry_name.hpp"
+#include <fmt/format.h>
 
 #include <stdexcept>
 #include <string>
-#include <fmt/format.h>
 
+#include "core/entry_name.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework/multi_dof_command_executor_parameters.hpp"
 

@@ -42,7 +42,7 @@ PluginContext make_context(
   return {std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_onnx", opts), "policy"};
 }
 
-const std::string kModel = std::string(TEST_MODELS_DIR) + "/affine.onnx";
+const char kModel[] = TEST_MODELS_DIR "/affine.onnx";
 
 }  // namespace
 

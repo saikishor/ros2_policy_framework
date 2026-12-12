@@ -16,12 +16,13 @@
 #define POLICY_FRAMEWORK__PLUGINS__SAFETY__SAFETY_CHECKS_HPP_
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "policy_framework/core/latest_message.hpp"
-#include "policy_framework_msgs/msg/mock_fault.hpp"
 #include "policy_framework/plugin_interfaces.hpp"
+#include "policy_framework_msgs/msg/mock_fault.hpp"
 
 namespace policy_framework
 {

@@ -14,14 +14,14 @@
 
 #include "policy_framework/plugins/sources/constant_source.hpp"
 
+#include <fmt/format.h>
+
 #include <algorithm>
 #include <stdexcept>
 #include <string>
 
-#include <fmt/format.h>
-
-#include "policy_framework/constant_source_parameters.hpp"
 #include "pluginlib/class_list_macros.hpp"
+#include "policy_framework/constant_source_parameters.hpp"
 
 namespace policy_framework
 {

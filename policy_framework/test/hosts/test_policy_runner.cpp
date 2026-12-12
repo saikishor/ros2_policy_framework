@@ -45,7 +45,7 @@ using StringArray = std::vector<std::string>;
 namespace
 {
 
-const std::string kModel = std::string(TEST_MODELS_DIR) + "/affine.onnx";
+const char kModel[] = TEST_MODELS_DIR "/affine.onnx";
 
 // Two policies on the affine test model: actions = [p1 + p3 + 0.5, 2 p2 + p3 - 0.5]
 std::vector<rclcpp::Parameter> runner_params(const std::string & topic)

@@ -15,12 +15,13 @@
 #ifndef POLICY_FRAMEWORK__CORE__KINEMATICS_HPP_
 #define POLICY_FRAMEWORK__CORE__KINEMATICS_HPP_
 
+#include <Eigen/Geometry>
+
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
-
-#include <Eigen/Geometry>
 
 #include "realtime_tools/mutex.hpp"
 

@@ -14,7 +14,8 @@
 
 #include "policy_framework/plugins/executors/interface_executors.hpp"
 
-#include "core/entry_name.hpp"
+#include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include <algorithm>
 #include <cmath>
@@ -22,9 +23,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fmt/format.h>
-#include <fmt/ranges.h>
 
+#include "core/entry_name.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework/pd_effort_executor_parameters.hpp"
 #include "policy_framework/reference_interface_executor_parameters.hpp"
