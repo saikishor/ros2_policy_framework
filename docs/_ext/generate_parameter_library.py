@@ -104,7 +104,7 @@ def _defaults(group):
     for name, value in group.items():
         if not isinstance(value, dict):
             continue
-        name = "<" + name[len("__map_"):] + ">" if name.startswith("__map_") else name
+        name = "<" + name[len("__map_") :] + ">" if name.startswith("__map_") else name
         if isinstance(value.get("type"), str):
             out[name] = value.get("default_value")
         else:
@@ -135,8 +135,9 @@ class GenerateParameterLibraryDefault(_YamlDirective):
                 params = {key: params}
         doc = {self.options.get("node", namespace): {"ros__parameters": params}}
         text = yaml.safe_dump(doc, sort_keys=False, default_flow_style=False)
-        return self._render(".. code-block:: yaml\n\n" + "\n".join(
-            "   " + line for line in text.splitlines()))
+        return self._render(
+            ".. code-block:: yaml\n\n" + "\n".join("   " + line for line in text.splitlines())
+        )
 
 
 def setup(app):

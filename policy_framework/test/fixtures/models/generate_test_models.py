@@ -60,7 +60,8 @@ def sensor_model():
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
     model.ir_version = 7
     helper.set_model_props(
-        model, {"joint_names": "a", "default_joint_pos": "0.0", "observation_names": "sensor"})
+        model, {"joint_names": "a", "default_joint_pos": "0.0", "observation_names": "sensor"}
+    )
     onnx.checker.check_model(model)
     onnx.save(model, "sensor.onnx")
 
@@ -78,7 +79,8 @@ def command_model():
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
     model.ir_version = 7
     helper.set_model_props(
-        model, {"joint_names": "a", "default_joint_pos": "0.0", "observation_names": "command"})
+        model, {"joint_names": "a", "default_joint_pos": "0.0", "observation_names": "command"}
+    )
     onnx.checker.check_model(model)
     onnx.save(model, "command.onnx")
 
