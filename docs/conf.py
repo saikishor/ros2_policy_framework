@@ -2,8 +2,8 @@
 # and generate_parameter_library_py, see .github/workflows/docs.yml).
 project = "ros2_policy_framework"
 copyright = "2026, PAL Robotics S.L."
-import os
-import sys
+import os  # noqa: E402
+import sys  # noqa: E402
 
 # Local extensions: generate_parameter_library renders the params/ YAML files (parameters.rst).
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "_ext"))
