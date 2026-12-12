@@ -15,6 +15,7 @@
 #ifndef POLICY_FRAMEWORK_MJLAB__METADATA_HPP_
 #define POLICY_FRAMEWORK_MJLAB__METADATA_HPP_
 
+#include <fmt/format.h>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -22,7 +23,6 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fmt/format.h>
 
 namespace policy_framework_mjlab
 {
@@ -33,7 +33,10 @@ inline std::vector<std::string> split(const std::string & s)
   std::vector<std::string> out;
   std::stringstream ss(s);
   std::string token;
-  while (std::getline(ss, token, ',')) {out.push_back(token);}
+  while (std::getline(ss, token, ','))
+  {
+    out.push_back(token);
+  }
   return out;
 }
 
@@ -41,7 +44,10 @@ inline std::vector<std::string> split(const std::string & s)
 inline std::vector<double> parse_doubles(const std::string & s)
 {
   std::vector<double> out;
-  for (const auto & t : split(s)) {out.push_back(std::stod(t));}
+  for (const auto & t : split(s))
+  {
+    out.push_back(std::stod(t));
+  }
   return out;
 }
 
@@ -50,7 +56,8 @@ inline const std::string & require(
   const std::map<std::string, std::string> & metadata, const std::string & key)
 {
   const auto it = metadata.find(key);
-  if (it == metadata.end()) {
+  if (it == metadata.end())
+  {
     throw std::runtime_error(fmt::format("Model metadata has no '{}'", key));
   }
   return it->second;
@@ -66,9 +73,10 @@ struct Joints
 /// @return The model joints. @throws std::runtime_error when missing or the sizes differ.
 inline Joints joints(const std::map<std::string, std::string> & metadata)
 {
-  Joints j{split(require(metadata, "joint_names")),
-    parse_doubles(require(metadata, "default_joint_pos"))};
-  if (j.defaults.size() != j.names.size()) {
+  Joints j{
+    split(require(metadata, "joint_names")), parse_doubles(require(metadata, "default_joint_pos"))};
+  if (j.defaults.size() != j.names.size())
+  {
     throw std::runtime_error("default_joint_pos and joint_names sizes differ");
   }
   return j;
@@ -84,13 +92,18 @@ inline Joints joints(const std::map<std::string, std::string> & metadata, const 
 {
   const auto all = joints(metadata);
   const auto it = metadata.find(key);
-  if (it == metadata.end()) {return all;}
+  if (it == metadata.end())
+  {
+    return all;
+  }
   Joints subset;
-  for (const auto & name : split(it->second)) {
+  for (const auto & name : split(it->second))
+  {
     const auto pos = std::find(all.names.begin(), all.names.end(), name);
-    if (pos == all.names.end()) {
+    if (pos == all.names.end())
+    {
       throw std::runtime_error(
-              fmt::format("Model metadata '{}' has unknown joint '{}'", key, name));
+        fmt::format("Model metadata '{}' has unknown joint '{}'", key, name));
     }
     subset.names.push_back(name);
     subset.defaults.push_back(all.defaults[static_cast<size_t>(pos - all.names.begin())]);
@@ -108,17 +121,19 @@ inline std::vector<size_t> parse_counts(
   size_t min = 1)
 {
   std::vector<size_t> out;
-  for (const double v : parse_doubles(require(metadata, key))) {
-    if (v < static_cast<double>(min) || std::trunc(v) < v) {
+  for (const double v : parse_doubles(require(metadata, key)))
+  {
+    if (v < static_cast<double>(min) || std::trunc(v) < v)
+    {
       throw std::runtime_error(
-              fmt::format("Model metadata '{}' must hold integers >= {}", key, min));
+        fmt::format("Model metadata '{}' must hold integers >= {}", key, min));
     }
     out.push_back(static_cast<size_t>(v));
   }
-  if (out.size() != size) {
+  if (out.size() != size)
+  {
     throw std::runtime_error(
-            fmt::format(
-              "Model metadata '{}' has {} values, expected {}", key, out.size(), size));
+      fmt::format("Model metadata '{}' has {} values, expected {}", key, out.size(), size));
   }
   return out;
 }

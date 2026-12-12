@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef POLICY_FRAMEWORK__INTERFACES__INTERFACE_EXECUTOR_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__INTERFACE_EXECUTOR_HPP_
 
@@ -50,21 +49,23 @@ public:
    *        state interfaces, read on every update.
    * @throws std::exception on any configuration error.
    */
-  virtual void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) = 0;
+  virtual void configure(
+    const PluginContext & ctx, const DataStore & commands, DataStore & state) = 0;
   /// @return Full names of the command interfaces to claim. Valid after configure().
   virtual const std::vector<std::string> & command_interfaces() const = 0;
   /**
    * @return State entries read in write() that must be fresh on every update (e.g. joint
    *         feedback of a PD law); configuration fails if an input source provides one.
    */
-  virtual std::vector<std::string> state_entries() const {return {};}
+  virtual std::vector<std::string> state_entries() const { return {}; }
   /**
    * @brief Compute the interface values. Called from the control loop on every update, once
    *        the active policy has produced commands since the controller was activated (until
    *        then: write_initial()).
    * @param values One per command_interfaces(); NaN leaves that interface unchanged.
    */
-  virtual void write(const DataStore & commands, const DataStore & state, std::vector<double> & values) = 0;
+  virtual void write(
+    const DataStore & commands, const DataStore & state, std::vector<double> & values) = 0;
   /**
    * @brief Compute the interface values that keep the robot where it is. Called from the
    *        control loop on every update from the activation of the controller, or from a

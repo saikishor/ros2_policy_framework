@@ -26,8 +26,10 @@ int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   auto node = std::make_shared<policy_framework::PolicyNode>();
-  if (policy_node::ParamListener(node).get_params().autostart) {
-    if (node->configure().id() != lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE ||
+  if (policy_node::ParamListener(node).get_params().autostart)
+  {
+    if (
+      node->configure().id() != lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE ||
       node->activate().id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE)
     {
       RCLCPP_FATAL(node->get_logger(), "Failed to start, exiting");

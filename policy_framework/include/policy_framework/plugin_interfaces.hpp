@@ -12,19 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef POLICY_FRAMEWORK__PLUGIN_INTERFACES_HPP_
 #define POLICY_FRAMEWORK__PLUGIN_INTERFACES_HPP_
 
-#include "policy_framework/interfaces/types.hpp"
-#include "policy_framework/interfaces/plugin_context.hpp"
-#include "policy_framework/interfaces/inference.hpp"
-#include "policy_framework/interfaces/preprocessor.hpp"
-#include "policy_framework/interfaces/postprocessor.hpp"
-#include "policy_framework/interfaces/input_source.hpp"
 #include "policy_framework/interfaces/executor.hpp"
+#include "policy_framework/interfaces/inference.hpp"
+#include "policy_framework/interfaces/input_source.hpp"
 #include "policy_framework/interfaces/interface_executor.hpp"
+#include "policy_framework/interfaces/plugin_context.hpp"
+#include "policy_framework/interfaces/postprocessor.hpp"
+#include "policy_framework/interfaces/preprocessor.hpp"
 #include "policy_framework/interfaces/safety_check.hpp"
+#include "policy_framework/interfaces/types.hpp"
 
 /**
  * @file plugin_interfaces.hpp

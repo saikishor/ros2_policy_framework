@@ -93,7 +93,7 @@ public:
   : helper_(std::make_shared<rclcpp::Node>("node_safety_helper"))
   {
     sub_ = helper_->create_subscription<control_msgs::msg::MultiDOFCommand>(
-      "/node_reference", 10, [this](control_msgs::msg::MultiDOFCommand::SharedPtr) {++count_;});
+      "/node_reference", 10, [this](control_msgs::msg::MultiDOFCommand::SharedPtr) { ++count_; });
     pub_ = helper_->create_publisher<sensor_msgs::msg::JointState>("/node_js", 10);
     exec_.add_node(node->get_node_base_interface());
     exec_.add_node(helper_);
@@ -106,7 +106,8 @@ public:
     js.name = {"j1", "j2", "j3"};
     js.position = {1.0, 2.0, 3.0};
     js.velocity = {j1_velocity, 0.0, 0.0};
-    for (int i = 0; i < ms / 10; ++i) {
+    for (int i = 0; i < ms / 10; ++i)
+    {
       pub_->publish(js);
       exec_.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -120,7 +121,8 @@ public:
     auto client = helper_->create_client<std_srvs::srv::Trigger>("/policy_node/reset_safety");
     ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
     auto future = client->async_send_request(std::make_shared<std_srvs::srv::Trigger::Request>());
-    ASSERT_EQ(exec_.spin_until_future_complete(future, std::chrono::seconds(2)),
+    ASSERT_EQ(
+      exec_.spin_until_future_complete(future, std::chrono::seconds(2)),
       rclcpp::FutureReturnCode::SUCCESS);
     EXPECT_TRUE(future.get()->success) << future.get()->message;
   }
@@ -244,7 +246,7 @@ TEST(PolicyNode, ActiveNodePublishesCommandsComputedFromTopics)
   auto helper = std::make_shared<rclcpp::Node>("node_test_helper");
   control_msgs::msg::MultiDOFCommand::SharedPtr received;
   auto sub = helper->create_subscription<control_msgs::msg::MultiDOFCommand>(
-    "/node_reference", 10, [&](control_msgs::msg::MultiDOFCommand::SharedPtr m) {received = m;});
+    "/node_reference", 10, [&](control_msgs::msg::MultiDOFCommand::SharedPtr m) { received = m; });
   auto pub = helper->create_publisher<sensor_msgs::msg::JointState>("/node_js", 10);
   sensor_msgs::msg::JointState js;
   js.name = {"j1", "j2", "j3"};
@@ -253,7 +255,8 @@ TEST(PolicyNode, ActiveNodePublishesCommandsComputedFromTopics)
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(node->get_node_base_interface());
   exec.add_node(helper);
-  for (int i = 0; i < 300 && !received; ++i) {
+  for (int i = 0; i < 300 && !received; ++i)
+  {
     pub->publish(js);
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -271,7 +274,8 @@ TEST(PolicyNode, ReactivationRestartsTheDefaultPolicy)
   auto params = node_params({});
   params.push_back({"policies", StringArray{"walk", "jump"}});
   params.push_back({"jump.preprocessor", "policy_framework/ConcatPreprocessor"});
-  params.push_back({"jump.input_entries", StringArray{"j3/position", "j2/position", "j1/position"}});
+  params.push_back(
+    {"jump.input_entries", StringArray{"j3/position", "j2/position", "j1/position"}});
   params.push_back({"jump.model_path", std::string(TEST_MODELS_DIR) + "/affine.onnx"});
   params.push_back({"jump.postprocessor", "policy_framework/SplitPostprocessor"});
   params.push_back({"jump.output_entries", StringArray{"j1/position", "j2/position"}});
@@ -287,7 +291,7 @@ TEST(PolicyNode, ReactivationRestartsTheDefaultPolicy)
   double j2 = 0.0;
   auto sub = helper->create_subscription<control_msgs::msg::MultiDOFCommand>(
     "/node_reference_restart", 10,
-    [&](control_msgs::msg::MultiDOFCommand::SharedPtr m) {j2 = m->values[1];});
+    [&](control_msgs::msg::MultiDOFCommand::SharedPtr m) { j2 = m->values[1]; });
   auto pub = helper->create_publisher<sensor_msgs::msg::JointState>("/node_js", 10);
   sensor_msgs::msg::JointState js;
   js.name = {"j1", "j2", "j3"};
@@ -296,18 +300,20 @@ TEST(PolicyNode, ReactivationRestartsTheDefaultPolicy)
   exec.add_node(node->get_node_base_interface());
   exec.add_node(helper);
   // walk: j2 = 2 * 2 + 3 - 0.5 = 6.5; jump (inputs reversed): j2 = 2 * 2 + 1 - 0.5 = 4.5
-  auto wait_for_j2 = [&](double expected) {
-      for (int i = 0; i < 300 && std::abs(j2 - expected) > 1e-9; ++i) {
-        pub->publish(js);
-        exec.spin_some();
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      }
-      return j2;
-    };
+  auto wait_for_j2 = [&](double expected)
+  {
+    for (int i = 0; i < 300 && std::abs(j2 - expected) > 1e-9; ++i)
+    {
+      pub->publish(js);
+      exec.spin_some();
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return j2;
+  };
   ASSERT_DOUBLE_EQ(wait_for_j2(6.5), 6.5);
 
-  auto client = helper->create_client<policy_framework_msgs::srv::SwitchPolicy>(
-    "/policy_node/switch_policy");
+  auto client =
+    helper->create_client<policy_framework_msgs::srv::SwitchPolicy>("/policy_node/switch_policy");
   ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
   auto req = std::make_shared<policy_framework_msgs::srv::SwitchPolicy::Request>();
   req->policy_name = "jump";
@@ -319,7 +325,8 @@ TEST(PolicyNode, ReactivationRestartsTheDefaultPolicy)
 
   ASSERT_EQ(node->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
   ASSERT_EQ(node->activate().id(), State::PRIMARY_STATE_ACTIVE);
-  EXPECT_DOUBLE_EQ(wait_for_j2(6.5), 6.5);  // back to the default, although jump is not interruptible
+  EXPECT_DOUBLE_EQ(
+    wait_for_j2(6.5), 6.5);  // back to the default, although jump is not interruptible
 }
 
 int main(int argc, char ** argv)

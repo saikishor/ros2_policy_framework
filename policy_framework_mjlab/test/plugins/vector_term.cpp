@@ -37,8 +37,7 @@ protected:
   }
 
   double compute(
-    const policy_framework::DataStore &, const policy_framework::TensorMap &,
-    float * out) override
+    const policy_framework::DataStore &, const policy_framework::TensorMap &, float * out) override
   {
     const auto & msg = *latest().msg;
     out[0] = static_cast<float>(msg.vector.x);
@@ -50,5 +49,4 @@ protected:
 
 }  // namespace policy_framework_mjlab_test
 
-PLUGINLIB_EXPORT_CLASS(
-  policy_framework_mjlab_test::VectorTerm, policy_framework::ObservationTerm)
+PLUGINLIB_EXPORT_CLASS(policy_framework_mjlab_test::VectorTerm, policy_framework::ObservationTerm)

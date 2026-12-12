@@ -58,9 +58,13 @@ double yaw(const Kinematics & kin, const std::string & link)
 Eigen::VectorXd by_name(const Kinematics & kin, const std::map<std::string, double> & values)
 {
   Eigen::VectorXd v = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(kin.joint_names().size()));
-  for (size_t i = 0; i < kin.joint_names().size(); ++i) {
+  for (size_t i = 0; i < kin.joint_names().size(); ++i)
+  {
     const auto it = values.find(kin.joint_names()[i]);
-    if (it != values.end()) {v[static_cast<Eigen::Index>(i)] = it->second;}
+    if (it != values.end())
+    {
+      v[static_cast<Eigen::Index>(i)] = it->second;
+    }
   }
   return v;
 }
@@ -99,14 +103,12 @@ TEST(Kinematics, ComputesTheTransformOfAnyLinkOfTheBody)
   EXPECT_NEAR(p.x(), 0.0, 1e-9);
   EXPECT_NEAR(p.y(), 1.0 + std::sin(q2), 1e-9);
   EXPECT_NEAR(p.z(), std::cos(q2), 1e-9);
-  EXPECT_TRUE(
-    kin.transform(link1).linear().isApprox(
-      Eigen::AngleAxisd(q1, Eigen::Vector3d::UnitZ()).toRotationMatrix()));
+  EXPECT_TRUE(kin.transform(link1).linear().isApprox(
+    Eigen::AngleAxisd(q1, Eigen::Vector3d::UnitZ()).toRotationMatrix()));
   // Continuous joint on another branch.
   EXPECT_TRUE(kin.transform(side).translation().isApprox(Eigen::Vector3d(0, 2, 0)));
-  EXPECT_TRUE(
-    kin.transform(side).linear().isApprox(
-      Eigen::AngleAxisd(q3, Eigen::Vector3d::UnitX()).toRotationMatrix()));
+  EXPECT_TRUE(kin.transform(side).linear().isApprox(
+    Eigen::AngleAxisd(q3, Eigen::Vector3d::UnitX()).toRotationMatrix()));
   // Relative transform: side_link in the frame of link1.
   EXPECT_TRUE(
     kin.transform(side, link1).isApprox(kin.transform(link1).inverse() * kin.transform(side)));
@@ -169,7 +171,8 @@ TEST(Kinematics, MimicJointNamedBeforeItsJointFollowsIt)
 {
   // Siblings may be parsed in name order: a mimic joint sorting first must still work.
   auto urdf = read_urdf(MIMIC_URDF);
-  for (auto at = urdf.find("\"jm\""); at != std::string::npos; at = urdf.find("\"jm\"")) {
+  for (auto at = urdf.find("\"jm\""); at != std::string::npos; at = urdf.find("\"jm\""))
+  {
     urdf.replace(at, 4, "\"a_mimic\"");
   }
   Kinematics kin(urdf, {}, {}, true);
@@ -238,14 +241,14 @@ TEST(Kinematics, WorldAngularVelocityRemovesTheJointMotionFromAGyroscope)
   const auto base = kin.frame("base_link");
   const auto link2 = kin.frame("link2");
   const auto imu = kin.frame("imu_link");
-  ASSERT_TRUE(
-    kin.update(
-      by_name(kin, {{"j1", 0.4}, {"j2", -0.2}}), by_name(kin, {{"j1", 2.0}, {"j2", -1.0}}), 1.0));
+  ASSERT_TRUE(kin.update(
+    by_name(kin, {{"j1", 0.4}, {"j2", -0.2}}), by_name(kin, {{"j1", 2.0}, {"j2", -1.0}}), 1.0));
 
   // The base turns at `base_rate` (in its own axes) while the joints turn the IMU further:
   // j1 about the base z, j2 about the y axis of link1, which j1 has turned by 0.4 rad.
   const Eigen::Vector3d base_rate(0.1, -0.3, 0.5);
-  const Eigen::Vector3d joints_rate = 2.0 * Eigen::Vector3d::UnitZ() +
+  const Eigen::Vector3d joints_rate =
+    2.0 * Eigen::Vector3d::UnitZ() +
     -1.0 * (Eigen::AngleAxisd(0.4, Eigen::Vector3d::UnitZ()) * Eigen::Vector3d::UnitY());
   const Eigen::Matrix3d base_from_imu = kin.transform(imu).linear();
   const Eigen::Vector3d gyro = base_from_imu.transpose() * (base_rate + joints_rate);
@@ -264,9 +267,12 @@ TEST(Kinematics, UpdateIsSkippedWithoutBlockingWhileAReaderHoldsTheLock)
   const auto zero = by_name(kin, {});
   std::promise<void> locked;
   std::promise<void> release;
-  std::thread reader([&] {
+  std::thread reader(
+    [&]
+    {
       kin.with_lock(
-        [&](const Kinematics &) {
+        [&](const Kinematics &)
+        {
           locked.set_value();
           release.get_future().wait();
         });

@@ -15,12 +15,12 @@
 #ifndef POLICY_FRAMEWORK_MJLAB__BASE_FROM_IMU_HPP_
 #define POLICY_FRAMEWORK_MJLAB__BASE_FROM_IMU_HPP_
 
+#include <fmt/format.h>
 #include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fmt/format.h>
 
 #include "policy_framework/core/kinematics.hpp"
 #include "policy_framework/plugin_interfaces.hpp"
@@ -48,18 +48,21 @@ public:
     const policy_framework::PluginContext & ctx, policy_framework::DataStore & state,
     const std::string & imu_name, const std::string & imu_frame, const std::string & base)
   {
-    if (!ctx.kinematics) {
+    if (!ctx.kinematics)
+    {
       throw std::runtime_error(fmt::format("The base '{}' needs kinematics.enabled", base));
     }
-    if (imu_frame.empty()) {
+    if (imu_frame.empty())
+    {
       throw std::runtime_error(fmt::format("The base '{}' needs the 'imu_frame' parameter", base));
     }
     kinematics_ = ctx.kinematics;
     base_ = kinematics_->frame(base);
     imu_ = kinematics_->frame(imu_frame);
     idx_.clear();
-    for (const auto * field : {"orientation.w", "orientation.x", "orientation.y", "orientation.z",
-        "angular_velocity.x", "angular_velocity.y", "angular_velocity.z"})
+    for (const auto * field :
+         {"orientation.w", "orientation.x", "orientation.y", "orientation.z", "angular_velocity.x",
+          "angular_velocity.y", "angular_velocity.z"})
     {
       idx_.push_back(state.add(imu_name + "/" + field));
     }
@@ -90,7 +93,10 @@ public:
   double stamp(const policy_framework::DataStore & state) const
   {
     double t = kinematics_->stamp();
-    for (const auto i : idx_) {t = std::min(t, state.stamp(i));}
+    for (const auto i : idx_)
+    {
+      t = std::min(t, state.stamp(i));
+    }
     return t;
   }
 

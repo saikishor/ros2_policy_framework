@@ -53,8 +53,7 @@ TEST(UnknownParameter, AcceptsNestedParametersUnderAKnownNameEvenWithDots)
   const auto ctx = make_context({{"p.terms.base.lin_vel.scale", 1.0}});
   EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base.lin_vel"}, true), std::nullopt);
   EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base"}, true), std::nullopt);
-  EXPECT_EQ(
-    unknown_parameter(ctx, "terms", Names{"base.lin"}, true), "p.terms.base.lin_vel.scale");
+  EXPECT_EQ(unknown_parameter(ctx, "terms", Names{"base.lin"}, true), "p.terms.base.lin_vel.scale");
 }
 
 int main(int argc, char ** argv)

@@ -36,18 +36,22 @@ void MultiDofCommandExecutor::configure(const PluginContext & ctx, const DataSto
   msg_ = control_msgs::msg::MultiDOFCommand();
   values_idx_.clear();
   values_dot_idx_.clear();
-  for (size_t i = 0; i < commands.size(); ++i) {
+  for (size_t i = 0; i < commands.size(); ++i)
+  {
     const auto dof = strip_suffix(commands.names()[i], values_suffix);
-    if (!dof) {continue;}
+    if (!dof)
+    {
+      continue;
+    }
     msg_.dof_names.push_back(*dof);
     values_idx_.push_back(i);
     values_dot_idx_.push_back(
       dot_iface.empty() ? std::nullopt : commands.find(*dof + "/" + dot_iface));
   }
-  if (values_idx_.empty()) {
+  if (values_idx_.empty())
+  {
     throw std::runtime_error(
-            fmt::format(
-              "Executor '{}': no command entry ends with '{}'", ctx.name, values_suffix));
+      fmt::format("Executor '{}': no command entry ends with '{}'", ctx.name, values_suffix));
   }
   msg_.values.assign(values_idx_.size(), 0.0);
   msg_.values_dot.assign(values_idx_.size(), 0.0);
@@ -58,7 +62,8 @@ void MultiDofCommandExecutor::configure(const PluginContext & ctx, const DataSto
 
 void MultiDofCommandExecutor::write(const DataStore & commands)
 {
-  for (size_t i = 0; i < values_idx_.size(); ++i) {
+  for (size_t i = 0; i < values_idx_.size(); ++i)
+  {
     msg_.values[i] = commands.get(values_idx_[i]);
     msg_.values_dot[i] = values_dot_idx_[i] ? commands.get(*values_dot_idx_[i]) : 0.0;
   }

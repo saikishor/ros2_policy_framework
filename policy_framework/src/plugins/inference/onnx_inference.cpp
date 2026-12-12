@@ -16,6 +16,7 @@
 
 #include <onnxruntime_cxx_api.h>
 
+#include <fmt/format.h>
 #include <algorithm>
 #include <filesystem>
 #include <functional>
@@ -23,10 +24,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fmt/format.h>
 
-#include "policy_framework/onnx_inference_parameters.hpp"
 #include "pluginlib/class_list_macros.hpp"
+#include "policy_framework/onnx_inference_parameters.hpp"
 
 namespace fs = std::filesystem;
 
@@ -53,11 +53,13 @@ Ort::SessionOptions session_options(
   // Always set: unset, ONNX Runtime starts one thread per physical core.
   options.SetIntraOpNumThreads(static_cast<int>(params.num_threads));
   // Passed through as ONNX Runtime documents them, which also checks their values.
-  for (const auto & entry : params.config_entries) {
+  for (const auto & entry : params.config_entries)
+  {
     const auto eq = entry.find('=');
-    if (eq == 0 || eq == std::string::npos) {
+    if (eq == 0 || eq == std::string::npos)
+    {
       throw std::runtime_error(
-              fmt::format("session_options.config_entries: '{}' is not key=value", entry));
+        fmt::format("session_options.config_entries: '{}' is not key=value", entry));
     }
     options.AddConfigEntry(entry.substr(0, eq).c_str(), entry.substr(eq + 1).c_str());
     // Logged, so that a misspelt key can be spotted.
@@ -69,16 +71,21 @@ Ort::SessionOptions session_options(
 Tensor make_tensor(const Ort::TypeInfo & info, const std::string & name)
 {
   const auto shape_info = info.GetTensorTypeAndShapeInfo();
-  if (shape_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+  if (shape_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
+  {
     throw std::runtime_error(fmt::format("ONNX tensor '{}' is not float32", name));
   }
   Tensor t;
   t.shape = shape_info.GetShape();
-  for (auto & d : t.shape) {
-    if (d < 0) {d = 1;}
+  for (auto & d : t.shape)
+  {
+    if (d < 0)
+    {
+      d = 1;
+    }
   }
-  const auto n = std::accumulate(
-    t.shape.begin(), t.shape.end(), int64_t{1}, std::multiplies<int64_t>());
+  const auto n =
+    std::accumulate(t.shape.begin(), t.shape.end(), int64_t{1}, std::multiplies<int64_t>());
   t.data.assign(static_cast<size_t>(n), 0.0F);
   return t;
 }
@@ -90,24 +97,30 @@ void bind_tensors(
   std::vector<Ort::Value> & values)
 {
   bool same = bound.size() == names.size();
-  for (size_t i = 0; same && i < names.size(); ++i) {
+  for (size_t i = 0; same && i < names.size(); ++i)
+  {
     same = tensors.at(names[i]).data.data() == bound[i];
   }
-  if (same) {return;}
+  if (same)
+  {
+    return;
+  }
   // Only reached on the first run (or when the caller swaps buffers): allocates.
   bound.clear();
   values.clear();
-  for (const auto & name : names) {
+  for (const auto & name : names)
+  {
     const auto & t = tensors.at(name);
     const auto & spec = model.inputs.count(name) ? model.inputs.at(name) : model.outputs.at(name);
-    if (t.data.size() != spec.data.size()) {
+    if (t.data.size() != spec.data.size())
+    {
       throw std::runtime_error(fmt::format("Tensor '{}' has the wrong size", name));
     }
     // ORT never writes to input tensors; outputs are written in place (hence non-const data).
     values.push_back(
       Ort::Value::CreateTensor<float>(
-        memory_info, const_cast<float *>(t.data.data()), t.data.size(),
-        t.shape.data(), t.shape.size()));
+        memory_info, const_cast<float *>(t.data.data()), t.data.size(), t.shape.data(),
+        t.shape.size()));
     bound.push_back(t.data.data());
   }
 }
@@ -129,22 +142,28 @@ OnnxInference::~OnnxInference() = default;
 
 std::string OnnxInference::resolve_model_path(const std::string & path)
 {
-  if (path.empty()) {
+  if (path.empty())
+  {
     throw std::runtime_error("Empty model path");
   }
-  if (fs::is_regular_file(path)) {
+  if (fs::is_regular_file(path))
+  {
     return path;
   }
-  if (!fs::is_directory(path)) {
+  if (!fs::is_directory(path))
+  {
     throw std::runtime_error(fmt::format("Model path does not exist: {}", path));
   }
   std::vector<std::string> candidates;
-  for (const auto & entry : fs::directory_iterator(path)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".onnx") {
+  for (const auto & entry : fs::directory_iterator(path))
+  {
+    if (entry.is_regular_file() && entry.path().extension() == ".onnx")
+    {
       candidates.push_back(entry.path().string());
     }
   }
-  if (candidates.empty()) {
+  if (candidates.empty())
+  {
     throw std::runtime_error(fmt::format("No .onnx file in directory: {}", path));
   }
   return *std::min_element(candidates.begin(), candidates.end());
@@ -164,39 +183,52 @@ void OnnxInference::configure(const PluginContext & ctx)
   model_ = ModelInfo{};
   Ort::AllocatorWithDefaultOptions allocator;
   auto metadata = s.session->GetModelMetadata();
-  for (const auto & key : metadata.GetCustomMetadataMapKeysAllocated(allocator)) {
+  for (const auto & key : metadata.GetCustomMetadataMapKeysAllocated(allocator))
+  {
     auto value = metadata.LookupCustomMetadataMapAllocated(key.get(), allocator);
     model_.metadata[key.get()] = value ? value.get() : "";
   }
 
-  for (size_t i = 0; i < s.session->GetInputCount(); ++i) {
+  for (size_t i = 0; i < s.session->GetInputCount(); ++i)
+  {
     s.input_names.push_back(s.session->GetInputNameAllocated(i, allocator).get());
     model_.inputs[s.input_names.back()] =
       make_tensor(s.session->GetInputTypeInfo(i), s.input_names.back());
   }
-  for (size_t i = 0; i < s.session->GetOutputCount(); ++i) {
+  for (size_t i = 0; i < s.session->GetOutputCount(); ++i)
+  {
     s.output_names.push_back(s.session->GetOutputNameAllocated(i, allocator).get());
     model_.outputs[s.output_names.back()] =
       make_tensor(s.session->GetOutputTypeInfo(i), s.output_names.back());
   }
-  for (const auto & n : s.input_names) {s.input_cnames.push_back(n.c_str());}
-  for (const auto & n : s.output_names) {s.output_cnames.push_back(n.c_str());}
+  for (const auto & n : s.input_names)
+  {
+    s.input_cnames.push_back(n.c_str());
+  }
+  for (const auto & n : s.output_names)
+  {
+    s.output_cnames.push_back(n.c_str());
+  }
 
   RCLCPP_INFO(logger_, "Loaded ONNX model %s", model_path.c_str());
-  for (const auto & [name, t] : model_.inputs) {
+  for (const auto & [name, t] : model_.inputs)
+  {
     RCLCPP_INFO(logger_, "  input  '%s': %zu values", name.c_str(), t.data.size());
   }
-  for (const auto & [name, t] : model_.outputs) {
+  for (const auto & [name, t] : model_.outputs)
+  {
     RCLCPP_INFO(logger_, "  output '%s': %zu values", name.c_str(), t.data.size());
   }
 
-  if (params.warm_start) {
+  if (params.warm_start)
+  {
     // ORT allocates its arena and initialises kernels lazily on the first Run(), which makes the
     // first control step much slower than the rest. Pay that cost here instead, on copies so
     // model_ keeps its zeroed templates.
     auto inputs = model_.inputs;
     auto outputs = model_.outputs;
-    if (!run(inputs, outputs)) {
+    if (!run(inputs, outputs))
+    {
       throw std::runtime_error("ONNX warm-start inference failed");
     }
     // The cached bindings point at the copies, which die here: force a rebind on the next run().
@@ -211,16 +243,17 @@ void OnnxInference::configure(const PluginContext & ctx)
 bool OnnxInference::run(const TensorMap & inputs, TensorMap & outputs)
 {
   auto & s = *impl_;
-  try {
+  try
+  {
     bind_tensors(s.input_names, inputs, model_, s.memory_info, s.bound_inputs, s.input_values);
     bind_tensors(s.output_names, outputs, model_, s.memory_info, s.bound_outputs, s.output_values);
     s.session->Run(
-      Ort::RunOptions{nullptr}, s.input_cnames.data(), s.input_values.data(),
-      s.input_values.size(), s.output_cnames.data(), s.output_values.data(),
-      s.output_values.size());
-  } catch (const std::exception & e) {
-    RCLCPP_ERROR_THROTTLE(
-      logger_, steady_clock_, 1000, "ONNX inference failed: %s", e.what());
+      Ort::RunOptions{nullptr}, s.input_cnames.data(), s.input_values.data(), s.input_values.size(),
+      s.output_cnames.data(), s.output_values.data(), s.output_values.size());
+  }
+  catch (const std::exception & e)
+  {
+    RCLCPP_ERROR_THROTTLE(logger_, steady_clock_, 1000, "ONNX inference failed: %s", e.what());
     return false;
   }
   return true;

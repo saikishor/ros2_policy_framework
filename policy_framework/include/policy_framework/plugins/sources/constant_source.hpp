@@ -47,7 +47,7 @@ public:
   /// Write the values to the entries registered in @p state, stamped @p now. Real-time safe.
   void read(DataStore & state, double now) override;
   /// @return The time of the latest read(), 0 before any.
-  double receive_time() override {return last_read_;}
+  double receive_time() override { return last_read_; }
 
 private:
   std::vector<std::string> entries_;

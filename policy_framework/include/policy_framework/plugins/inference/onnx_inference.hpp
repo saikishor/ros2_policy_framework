@@ -54,7 +54,7 @@ public:
   ///         a `session_options.config_entries` entry is not `key=value` or is rejected by
   ///         ONNX Runtime, or the `warm_start` inference fails.
   void configure(const PluginContext & ctx) override;
-  const ModelInfo & model() const override {return model_;}
+  const ModelInfo & model() const override { return model_; }
   bool run(const TensorMap & inputs, TensorMap & outputs) override;
 
   /**

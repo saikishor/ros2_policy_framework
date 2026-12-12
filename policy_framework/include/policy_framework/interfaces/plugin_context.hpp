@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef POLICY_FRAMEWORK__INTERFACES__PLUGIN_CONTEXT_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__PLUGIN_CONTEXT_HPP_
 
@@ -73,21 +72,28 @@ class CommandGate
 {
 public:
   CommandGate() = default;
-  explicit CommandGate(const PluginContext & ctx)
-  : name_(ctx.safety_entry) {}
+  explicit CommandGate(const PluginContext & ctx) : name_(ctx.safety_entry) {}
 
   /// Real-time safe after the first call (which looks the entries up in @p state).
   bool open(const DataStore & state)
   {
-    if (!resolved_) {
-      if (!name_.empty()) {index_ = state.find(name_);}
+    if (!resolved_)
+    {
+      if (!name_.empty())
+      {
+        index_ = state.find(name_);
+      }
       neutral_index_ = state.find(kNeutralCommandsEntry);
       resolved_ = true;
     }
-    if (neutral_index_ && state.received(*neutral_index_) && state.get(*neutral_index_) > 0.0) {
+    if (neutral_index_ && state.received(*neutral_index_) && state.get(*neutral_index_) > 0.0)
+    {
       return false;
     }
-    if (name_.empty()) {return true;}
+    if (name_.empty())
+    {
+      return true;
+    }
     return index_ && state.received(*index_) && state.get(*index_) > 0.0;
   }
 
@@ -104,11 +110,14 @@ private:
  * Several policies can share a plugin type, and the node and the controller both re-run
  * configuration, hence the "declare once" semantics.
  */
-template<typename T>
+template <typename T>
 T get_parameter(const PluginContext & ctx, const std::string & param, const T & default_value)
 {
   const auto full = ctx.name + "." + param;
-  if (!ctx.node->has_parameter(full)) {ctx.node->declare_parameter<T>(full, default_value);}
+  if (!ctx.node->has_parameter(full))
+  {
+    ctx.node->declare_parameter<T>(full, default_value);
+  }
   return ctx.node->get_parameter(full).template get_value<T>();
 }
 
@@ -128,15 +137,20 @@ inline std::optional<std::string> unknown_parameter(
 {
   const auto prefix = ctx.name + "." + group + ".";
   for (const auto & [param, value] :
-    ctx.node->get_node_parameters_interface()->get_parameter_overrides())
+       ctx.node->get_node_parameters_interface()->get_parameter_overrides())
   {
-    if (param.rfind(prefix, 0) != 0) {continue;}
+    if (param.rfind(prefix, 0) != 0)
+    {
+      continue;
+    }
     const auto key = param.substr(prefix.size());
     const bool found = std::any_of(
-      known.begin(), known.end(), [&](const std::string & name) {
-        return nested ? key.rfind(name + ".", 0) == 0 : key == name;
-      });
-    if (!found) {return param;}
+      known.begin(), known.end(), [&](const std::string & name)
+      { return nested ? key.rfind(name + ".", 0) == 0 : key == name; });
+    if (!found)
+    {
+      return param;
+    }
   }
   return std::nullopt;
 }

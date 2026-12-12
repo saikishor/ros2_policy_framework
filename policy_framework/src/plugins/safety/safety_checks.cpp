@@ -14,11 +14,11 @@
 
 #include "policy_framework/plugins/safety/safety_checks.hpp"
 
+#include <fmt/format.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#include <fmt/format.h>
 
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework/encoder_mismatch_check_parameters.hpp"
@@ -43,28 +43,30 @@ void StateBoundsCheck::configure(const PluginContext & ctx, const DataStore &, D
   escalation_count_ = static_cast<int>(params.escalation.count);
   // The parameter validation allows only the names it knows.
   escalation_reaction_ = *fault_reaction_from_string(params.escalation.on_fault);
-  for (const auto & interface : params.interfaces) {
+  for (const auto & interface : params.interfaces)
+  {
     const auto & bounds = params.interfaces_map.at(interface);
-    if (bounds.min <= -kUnbounded && bounds.max >= kUnbounded) {
+    if (bounds.min <= -kUnbounded && bounds.max >= kUnbounded)
+    {
       throw std::runtime_error(
-              fmt::format(
-                "{0}: interface '{1}' needs {1}.min and/or {1}.max", ctx.name, interface));
+        fmt::format("{0}: interface '{1}' needs {1}.min and/or {1}.max", ctx.name, interface));
     }
-    if (bounds.min + bounds.hysteresis > bounds.max - bounds.hysteresis) {
+    if (bounds.min + bounds.hysteresis > bounds.max - bounds.hysteresis)
+    {
       throw std::runtime_error(
-              fmt::format(
-                "{0}: {1}.hysteresis leaves no value to pass again within [{1}.min, {1}.max]",
-                ctx.name, interface));
+        fmt::format(
+          "{0}: {1}.hysteresis leaves no value to pass again within [{1}.min, {1}.max]", ctx.name,
+          interface));
     }
-    for (const auto & prefix : params.prefixes) {
+    for (const auto & prefix : params.prefixes)
+    {
       entries_.push_back(
         {state.add(prefix + "/" + interface), bounds.min, bounds.max, bounds.hysteresis});
     }
   }
 }
 
-SafetyCheck::Verdict StateBoundsCheck::check(
-  const DataStore & state, double, std::string & reason)
+SafetyCheck::Verdict StateBoundsCheck::check(const DataStore & state, double, std::string & reason)
 {
   // Every entry is evaluated, also after a failing one, to count the failing entries and keep
   // the counters of all of them current.
@@ -72,17 +74,25 @@ SafetyCheck::Verdict StateBoundsCheck::check(
   const Entry * first = nullptr;
   double first_value = 0.0;
   double first_margin = 0.0;
-  for (auto & e : entries_) {
-    if (!state.received(e.index)) {continue;}
+  for (auto & e : entries_)
+  {
+    if (!state.received(e.index))
+    {
+      continue;
+    }
     const double v = state.get(e.index);
     const double margin = e.failed ? e.hysteresis : 0.0;
     // Written so that NaN fails: every comparison with it is false.
-    if (v >= e.min + margin && v <= e.max - margin) {
+    if (v >= e.min + margin && v <= e.max - margin)
+    {
       e.violations = 0;
       e.failed = false;
-    } else if (e.failed || ++e.violations >= trigger_cycles_) {
+    }
+    else if (e.failed || ++e.violations >= trigger_cycles_)
+    {
       e.failed = true;
-      if (!first) {
+      if (!first)
+      {
         first = &e;
         first_value = v;
         first_margin = margin;
@@ -90,13 +100,20 @@ SafetyCheck::Verdict StateBoundsCheck::check(
       ++failing;
     }
   }
-  if (!first) {return {};}
+  if (!first)
+  {
+    return {};
+  }
   // The bounds it has to be back within: narrowed by the hysteresis once it failed.
   reason = fmt::format(
     "{} is {}, outside [{}, {}]", state.names()[first->index], first_value,
     first->min + first_margin, first->max - first_margin);
-  if (failing > 1) {reason += fmt::format(" ({} entries failing)", failing);}
-  if (escalation_count_ > 0 && failing >= escalation_count_) {
+  if (failing > 1)
+  {
+    reason += fmt::format(" ({} entries failing)", failing);
+  }
+  if (escalation_count_ > 0 && failing >= escalation_count_)
+  {
     return {false, escalation_reaction_};
   }
   return {false, std::nullopt};
@@ -104,13 +121,17 @@ SafetyCheck::Verdict StateBoundsCheck::check(
 
 std::vector<FaultReaction> StateBoundsCheck::possible_reactions() const
 {
-  if (escalation_count_ > 0) {return {escalation_reaction_};}
+  if (escalation_count_ > 0)
+  {
+    return {escalation_reaction_};
+  }
   return {};
 }
 
 void StateBoundsCheck::reset()
 {
-  for (auto & e : entries_) {
+  for (auto & e : entries_)
+  {
     e.violations = 0;
     e.failed = false;
   }
@@ -120,14 +141,16 @@ void JumpCheck::configure(const PluginContext & ctx, const DataStore &, DataStor
 {
   const auto params = jump_check::ParamListener(ctx.node, ctx.name).get_params();
   entries_.clear();
-  for (const auto & interface : params.interfaces) {
+  for (const auto & interface : params.interfaces)
+  {
     const double max_delta = params.interfaces_map.at(interface).max_delta;
-    if (max_delta <= 0.0) {
+    if (max_delta <= 0.0)
+    {
       throw std::runtime_error(
-              fmt::format(
-                "{0}: interface '{1}' needs {1}.max_delta above zero", ctx.name, interface));
+        fmt::format("{0}: interface '{1}' needs {1}.max_delta above zero", ctx.name, interface));
     }
-    for (const auto & prefix : params.prefixes) {
+    for (const auto & prefix : params.prefixes)
+    {
       entries_.push_back({state.add(prefix + "/" + interface), max_delta});
     }
   }
@@ -139,14 +162,20 @@ SafetyCheck::Verdict JumpCheck::check(const DataStore & state, double, std::stri
   // compared over two cycles in the next one and could report a jump it did not make.
   const Entry * first = nullptr;
   double first_value = 0.0;
-  for (auto & e : entries_) {
-    if (!state.received(e.index)) {continue;}
+  for (auto & e : entries_)
+  {
+    if (!state.received(e.index))
+    {
+      continue;
+    }
     const double v = state.get(e.index);
     // isfinite() for a first value; the negated comparison also fails a NaN difference.
-    if (!std::isfinite(v) || (e.has_previous && !(std::abs(v - e.previous) <= e.max_delta))) {
+    if (!std::isfinite(v) || (e.has_previous && !(std::abs(v - e.previous) <= e.max_delta)))
+    {
       // The jumping entry keeps its value from before the jump, until it is back near it or
       // reset() is called.
-      if (!first) {
+      if (!first)
+      {
         first = &e;
         first_value = v;
       }
@@ -155,7 +184,10 @@ SafetyCheck::Verdict JumpCheck::check(const DataStore & state, double, std::stri
     e.previous = v;
     e.has_previous = true;
   }
-  if (!first) {return {};}
+  if (!first)
+  {
+    return {};
+  }
   reason = fmt::format(
     "{} jumped from {} to {}, more than {}", state.names()[first->index], first->previous,
     first_value, first->max_delta);
@@ -164,7 +196,10 @@ SafetyCheck::Verdict JumpCheck::check(const DataStore & state, double, std::stri
 
 void JumpCheck::reset()
 {
-  for (auto & e : entries_) {e.has_previous = false;}
+  for (auto & e : entries_)
+  {
+    e.has_previous = false;
+  }
 }
 
 void EncoderMismatchCheck::configure(
@@ -175,30 +210,40 @@ void EncoderMismatchCheck::configure(
   persist_ = params.persist;
   persisted_reason_.clear();
   joints_.clear();
-  for (const auto & joint : params.joints) {
+  for (const auto & joint : params.joints)
+  {
     joints_.push_back(
       {state.add(joint + "/absolute_position"),
-        state.add(joint + "/" + params.position_interface)});
+       state.add(joint + "/" + params.position_interface)});
   }
 }
 
 SafetyCheck::Verdict EncoderMismatchCheck::check(
   const DataStore & state, double, std::string & reason)
 {
-  if (!persisted_reason_.empty()) {
+  if (!persisted_reason_.empty())
+  {
     reason = persisted_reason_;
     return {false, std::nullopt};
   }
-  for (const auto & j : joints_) {
-    if (!state.received(j.absolute) || !state.received(j.position)) {continue;}
+  for (const auto & j : joints_)
+  {
+    if (!state.received(j.absolute) || !state.received(j.position))
+    {
+      continue;
+    }
     const double absolute = state.get(j.absolute);
     const double position = state.get(j.position);
     // Written so that a NaN on either side fails: every comparison with it is false.
-    if (std::abs(absolute - position) <= tolerance_) {continue;}
+    if (std::abs(absolute - position) <= tolerance_)
+    {
+      continue;
+    }
     reason = fmt::format(
       "{} is {} but {} is {}, more than {} apart", state.names()[j.absolute], absolute,
       state.names()[j.position], position, tolerance_);
-    if (persist_) {
+    if (persist_)
+    {
       persisted_reason_ = fmt::format("{} (persists until reactivation or ~/reset_safety)", reason);
     }
     return {false, std::nullopt};
@@ -206,7 +251,7 @@ SafetyCheck::Verdict EncoderMismatchCheck::check(
   return {};
 }
 
-void EncoderMismatchCheck::reset() {persisted_reason_.clear();}
+void EncoderMismatchCheck::reset() { persisted_reason_.clear(); }
 
 void StateValueCheck::configure(const PluginContext & ctx, const DataStore &, DataStore & state)
 {
@@ -214,13 +259,16 @@ void StateValueCheck::configure(const PluginContext & ctx, const DataStore &, Da
   persist_ = params.persist;
   persisted_reason_.clear();
   entries_.clear();
-  for (const auto & interface : params.interfaces) {
+  for (const auto & interface : params.interfaces)
+  {
     const auto & fault_values = params.interfaces_map.at(interface).fault_values;
-    if (fault_values.empty()) {
+    if (fault_values.empty())
+    {
       throw std::runtime_error(
-              fmt::format("{0}: interface '{1}' needs {1}.fault_values", ctx.name, interface));
+        fmt::format("{0}: interface '{1}' needs {1}.fault_values", ctx.name, interface));
     }
-    for (const auto & prefix : params.prefixes) {
+    for (const auto & prefix : params.prefixes)
+    {
       entries_.push_back({state.add(prefix + "/" + interface), fault_values});
     }
   }
@@ -231,40 +279,51 @@ bool StateValueCheck::in_fault(const Entry & e, double v)
   // Modes and codes are integers carried as doubles: round, so that 102.9999 is 103.
   return !std::isfinite(v) ||
          std::find(e.fault_values.begin(), e.fault_values.end(), std::lround(v)) !=
-         e.fault_values.end();
+           e.fault_values.end();
 }
 
 SafetyCheck::Verdict StateValueCheck::check(const DataStore & state, double, std::string & reason)
 {
-  if (!persisted_reason_.empty()) {
+  if (!persisted_reason_.empty())
+  {
     reason = persisted_reason_;
     return {false, std::nullopt};
   }
-  const auto failing = [&](const Entry & e) {
-      return state.received(e.index) && in_fault(e, state.get(e.index));
-    };
-  if (std::none_of(entries_.begin(), entries_.end(), failing)) {return {};}
+  const auto failing = [&](const Entry & e)
+  { return state.received(e.index) && in_fault(e, state.get(e.index)); };
+  if (std::none_of(entries_.begin(), entries_.end(), failing))
+  {
+    return {};
+  }
   // Failing: allocating is fine now. Name every failing entry, to see all actuators in error.
   reason.clear();
-  for (const auto & e : entries_) {
-    if (!failing(e)) {continue;}
+  for (const auto & e : entries_)
+  {
+    if (!failing(e))
+    {
+      continue;
+    }
     reason += fmt::format(
       "{}{} is {}", reason.empty() ? "" : "; ", state.names()[e.index], state.get(e.index));
   }
-  if (persist_) {
+  if (persist_)
+  {
     persisted_reason_ = fmt::format("{} (persists until reactivation or ~/reset_safety)", reason);
   }
   return {false, std::nullopt};
 }
 
-void StateValueCheck::reset() {persisted_reason_.clear();}
+void StateValueCheck::reset() { persisted_reason_.clear(); }
 
 void MockSafetyCheck::configure(const PluginContext & ctx, const DataStore &, DataStore &)
 {
   const auto params = mock_safety_check::ParamListener(ctx.node, ctx.name).get_params();
   reactions_.clear();
   // The parameter validation allows only the names it knows.
-  for (const auto & r : params.reactions) {reactions_.push_back(*fault_reaction_from_string(r));}
+  for (const auto & r : params.reactions)
+  {
+    reactions_.push_back(*fault_reaction_from_string(r));
+  }
   topic_.subscribe(ctx.node, topic_parameter(ctx, "~/" + ctx.name));
 }
 
@@ -272,19 +331,29 @@ SafetyCheck::Verdict MockSafetyCheck::check(const DataStore &, double now, std::
 {
   const auto latest = topic_.get();
   const auto & msg = latest.msg;
-  if (!msg || !msg->fault || msg == forgotten_) {return {};}
-  if (msg->duration > 0.0 && now - latest.receive_time > msg->duration) {return {};}
+  if (!msg || !msg->fault || msg == forgotten_)
+  {
+    return {};
+  }
+  if (msg->duration > 0.0 && now - latest.receive_time > msg->duration)
+  {
+    return {};
+  }
   reason = msg->reason.empty() ? "mock fault" : fmt::format("mock fault: {}", msg->reason);
-  if (msg->reaction.empty()) {return {false, std::nullopt};}
+  if (msg->reaction.empty())
+  {
+    return {false, std::nullopt};
+  }
   const auto reaction = fault_reaction_from_string(msg->reaction);
-  if (!reaction) {
+  if (!reaction)
+  {
     reason += fmt::format(" (unknown reaction '{}': error)", msg->reaction);
     return {false, FaultReaction::ERROR};
   }
   return {false, reaction};
 }
 
-void MockSafetyCheck::reset() {forgotten_ = topic_.get().msg;}
+void MockSafetyCheck::reset() { forgotten_ = topic_.get().msg; }
 
 }  // namespace policy_framework
 

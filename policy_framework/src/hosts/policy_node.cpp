@@ -14,10 +14,10 @@
 
 #include "policy_framework/hosts/policy_node.hpp"
 
+#include <fmt/ranges.h>
 #include <exception>
 #include <memory>
 #include <string>
-#include <fmt/ranges.h>
 
 #include "policy_framework/policy_node_parameters.hpp"
 
@@ -33,16 +33,20 @@ PolicyNode::CallbackReturn PolicyNode::on_configure(const rclcpp_lifecycle::Stat
 {
   // A fresh runner on every configure so that re-configuration reloads plugins and models.
   runner_ = std::make_unique<PolicyRunner>();
-  try {
+  try
+  {
     const auto params = policy_node::ParamListener(shared_from_this()).get_params();
     update_rate_ = params.update_rate;
     runner_->configure(shared_from_this(), true, params.robot_description);
-  } catch (const std::exception & e) {
+  }
+  catch (const std::exception & e)
+  {
     RCLCPP_ERROR(get_logger(), "Configuration failed: %s", e.what());
     return CallbackReturn::FAILURE;
   }
   const auto missing = runner_->unprovided_state();
-  if (!missing.empty()) {
+  if (!missing.empty())
+  {
     RCLCPP_ERROR(
       get_logger(), "No input source provides: %s",
       fmt::format("{}", fmt::join(missing, " ")).c_str());
@@ -56,7 +60,7 @@ PolicyNode::CallbackReturn PolicyNode::on_activate(const rclcpp_lifecycle::State
   runner_->restart();
   observation_stamp_ = 0.0;
   timer_ = rclcpp::create_timer(
-    this, get_clock(), rclcpp::Duration::from_seconds(1.0 / update_rate_), [this]() {update();});
+    this, get_clock(), rclcpp::Duration::from_seconds(1.0 / update_rate_), [this]() { update(); });
   return CallbackReturn::SUCCESS;
 }
 
@@ -79,21 +83,30 @@ void PolicyNode::update()
   runner_->read_sources(t);
   runner_->update_kinematics();
   // The last step's observation is as old as the fault: it would fail max_input_age at once.
-  if (runner_->apply_safety_reset()) {observation_stamp_ = 0.0;}
+  if (runner_->apply_safety_reset())
+  {
+    observation_stamp_ = 0.0;
+  }
   // The node does not own the hardware: every latched reaction stops the commands, until
   // reactivated or reset (~/reset_safety). Log and neutral commands keep the policy running.
-  if (const auto r = runner_->update_safety(observation_stamp_, t);
-    r && is_stop(*r))
+  if (const auto r = runner_->update_safety(observation_stamp_, t); r && is_stop(*r))
   {
     return;
   }
   const auto status = runner_->step();
-  if (status == PolicyPipeline::Status::OK) {
+  if (status == PolicyPipeline::Status::OK)
+  {
     observation_stamp_ = runner_->pipeline().observation_stamp();
   }
   // A failed step, or a stale input: nothing is sent.
-  if (runner_->finish_step(status, t)) {return;}
-  if (status == PolicyPipeline::Status::OK) {runner_->write_executors();}
+  if (runner_->finish_step(status, t))
+  {
+    return;
+  }
+  if (status == PolicyPipeline::Status::OK)
+  {
+    runner_->write_executors();
+  }
 }
 
 }  // namespace policy_framework

@@ -34,7 +34,8 @@ PluginContext make_context(
   const std::string & model_path, const std::vector<rclcpp::Parameter> & extra = {})
 {
   std::vector<rclcpp::Parameter> params{{"policy.model_path", model_path}};
-  for (const auto & param : extra) {
+  for (const auto & param : extra)
+  {
     params.emplace_back("policy." + param.get_name(), param.get_parameter_value());
   }
   rclcpp::NodeOptions opts;
@@ -90,13 +91,14 @@ TEST(OnnxInference, RejectsANonPositiveThreadCount)
 
 TEST(OnnxInference, RejectsAConfigEntryThatIsNotKeyEqualsValue)
 {
-  for (const std::string entry : {"session.intra_op.allow_spinning", "=0"}) {
+  for (const std::string entry : {"session.intra_op.allow_spinning", "=0"})
+  {
     OnnxInference inf;
     EXPECT_THROW(
-      inf.configure(
-        make_context(
-          kModel, {{"session_options.config_entries", std::vector<std::string>{entry}}})),
-      std::runtime_error) << entry;
+      inf.configure(make_context(
+        kModel, {{"session_options.config_entries", std::vector<std::string>{entry}}})),
+      std::runtime_error)
+      << entry;
   }
 }
 
@@ -104,11 +106,10 @@ TEST(OnnxInference, RunsWithItsThreadsPinnedByAConfigEntry)
 {
   OnnxInference inf;
   // Both ONNX Runtime threads on CPU 0, which ONNX Runtime counts from 1.
-  inf.configure(
-    make_context(
-      kModel, {{"session_options.num_threads", 3},
-        {"session_options.config_entries",
-          std::vector<std::string>{"session.intra_op_thread_affinities=1;1"}}}));
+  inf.configure(make_context(
+    kModel, {{"session_options.num_threads", 3},
+             {"session_options.config_entries",
+              std::vector<std::string>{"session.intra_op_thread_affinities=1;1"}}}));
   auto in = inf.model().inputs;
   auto out = inf.model().outputs;
   in["obs"].data = {1.0F, 2.0F, 3.0F};
@@ -120,12 +121,10 @@ TEST(OnnxInference, LetsOnnxRuntimeRejectAnInvalidConfigEntry)
 {
   OnnxInference inf;
   // Two affinities for the single thread of ONNX Runtime that num_threads 2 gives.
-  EXPECT_ANY_THROW(
-    inf.configure(
-      make_context(
-        kModel, {{"session_options.num_threads", 2},
-          {"session_options.config_entries",
-            std::vector<std::string>{"session.intra_op_thread_affinities=1;1"}}})));
+  EXPECT_ANY_THROW(inf.configure(make_context(
+    kModel, {{"session_options.num_threads", 2},
+             {"session_options.config_entries",
+              std::vector<std::string>{"session.intra_op_thread_affinities=1;1"}}})));
 }
 
 TEST(OnnxInference, WarmStartRunsOnceInConfigureAndKeepsTheModelZeroed)
@@ -137,8 +136,12 @@ TEST(OnnxInference, WarmStartRunsOnceInConfigureAndKeepsTheModelZeroed)
   inf.configure({node, "p"});
   EXPECT_TRUE(node->get_parameter("p.warm_start").as_bool());
   // The warm-up runs on copies: the model description keeps its zeroed templates.
-  for (const auto & [name, t] : inf.model().outputs) {
-    for (float v : t.data) {EXPECT_EQ(v, 0.0F) << name;}
+  for (const auto & [name, t] : inf.model().outputs)
+  {
+    for (float v : t.data)
+    {
+      EXPECT_EQ(v, 0.0F) << name;
+    }
   }
   // A real step after the warm-up binds the caller's buffers and computes normally.
   auto in = inf.model().inputs;

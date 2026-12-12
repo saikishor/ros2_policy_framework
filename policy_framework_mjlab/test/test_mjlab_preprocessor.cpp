@@ -21,8 +21,8 @@
 #include <string>
 #include <vector>
 
-#include "policy_framework_mjlab/mjlab_preprocessor.hpp"
 #include "policy_framework/core/kinematics.hpp"
+#include "policy_framework_mjlab/mjlab_preprocessor.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 using policy_framework::DataStore;
@@ -36,7 +36,7 @@ using Floats = std::vector<float>;
 namespace
 {
 
-Tensor zeros(int64_t n) {return {{1, n}, std::vector<float>(static_cast<size_t>(n), 0.0F)};}
+Tensor zeros(int64_t n) { return {{1, n}, std::vector<float>(static_cast<size_t>(n), 0.0F)}; }
 
 PluginContext make_context(std::vector<rclcpp::Parameter> params = {})
 {
@@ -89,16 +89,19 @@ void set(DataStore & s, const std::string & name, double v, double stamp = 0.0)
 DataStore motion_state()
 {
   DataStore s;
-  for (const auto * n : {"a/position", "b/position", "a/velocity", "b/velocity"}) {set(s, n, 0.0);}
+  for (const auto * n : {"a/position", "b/position", "a/velocity", "b/velocity"})
+  {
+    set(s, n, 0.0);
+  }
   return s;
 }
 
 void set_upright_robot(DataStore & s, double pos_a, double pos_b)
 {
   set(s, "imu/orientation.w", 1.0);
-  for (const auto * n : {"imu/orientation.x", "imu/orientation.y", "imu/orientation.z",
-      "imu/angular_velocity.y", "imu/angular_velocity.z", "a/velocity",
-      "cmd_vel/linear.y", "cmd_vel/angular.z"})
+  for (const auto * n :
+       {"imu/orientation.x", "imu/orientation.y", "imu/orientation.z", "imu/angular_velocity.y",
+        "imu/angular_velocity.z", "a/velocity", "cmd_vel/linear.y", "cmd_vel/angular.z"})
   {
     set(s, n, 0.0);
   }
@@ -117,8 +120,9 @@ TEST(MjlabPreprocessor, RegistersTheEntriesItReads)
   DataStore state;
   MjlabPreprocessor pre;
   pre.configure(make_context(), model, state);
-  for (const auto * n : {"imu/orientation.w", "imu/angular_velocity.x", "a/position",
-      "b/velocity", "cmd_vel/linear.x", "cmd_vel/angular.z"})
+  for (const auto * n :
+       {"imu/orientation.w", "imu/angular_velocity.x", "a/position", "b/velocity",
+        "cmd_vel/linear.x", "cmd_vel/angular.z"})
   {
     EXPECT_TRUE(state.find(n).has_value()) << n;
   }
@@ -171,14 +175,15 @@ TEST(MjlabPreprocessor, BuildsTermMajorHistoryOldestFirst)
   // Like mjlab's CircularBuffer, the first step after clear() back-fills the whole history with
   // the current value; the newest entry is last.
   const Floats first = {
-    0.5F, 0, 0, 0.5F, 0, 0,       // base_ang_vel
-    1.0F, 1.0F, 1.0F, 1.0F,       // joint_pos relative to the defaults
-    0, 3.0F, 0, 3.0F,             // joint_vel
-    0, 0,                         // actions (none yet)
-    0.4F, 0, 0, 0.4F, 0, 0,       // command: lin x, lin y, ang z
-    0, 0, -1.0F, 0, 0, -1.0F,     // imu_projected_gravity
+    0.5F, 0,    0,     0.5F, 0, 0,      // base_ang_vel
+    1.0F, 1.0F, 1.0F,  1.0F,            // joint_pos relative to the defaults
+    0,    3.0F, 0,     3.0F,            // joint_vel
+    0,    0,                            // actions (none yet)
+    0.4F, 0,    0,     0.4F, 0, 0,      // command: lin x, lin y, ang z
+    0,    0,    -1.0F, 0,    0, -1.0F,  // imu_projected_gravity
   };
-  for (size_t i = 0; i < first.size(); ++i) {
+  for (size_t i = 0; i < first.size(); ++i)
+  {
     EXPECT_NEAR(in["obs"].data[i], first[i], 1e-6) << "index " << i;
   }
 
@@ -187,21 +192,29 @@ TEST(MjlabPreprocessor, BuildsTermMajorHistoryOldestFirst)
   ASSERT_TRUE(pre.compute(state, out, in));
   const Floats joint_pos = {1.0F, 1.0F, 2.0F, 1.0F};
   const Floats actions = {0.0F, 0.7F};
-  for (size_t i = 0; i < 4; ++i) {EXPECT_NEAR(in["obs"].data[6 + i], joint_pos[i], 1e-6);}
-  for (size_t i = 0; i < 2; ++i) {EXPECT_NEAR(in["obs"].data[14 + i], actions[i], 1e-6);}
+  for (size_t i = 0; i < 4; ++i)
+  {
+    EXPECT_NEAR(in["obs"].data[6 + i], joint_pos[i], 1e-6);
+  }
+  for (size_t i = 0; i < 2; ++i)
+  {
+    EXPECT_NEAR(in["obs"].data[14 + i], actions[i], 1e-6);
+  }
 
   // activate() (policy activated again after a switch) keeps the history...
   set(state, "a/position", 3.1);
   pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
-  for (size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i < 4; ++i)
+  {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{2.0F, 1.0F, 3.0F, 1.0F})[i], 1e-6);
   }
   // ...clear() forgets it: the next step back-fills from the current value again.
   pre.clear();
   pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
-  for (size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i < 4; ++i)
+  {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{3.0F, 1.0F, 3.0F, 1.0F})[i], 1e-6);
   }
 }
@@ -219,7 +232,8 @@ TEST(MjlabPreprocessor, ObserveKeepsTheHistoryCurrentWhileInactive)
   set_upright_robot(state, 1.1, 1.2);
   pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
-  for (size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i < 4; ++i)
+  {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{1.0F, 1.0F, 1.0F, 1.0F})[i], 1e-6);
   }
 
@@ -232,7 +246,8 @@ TEST(MjlabPreprocessor, ObserveKeepsTheHistoryCurrentWhileInactive)
   set(state, "a/position", 4.1);
   pre.activate();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
-  for (size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i < 4; ++i)
+  {
     EXPECT_NEAR(in["obs"].data[6 + i], (Floats{3.0F, 1.0F, 4.0F, 1.0F})[i], 1e-6);
   }
 }
@@ -273,12 +288,13 @@ TEST(MjlabPreprocessor, PalExportsHaveObservedJointsAndPerTermHistory)
   set(state, "a/position", 2.1);
   ASSERT_TRUE(pre.compute(state, out, in));
   const Floats expected = {
-    0.5F, 0, 0,                        // imu_ang_vel, 1 frame
+    0.5F, 0,    0,                       // imu_ang_vel, 1 frame
     1.0F, 1.0F, 1.0F, 1.0F, 2.0F, 1.0F,  // joint_pos, 3 frames, relative to the defaults of a, b
-    0, 0.7F,                           // actions, 2 frames
-    0.4F, 0, 0,                        // velocity_command, 1 frame
+    0,    0.7F,                          // actions, 2 frames
+    0.4F, 0,    0,                       // velocity_command, 1 frame
   };
-  for (size_t i = 0; i < expected.size(); ++i) {
+  for (size_t i = 0; i < expected.size(); ++i)
+  {
     EXPECT_NEAR(in["obs"].data[i], expected[i], 1e-6) << "index " << i;
   }
 }
@@ -302,10 +318,12 @@ TEST(MjlabPreprocessor, RejectsPalExportsWithInconsistentTerms)
   EXPECT_THROW(MjlabPreprocessor().configure(make_context(), wrong_dim, state), std::runtime_error);
   auto wrong_total = pal_model();
   wrong_total.metadata["observation_terms_history_length"] = "1,3,3,1";
-  EXPECT_THROW(MjlabPreprocessor().configure(make_context(), wrong_total, state), std::runtime_error);
+  EXPECT_THROW(
+    MjlabPreprocessor().configure(make_context(), wrong_total, state), std::runtime_error);
   auto wrong_count = pal_model();
   wrong_count.metadata["observation_terms_history_length"] = "1,3";
-  EXPECT_THROW(MjlabPreprocessor().configure(make_context(), wrong_count, state), std::runtime_error);
+  EXPECT_THROW(
+    MjlabPreprocessor().configure(make_context(), wrong_count, state), std::runtime_error);
 }
 
 TEST(MjlabPreprocessor, ReportsTheOldestStampOfEachTerm)
@@ -315,13 +333,13 @@ TEST(MjlabPreprocessor, ReportsTheOldestStampOfEachTerm)
   MjlabPreprocessor pre;
   pre.configure(make_context(), model, state);
   set_upright_robot(state, 1.1, 1.2);  // stamps 0
-  for (const auto * n : {"imu/orientation.w", "imu/orientation.x", "imu/orientation.y",
-      "imu/orientation.z"})
+  for (const auto * n :
+       {"imu/orientation.w", "imu/orientation.x", "imu/orientation.y", "imu/orientation.z"})
   {
     set(state, n, n[12] == 'w' ? 1.0 : 0.0, 5.0);
   }
-  for (const auto * n : {"imu/angular_velocity.x", "imu/angular_velocity.y",
-      "imu/angular_velocity.z"})
+  for (const auto * n :
+       {"imu/angular_velocity.x", "imu/angular_velocity.y", "imu/angular_velocity.z"})
   {
     set(state, n, 0.0, 5.1);
   }
@@ -329,7 +347,8 @@ TEST(MjlabPreprocessor, ReportsTheOldestStampOfEachTerm)
   set(state, "b/position", 1.2, 4.2);
   set(state, "a/velocity", 0.0, 4.1);
   set(state, "b/velocity", 0.0, 4.1);
-  for (const auto * n : {"cmd_vel/linear.x", "cmd_vel/linear.y", "cmd_vel/angular.z"}) {
+  for (const auto * n : {"cmd_vel/linear.x", "cmd_vel/linear.y", "cmd_vel/angular.z"})
+  {
     set(state, n, 0.0, 3.0);
   }
   pre.activate();
@@ -338,10 +357,11 @@ TEST(MjlabPreprocessor, ReportsTheOldestStampOfEachTerm)
   const auto & stamps = pre.input_stamps();
   ASSERT_EQ(stamps.size(), 6u);  // one per term, in observation_names order
   const std::vector<std::pair<std::string, double>> expected = {
-    {"base_ang_vel", 5.1}, {"joint_pos", 4.0}, {"joint_vel", 4.1},
-    {"actions", 0.0},  // previous outputs: none yet
-    {"command", 3.0}, {"imu_projected_gravity", 5.0}};
-  for (size_t i = 0; i < expected.size(); ++i) {
+    {"base_ang_vel", 5.1}, {"joint_pos", 4.0},
+    {"joint_vel", 4.1},    {"actions", 0.0},  // previous outputs: none yet
+    {"command", 3.0},      {"imu_projected_gravity", 5.0}};
+  for (size_t i = 0; i < expected.size(); ++i)
+  {
     EXPECT_EQ(stamps[i].name, expected[i].first);
     EXPECT_DOUBLE_EQ(stamps[i].stamp, expected[i].second) << expected[i].first;
     EXPECT_EQ(stamps[i].from_previous_outputs, expected[i].first == "actions");
@@ -374,14 +394,20 @@ TEST(MjlabPreprocessor, MotionCommandIsSeededFromRobotThenFedFromOutputs)
   ASSERT_TRUE(pre.compute(state, out, in));
   // command = robot joint_pos (absolute), joint_vel; then joint_pos relative to the defaults.
   const Floats seeded = {1.1F, 1.2F, 0.0F, 3.0F, 1.0F, 1.0F};
-  for (size_t i = 0; i < seeded.size(); ++i) {EXPECT_NEAR(in["obs"].data[i], seeded[i], 1e-6);}
+  for (size_t i = 0; i < seeded.size(); ++i)
+  {
+    EXPECT_NEAR(in["obs"].data[i], seeded[i], 1e-6);
+  }
   EXPECT_FLOAT_EQ(in["time_step"].data[0], 0.0F);
 
   out["joint_pos"].data = {5.0F, 6.0F};
   out["joint_vel"].data = {7.0F, 8.0F};
   ASSERT_TRUE(pre.compute(state, out, in));
   const Floats fed = {5.0F, 6.0F, 7.0F, 8.0F};
-  for (size_t i = 0; i < fed.size(); ++i) {EXPECT_NEAR(in["obs"].data[i], fed[i], 1e-6);}
+  for (size_t i = 0; i < fed.size(); ++i)
+  {
+    EXPECT_NEAR(in["obs"].data[i], fed[i], 1e-6);
+  }
   EXPECT_FLOAT_EQ(in["time_step"].data[0], 1.0F);
 
   pre.activate();
@@ -459,7 +485,7 @@ TEST(MjlabPreprocessor, UnknownExtraInputsFailUnlessIgnored)
   TensorMap in = model.inputs;
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   EXPECT_EQ(in["phase"].data, Floats({0.0F, 0.0F}));  // left at zero
-  EXPECT_FLOAT_EQ(in["time_step"].data[0], 0.0F);  // the known ones are still filled
+  EXPECT_FLOAT_EQ(in["time_step"].data[0], 0.0F);     // the known ones are still filled
 
   // A built-in input of the wrong size is a configuration error, not a silent write.
   auto bad = motion_model();
@@ -476,9 +502,9 @@ TEST(MjlabPreprocessor, ExtraInputPluginFillsAnyInput)
   DataStore state = motion_state();
   MjlabPreprocessor pre;
   pre.configure(
-    make_context({
-      {"p.extra_inputs.box_height.type", "policy_framework_mjlab/DoubleParameterInput"},
-      {"p.extra_inputs.box_height.value", 0.25}}),
+    make_context(
+      {{"p.extra_inputs.box_height.type", "policy_framework_mjlab/DoubleParameterInput"},
+       {"p.extra_inputs.box_height.value", 0.25}}),
     model, state);
   pre.activate();
   TensorMap in = model.inputs;
@@ -504,8 +530,9 @@ TEST(MjlabPreprocessor, RejectsParametersOfTermsAndInputsTheModelDoesNotHave)
   MjlabPreprocessor pre;
   EXPECT_THROW(
     pre.configure(
-      make_context({{"p.unknown_extra_inputs", "ignore"},
-        {"p.extra_inputs.box_heigth.type", "policy_framework_mjlab/DoubleParameterInput"}}),
+      make_context(
+        {{"p.unknown_extra_inputs", "ignore"},
+         {"p.extra_inputs.box_heigth.type", "policy_framework_mjlab/DoubleParameterInput"}}),
       model, state),
     std::runtime_error);
 }
@@ -530,13 +557,16 @@ TEST(MjlabPreprocessor, TermPluginReplacesABuiltinTerm)
   DataStore state;
   MjlabPreprocessor pre;
   pre.configure(
-    make_context({{"p.terms.command.type", "policy_framework_mjlab/TwistCommandTerm"},
-      {"p.terms.command.topic", "/test_pre_cmd_vel"}}), model, state);
+    make_context(
+      {{"p.terms.command.type", "policy_framework_mjlab/TwistCommandTerm"},
+       {"p.terms.command.topic", "/test_pre_cmd_vel"}}),
+    model, state);
   EXPECT_FALSE(state.find("cmd_vel/linear.x").has_value());
   set(state, "imu/orientation.w", 1.0);
-  for (const auto * n : {"imu/orientation.x", "imu/orientation.y", "imu/orientation.z",
-      "imu/angular_velocity.x", "imu/angular_velocity.y", "imu/angular_velocity.z",
-      "a/position", "b/position", "a/velocity", "b/velocity"})
+  for (const auto * n :
+       {"imu/orientation.x", "imu/orientation.y", "imu/orientation.z", "imu/angular_velocity.x",
+        "imu/angular_velocity.y", "imu/angular_velocity.z", "a/position", "b/position",
+        "a/velocity", "b/velocity"})
   {
     set(state, n, 0.0);
   }
@@ -544,8 +574,11 @@ TEST(MjlabPreprocessor, TermPluginReplacesABuiltinTerm)
   TensorMap in = model.inputs;
   const double before = make_context().node->now().seconds();
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
-  for (size_t i = 8; i < 11; ++i) {EXPECT_FLOAT_EQ(in["obs"].data[i], 0.0F);}  // command
-  EXPECT_GE(pre.input_stamps()[4].stamp, before);  // stamp from the plugin: zero made now
+  for (size_t i = 8; i < 11; ++i)
+  {
+    EXPECT_FLOAT_EQ(in["obs"].data[i], 0.0F);
+  }  // command
+  EXPECT_GE(pre.input_stamps()[4].stamp, before);   // stamp from the plugin: zero made now
   EXPECT_TRUE(pre.input_stamps()[4].user_command);  // not part of the observation stamp
   EXPECT_DOUBLE_EQ(pre.input_stamps()[4].receive_time, 0.0);  // from the term: no message yet
   EXPECT_DOUBLE_EQ(pre.input_stamps()[4].max_age, 0.0);
@@ -561,19 +594,23 @@ TEST(MjlabPreprocessor, TermPluginProvidesATermUnknownToThePreprocessor)
   DataStore state;
   MjlabPreprocessor pre;
   pre.configure(
-    make_context({{"p.terms.my_velocity.type", "policy_framework_mjlab/TwistCommandTerm"}}),
-    model, state);
+    make_context({{"p.terms.my_velocity.type", "policy_framework_mjlab/TwistCommandTerm"}}), model,
+    state);
   EXPECT_EQ(pre.history_length(), 2U);
 }
 
 TEST(MjlabPreprocessor, TermPluginsReadTheRunnerKinematics)
 {
   ModelInfo model;
-  model.metadata = {{"joint_names", "j1,j2"}, {"default_joint_pos", "0,0"},
-    {"observation_names", "imu_pos"}, {"action_scale", "1.0"}};
+  model.metadata = {
+    {"joint_names", "j1,j2"},
+    {"default_joint_pos", "0,0"},
+    {"observation_names", "imu_pos"},
+    {"action_scale", "1.0"}};
   model.inputs["obs"] = zeros(3);
   model.outputs["actions"] = zeros(1);
-  auto ctx = make_context({{"p.terms.imu_pos.type", "policy_framework_mjlab_test/FramePositionTerm"}});
+  auto ctx =
+    make_context({{"p.terms.imu_pos.type", "policy_framework_mjlab_test/FramePositionTerm"}});
   std::ifstream f(TEST_URDF);
   std::stringstream urdf;
   urdf << f.rdbuf();
@@ -594,7 +631,9 @@ TEST(MjlabPreprocessor, TermPluginsReadTheRunnerKinematics)
 ModelInfo base_model()
 {
   ModelInfo m;
-  m.metadata = {{"joint_names", "j1,j2,j3"}, {"default_joint_pos", "0,0,0"},
+  m.metadata = {
+    {"joint_names", "j1,j2,j3"},
+    {"default_joint_pos", "0,0,0"},
     {"observation_names", "base_ang_vel,base_projected_gravity"},
     {"goal_root_body", "base_link"}};
   m.inputs["obs"] = zeros(6);
@@ -616,7 +655,8 @@ TEST(MjlabPreprocessor, BaseTermsOfPalExportsMoveTheImuToTheBaseWithTheKinematic
   TensorMap in = model.inputs;
 
   // Base rolled by 0.3 rad; imu_link is yawed by 90 degrees w.r.t. it (joints at zero).
-  const Eigen::Quaterniond imu = Eigen::AngleAxisd(0.3, Eigen::Vector3d::UnitX()) *
+  const Eigen::Quaterniond imu =
+    Eigen::AngleAxisd(0.3, Eigen::Vector3d::UnitX()) *
     Eigen::Quaterniond(Eigen::AngleAxisd(M_PI / 2, Eigen::Vector3d::UnitZ()));
   set(state, "imu/orientation.w", imu.w());
   set(state, "imu/orientation.x", imu.x());
@@ -631,9 +671,14 @@ TEST(MjlabPreprocessor, BaseTermsOfPalExportsMoveTheImuToTheBaseWithTheKinematic
   ASSERT_TRUE(ctx.kinematics->update(zero, zero, 1.0));
   ASSERT_TRUE(pre.compute(state, model.outputs, in));
   const Floats expected = {
-    -0.2F, 0.1F, 0.3F,  // the gyroscope reading in the base axes
-    0.0F, -static_cast<float>(std::sin(0.3)), -static_cast<float>(std::cos(0.3))};
-  for (size_t i = 0; i < expected.size(); ++i) {
+    -0.2F,
+    0.1F,
+    0.3F,  // the gyroscope reading in the base axes
+    0.0F,
+    -static_cast<float>(std::sin(0.3)),
+    -static_cast<float>(std::cos(0.3))};
+  for (size_t i = 0; i < expected.size(); ++i)
+  {
     EXPECT_NEAR(in["obs"].data[i], expected[i], 1e-6) << "index " << i;
   }
 }
@@ -656,7 +701,8 @@ TEST(MjlabPreprocessor, RejectsAnEmptyObservationInput)
 {
   DataStore state;
   MjlabPreprocessor pre;
-  EXPECT_ANY_THROW(pre.configure(make_context({{"p.observation_input", ""}}), twist_model(1), state));
+  EXPECT_ANY_THROW(
+    pre.configure(make_context({{"p.observation_input", ""}}), twist_model(1), state));
 }
 
 TEST(ProjectedGravity, RotatesWorldGravityIntoBodyFrame)

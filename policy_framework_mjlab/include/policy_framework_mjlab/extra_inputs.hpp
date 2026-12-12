@@ -64,7 +64,7 @@ public:
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     const std::string & input, policy_framework::DataStore & state) = 0;
   /// @return false while the data is not available yet (the cycle is skipped). Control cycle.
-  virtual bool ready(const policy_framework::DataStore &) {return true;}
+  virtual bool ready(const policy_framework::DataStore &) { return true; }
   /// Called whenever the policy becomes active. Real-time safe.
   virtual void reset() {}
   /**
@@ -86,10 +86,9 @@ public:
   void configure(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
     const std::string & input, policy_framework::DataStore & state) override;
-  void reset() override {step_ = 0;}
+  void reset() override { step_ = 0; }
   void compute(
-    const policy_framework::DataStore &, const policy_framework::TensorMap &,
-    float * out) override;
+    const policy_framework::DataStore &, const policy_framework::TensorMap &, float * out) override;
 
 private:
   int64_t step_ = 0;
@@ -117,13 +116,12 @@ public:
     const std::string & input, policy_framework::DataStore & state) override;
   void reset() override;
   void compute(
-    const policy_framework::DataStore &, const policy_framework::TensorMap &,
-    float * out) override;
+    const policy_framework::DataStore &, const policy_framework::TensorMap &, float * out) override;
 
 private:
   double default_ = std::numeric_limits<double>::quiet_NaN();  ///< From the metadata, NaN: none.
   std::atomic<double> value_param_{0.0};  ///< Set by the parameter callback, NaN: unset.
-  float value_ = 0.0F;  ///< Latched at reset().
+  float value_ = 0.0F;                    ///< Latched at reset().
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_callback_;
   rclcpp::Logger logger_ = rclcpp::get_logger("extra_inputs");  ///< Set in configure().
   std::string name_;  ///< The plugin's parameter prefix, for the logs.

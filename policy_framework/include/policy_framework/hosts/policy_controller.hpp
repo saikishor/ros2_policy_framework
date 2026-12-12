@@ -22,8 +22,8 @@
 
 #include "controller_interface/controller_interface.hpp"
 #include "pluginlib/class_loader.hpp"
-#include "policy_framework/plugin_interfaces.hpp"
 #include "policy_framework/hosts/policy_runner.hpp"
+#include "policy_framework/plugin_interfaces.hpp"
 #include "realtime_tools/async_function_handler.hpp"
 
 namespace policy_framework
@@ -78,15 +78,16 @@ namespace policy_framework
  *
  * Safety: from activation (or a safety reset after a latched stop) until the active policy
  * produced its first commands (it may wait for its inputs, or for its first inference) the
- * executors write_initial() values that hold the robot where it is (PdEffortExecutor: a PD around the position then);
- * after that, a step waiting for data keeps the last commands applied. On deactivation, when
- * the policy fails, and when a state interface could not be read for more than
+ * executors write_initial() values that hold the robot where it is (PdEffortExecutor: a PD around
+ * the position then); after that, a step waiting for data keeps the last commands applied. On
+ * deactivation, when the policy fails, and when a state interface could not be read for more than
  * `max_failed_reads` updates in a row (the previous value is used meanwhile), every executor's
  * safe_values() are written (zero effort for PdEffortExecutor).
  *
  * Introspection: the durations of each policy step and of its stages and the age of its
  * observation (see Timing), the duration of each item of update() (see UpdateTiming), and the
- * age of each input of the active policy (see input_age_ms()), are published by the controller itself (pal_statistics) on
+ * age of each input of the active policy (see input_age_ms()), are published by the controller
+ * itself (pal_statistics) on
  * `~/introspection_data/{names,values,full}`, e.g. `/<controller>/introspection_data/full`,
  * on every update. Not on the controller manager's shared introspection topic.
  *
@@ -137,7 +138,7 @@ public:
     /// stale the observation behind the current commands was. 0 when unknown.
     double observation_age_ms = 0.0;
   };
-  const Timing & timing() const {return timing_;}
+  const Timing & timing() const { return timing_; }
 
   /// Durations of the items of the last update(), microseconds, also published on the
   /// controller's introspection topic under the names of the fields. An item that did not run
@@ -155,7 +156,7 @@ public:
     /// fault reaction's fault() or safe_values().
     double executors_time_us = 0.0;
   };
-  const UpdateTiming & update_timing() const {return update_timing_;}
+  const UpdateTiming & update_timing() const { return update_timing_; }
 
   /**
    * @return Age in milliseconds of the input `<policy>.<input>` (a term or an entry, see
@@ -214,29 +215,30 @@ private:
   std::vector<std::shared_ptr<InterfaceExecutor>> executors_;
   std::vector<std::string> state_names_;            ///< State entries read from interfaces.
   std::vector<std::string> state_interface_names_;  ///< Same order: after state_interface_remap.
-  std::vector<std::string> command_names_;  ///< Concatenation of the executors' interfaces.
+  std::vector<std::string> command_names_;          ///< Concatenation of the executors' interfaces.
   // Filled on activation.
   /// Store indices of the entries each loaned state interface feeds (several with
   /// state_interface_remap, e.g. j1/position and j1/absolute_position from the absolute encoder).
   std::vector<std::vector<size_t>> state_idx_;
-  std::vector<std::vector<double>> values_;           ///< Per executor, one per interface.
-  std::vector<std::vector<size_t>> loaned_command_;   ///< Per executor, loaned interface index.
+  std::vector<std::vector<double>> values_;          ///< Per executor, one per interface.
+  std::vector<std::vector<size_t>> loaned_command_;  ///< Per executor, loaned interface index.
   bool policy_ready_ = false;  ///< The policy produced commands since activation.
-  bool initial_start_ = true;     ///< No update since activation yet.
+  bool initial_start_ = true;  ///< No update since activation yet.
   unsigned int max_failed_reads_ = 5;
   bool check_on_activation_ = true;  ///< See the `check_on_activation` parameter.
-  unsigned int failed_reads_ = 0;  ///< Consecutive updates with an unreadable state interface.
+  unsigned int failed_reads_ = 0;    ///< Consecutive updates with an unreadable state interface.
   Timing timing_;
   UpdateTiming update_timing_;
   std::vector<std::string> input_age_names_;  ///< `<policy>.<input>`, every policy's inputs.
   std::vector<double> input_ages_ms_;         ///< Same order; registered: never reallocated.
   std::vector<size_t> input_age_offsets_;     ///< Index of each policy's first input, + end.
-  unsigned int decimation_ = 1;  ///< Updates per policy step.
+  unsigned int decimation_ = 1;               ///< Updates per policy step.
   double observation_stamp_ = 0.0;  ///< Of the last successful step, for safety.max_input_age.
   std::optional<FaultReaction> fault_applied_;  ///< Reaction of the previous update, if any.
-  uint64_t updates_ = 0;         ///< Updates since activation.
+  uint64_t updates_ = 0;                        ///< Updates since activation.
   /// pal_statistics registry key of `~/introspection_data`, which publishes timing_,
-  /// update_timing_ and input_ages_ms_; the registry is deleted in the destructor, before those values.
+  /// update_timing_ and input_ages_ms_; the registry is deleted in the destructor, before those
+  /// values.
   std::string introspection_key_;
 };
 

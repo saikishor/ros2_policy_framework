@@ -27,8 +27,8 @@ namespace policy_framework_mjlab
 
 namespace
 {
-const std::array<std::string, 6> kComponents{{
-  "linear.x", "linear.y", "linear.z", "angular.x", "angular.y", "angular.z"}};
+const std::array<std::string, 6> kComponents{
+  {"linear.x", "linear.y", "linear.z", "angular.x", "angular.y", "angular.z"}};
 }  // namespace
 
 size_t TwistCommandTerm::configure_command(
@@ -36,30 +36,37 @@ size_t TwistCommandTerm::configure_command(
 {
   const auto names = policy_framework::get_parameter<std::vector<std::string>>(
     ctx, "components", {"linear.x", "linear.y", "angular.z"});
-  if (names.empty()) {
+  if (names.empty())
+  {
     throw std::runtime_error(ctx.name + ".components is empty");
   }
   components_.clear();
   min_.clear();
   max_.clear();
-  for (const auto & name : names) {
+  for (const auto & name : names)
+  {
     const auto it = std::find(kComponents.begin(), kComponents.end(), name);
-    if (it == kComponents.end()) {
+    if (it == kComponents.end())
+    {
       throw std::runtime_error(
-              ctx.name + ".components: unknown Twist component '" + name +
-              "' (linear.x/y/z, angular.x/y/z)");
+        ctx.name + ".components: unknown Twist component '" + name +
+        "' (linear.x/y/z, angular.x/y/z)");
     }
     components_.push_back(static_cast<size_t>(it - kComponents.begin()));
     const auto range =
       policy_framework::get_parameter<std::vector<double>>(ctx, "range." + name, {});
-    if (range.empty()) {
+    if (range.empty())
+    {
       // No range: an infinite one, so that write_command() always clamps.
       min_.push_back(-std::numeric_limits<double>::infinity());
       max_.push_back(std::numeric_limits<double>::infinity());
-    } else if (range.size() != 2 || !(range[0] <= range[1])) {
-      throw std::runtime_error(
-              ctx.name + ".range." + name + " must be [min, max] with min <= max");
-    } else {
+    }
+    else if (range.size() != 2 || !(range[0] <= range[1]))
+    {
+      throw std::runtime_error(ctx.name + ".range." + name + " must be [min, max] with min <= max");
+    }
+    else
+    {
       min_.push_back(range[0]);
       max_.push_back(range[1]);
     }
@@ -67,7 +74,8 @@ size_t TwistCommandTerm::configure_command(
 
   // A range of a component the term does not write is a typo that would leave the intended
   // component unbounded.
-  if (const auto param = policy_framework::unknown_parameter(ctx, "range", names)) {
+  if (const auto param = policy_framework::unknown_parameter(ctx, "range", names))
+  {
     throw std::runtime_error(*param + ": not among the components");
   }
   return components_.size();
@@ -76,9 +84,10 @@ size_t TwistCommandTerm::configure_command(
 void TwistCommandTerm::write_command(
   const geometry_msgs::msg::Twist & msg, const policy_framework::DataStore &, float * out)
 {
-  const std::array<double, 6> twist{{
-    msg.linear.x, msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y, msg.angular.z}};
-  for (size_t i = 0; i < components_.size(); ++i) {
+  const std::array<double, 6> twist{
+    {msg.linear.x, msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y, msg.angular.z}};
+  for (size_t i = 0; i < components_.size(); ++i)
+  {
     out[i] = static_cast<float>(std::clamp(twist[components_[i]], min_[i], max_[i]));
   }
 }

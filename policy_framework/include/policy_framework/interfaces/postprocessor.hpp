@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef POLICY_FRAMEWORK__INTERFACES__POSTPROCESSOR_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__POSTPROCESSOR_HPP_
 
@@ -48,7 +47,7 @@ public:
    *        InterfaceExecutor::write_initial()). Called for the default policy when the host starts,
    *        outside the control cycle.
    */
-  virtual void initial_commands(DataStore & commands) {(void)commands;}
+  virtual void initial_commands(DataStore & commands) { (void)commands; }
   /**
    * @brief Write the commands. Called from the control cycle.
    * @param stamp Stamp of the observation the outputs were computed from (oldest input, see

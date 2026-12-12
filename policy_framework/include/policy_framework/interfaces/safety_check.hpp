@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef POLICY_FRAMEWORK__INTERFACES__SAFETY_CHECK_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__SAFETY_CHECK_HPP_
 
@@ -87,7 +86,7 @@ public:
    *         check, known once configured: hosts refuse while configuring one that an executor
    *         does not support. Default: none.
    */
-  virtual std::vector<FaultReaction> possible_reactions() const {return {};}
+  virtual std::vector<FaultReaction> possible_reactions() const { return {}; }
 
   /// Forget filters, counters and a persisting failure, so that a new run does not inherit the
   /// previous one's: on host reactivation, on `~/reset_safety`, and when re-enabled by a policy.

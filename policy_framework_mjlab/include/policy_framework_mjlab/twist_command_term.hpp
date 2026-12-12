@@ -50,8 +50,8 @@ public:
 protected:
   /// @return Number of floats of the term: one per component.
   size_t configure_command(
-    const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model)
-  override;
+    const policy_framework::PluginContext & ctx,
+    const policy_framework::ModelInfo & model) override;
   void write_command(
     const geometry_msgs::msg::Twist & msg, const policy_framework::DataStore & state,
     float * out) override;

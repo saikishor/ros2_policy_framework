@@ -59,9 +59,9 @@ namespace policy_framework
  * A joint whose reference, measurement or gains are not received or not finite is left
  * unchanged. safe_values() is zero effort.
  *
- * write_initial(): the same law around the joint positions of its start with a zero velocity reference,
- * with the gains the policy wrote as initial commands, otherwise the parameters; a joint without
- * gains is left unchanged.
+ * write_initial(): the same law around the joint positions of its start with a zero velocity
+ * reference, with the gains the policy wrote as initial commands, otherwise the parameters; a joint
+ * without gains is left unchanged.
  */
 class PdEffortExecutor : public InterfaceExecutor
 {
@@ -69,14 +69,15 @@ public:
   /// @throws std::runtime_error without gains for a joint, on array size mismatch, or on a
   ///         negative or unknown-joint `effort_limits`/`fault_damping`.
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
-  const std::vector<std::string> & command_interfaces() const override {return interfaces_;}
+  const std::vector<std::string> & command_interfaces() const override { return interfaces_; }
   /// Joint positions and velocities: the PD feedback.
-  std::vector<std::string> state_entries() const override {return feedback_;}
-  void write(const DataStore & commands, const DataStore & state, std::vector<double> & values) override;
+  std::vector<std::string> state_entries() const override { return feedback_; }
+  void write(
+    const DataStore & commands, const DataStore & state, std::vector<double> & values) override;
   void write_initial(
     const DataStore & commands, const DataStore & state, std::vector<double> & values,
     bool start) override;
-  void safe_values(std::vector<double> & values) override {values.assign(values.size(), 0.0);}
+  void safe_values(std::vector<double> & values) override { values.assign(values.size(), 0.0); }
   /// @return true for NEUTRAL_COMMANDS, HOLD, SAFE and ERROR; for DAMP only when every joint
   ///         has a `fault_damping` above zero.
   bool supports_fault_reaction(FaultReaction reaction) const override;
@@ -89,9 +90,9 @@ private:
   {
     size_t ref_pos, q, dq;
     std::optional<size_t> ref_vel, kp_entry, kd_entry;
-    double kp = 0.0, kd = 0.0, limit = 0.0;  // limit <= 0: none
-    double fault_kd = 0.0;                   // the DAMP fault reaction
-    bool has_kp = false, has_kd = false;     // the parameters give this gain
+    double kp = 0.0, kd = 0.0, limit = 0.0;       // limit <= 0: none
+    double fault_kd = 0.0;                        // the DAMP fault reaction
+    bool has_kp = false, has_kd = false;          // the parameters give this gain
     std::optional<double> hold_q = std::nullopt;  // until write_initial() saw the position
   };
   /// Effort of @p joint towards (@p ref, @p ref_vel), NaN when something is missing.
@@ -121,8 +122,9 @@ class ReferenceInterfaceExecutor : public InterfaceExecutor
 {
 public:
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
-  const std::vector<std::string> & command_interfaces() const override {return interfaces_;}
-  void write(const DataStore & commands, const DataStore & state, std::vector<double> & values) override;
+  const std::vector<std::string> & command_interfaces() const override { return interfaces_; }
+  void write(
+    const DataStore & commands, const DataStore & state, std::vector<double> & values) override;
 
 private:
   std::vector<size_t> entries_;

@@ -52,8 +52,9 @@ TEST(ConcatPreprocessor, RegistersEntriesAndConcatenatesThem)
   DataStore state;
   policy_framework::ConcatPreprocessor pre;
   pre.configure(
-    make_context({{"p.input_tensor", "obs"},
-        {"p.input_entries", std::vector<std::string>{"a", "b", "c"}}}), model, state);
+    make_context(
+      {{"p.input_tensor", "obs"}, {"p.input_entries", std::vector<std::string>{"a", "b", "c"}}}),
+    model, state);
   EXPECT_EQ(state.size(), 3u);
 
   TensorMap in = model.inputs;
@@ -91,8 +92,8 @@ TEST(ConcatPreprocessor, RejectsSizeMismatch)
   policy_framework::ConcatPreprocessor pre;
   EXPECT_THROW(
     pre.configure(
-      make_context({{"p.input_tensor", "obs"},
-          {"p.input_entries", std::vector<std::string>{"a"}}}), make_model(), state),
+      make_context({{"p.input_tensor", "obs"}, {"p.input_entries", std::vector<std::string>{"a"}}}),
+      make_model(), state),
     std::runtime_error);
 }
 
@@ -102,8 +103,9 @@ TEST(SplitPostprocessor, WritesEachOutputValueToItsEntry)
   DataStore commands;
   policy_framework::SplitPostprocessor post;
   post.configure(
-    make_context({{"p.output_tensor", "actions"},
-        {"p.output_entries", std::vector<std::string>{"j1/position", "j2/position"}}}),
+    make_context(
+      {{"p.output_tensor", "actions"},
+       {"p.output_entries", std::vector<std::string>{"j1/position", "j2/position"}}}),
     model, commands);
   TensorMap out = model.outputs;
   out["actions"].data = {0.5F, -0.5F};

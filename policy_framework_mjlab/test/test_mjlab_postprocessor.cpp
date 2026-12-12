@@ -37,10 +37,8 @@ ModelInfo model()
 {
   ModelInfo m;
   m.metadata = {
-    {"joint_names", "a,passive,c"},
-    {"default_joint_pos", "0.1,0.2,0.3"},
-    {"action_scale", "2.0,3.0"},
-    {"joint_stiffness", "10.0,30.0"},
+    {"joint_names", "a,passive,c"}, {"default_joint_pos", "0.1,0.2,0.3"},
+    {"action_scale", "2.0,3.0"},    {"joint_stiffness", "10.0,30.0"},
     {"joint_damping", "1.0,3.0"},
   };
   m.outputs["actions"] = {{1, 2}, {0.0F, 0.0F}};
@@ -64,8 +62,7 @@ TEST(MjlabPostprocessor, ScalesAndOffsetsActionsOfActuatedJoints)
   MjlabPostprocessor post;
   post.configure(make_context({}), m, commands);
   EXPECT_EQ(
-    commands.names(),
-    (StringArray{"a/position", "a/velocity", "c/position", "c/velocity"}));
+    commands.names(), (StringArray{"a/position", "a/velocity", "c/position", "c/velocity"}));
 
   auto out = m.outputs;
   out["actions"].data = {1.0F, -1.0F};
@@ -109,7 +106,8 @@ TEST(MjlabPostprocessor, GainsCanBeWrittenAsCommandsForAControllerSidePdLaw)
   DataStore commands;
   MjlabPostprocessor post;
   post.configure(make_context({{"p.gains_as_commands", true}}), m, commands);
-  for (const auto * n : {"a/stiffness", "a/damping", "c/stiffness", "c/damping"}) {
+  for (const auto * n : {"a/stiffness", "a/damping", "c/stiffness", "c/damping"})
+  {
     EXPECT_TRUE(commands.find(n).has_value()) << n;
   }
   // Before the first step only the gains are known, for the executors to hold the robot.
@@ -144,10 +142,9 @@ TEST(MjlabPostprocessor, RejectsInvalidParameters)
   opts.parameter_overrides({{"p.excluded_joints", StringArray{"passive", "passive"}}});
   DataStore other;
   MjlabPostprocessor post2;
-  EXPECT_ANY_THROW(
-    post2.configure(
-      {std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_mjlab_post_dup", opts), "p"},
-      model(), other));
+  EXPECT_ANY_THROW(post2.configure(
+    {std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_mjlab_post_dup", opts), "p"}, model(),
+    other));
 }
 
 TEST(MjlabPostprocessor, VelocityReferenceCanBeDisabled)
@@ -179,8 +176,8 @@ TEST(MjlabPostprocessor, RejectsDefaultsNotMatchingTheJoints)
 
 TEST(MakeGainParameters, NamesPidGainsPerJoint)
 {
-  const auto params = policy_framework_mjlab::make_gain_parameters(
-    {"a", "c"}, {10.0, 30.0}, {1.0, 3.0});
+  const auto params =
+    policy_framework_mjlab::make_gain_parameters({"a", "c"}, {10.0, 30.0}, {1.0, 3.0});
   ASSERT_EQ(params.size(), 4u);
   EXPECT_EQ(params[0].get_name(), "gains.a.p");
   EXPECT_DOUBLE_EQ(params[0].as_double(), 10.0);
@@ -194,7 +191,8 @@ TEST(MakeGainParameters, NamesPidGainsPerJoint)
 TEST(MjlabPostprocessor, SendsPolicyGainsToTheControllerOnReset)
 {
   auto pid = std::make_shared<rclcpp::Node>("fake_pid");
-  for (const auto * n : {"gains.a.p", "gains.a.d", "gains.c.p", "gains.c.d"}) {
+  for (const auto * n : {"gains.a.p", "gains.a.d", "gains.c.p", "gains.c.d"})
+  {
     pid->declare_parameter<double>(n, 0.0);
   }
   DataStore commands;
@@ -206,7 +204,8 @@ TEST(MjlabPostprocessor, SendsPolicyGainsToTheControllerOnReset)
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(pid);
   exec.add_node(ctx.node->get_node_base_interface());
-  for (int i = 0; i < 300 && pid->get_parameter("gains.c.d").as_double() < 1.0; ++i) {
+  for (int i = 0; i < 300 && pid->get_parameter("gains.c.d").as_double() < 1.0; ++i)
+  {
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
@@ -217,15 +216,16 @@ TEST(MjlabPostprocessor, SendsPolicyGainsToTheControllerOnReset)
 TEST(MjlabPostprocessor, OnlyTheLatestActivatedPolicyGainsAreSent)
 {
   auto pid = std::make_shared<rclcpp::Node>("fake_pid_latest");
-  for (const auto * n : {"gains.a.p", "gains.a.d", "gains.c.p", "gains.c.d"}) {
+  for (const auto * n : {"gains.a.p", "gains.a.d", "gains.c.p", "gains.c.d"})
+  {
     pid->declare_parameter<double>(n, 0.0);
   }
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({
-    {"walk.excluded_joints", StringArray{"passive"}},
-    {"walk.gains_controller", "/fake_pid_latest"},
-    {"jump.excluded_joints", StringArray{"passive"}},
-    {"jump.gains_controller", "/fake_pid_latest"}});
+  opts.parameter_overrides(
+    {{"walk.excluded_joints", StringArray{"passive"}},
+     {"walk.gains_controller", "/fake_pid_latest"},
+     {"jump.excluded_joints", StringArray{"passive"}},
+     {"jump.gains_controller", "/fake_pid_latest"}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_latest_gains", opts);
   auto jump_model = model();
   jump_model.metadata["joint_stiffness"] = "99.0,99.0";
@@ -243,7 +243,8 @@ TEST(MjlabPostprocessor, OnlyTheLatestActivatedPolicyGainsAreSent)
   exec.add_node(pid);
   exec.add_node(node->get_node_base_interface());
   const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
-  while (std::chrono::steady_clock::now() < end) {
+  while (std::chrono::steady_clock::now() < end)
+  {
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
@@ -258,9 +259,10 @@ TEST(MjlabPostprocessor, UncommandedJointsKeepTheirActionButGetNoCommands)
   DataStore commands;
   MjlabPostprocessor post;
   post.configure(
-    make_context({{"p.uncommanded_joints", StringArray{"a"}}, {"p.gains_as_commands", true}}),
-    m, commands);
-  EXPECT_EQ(commands.names(), (StringArray{"c/position", "c/velocity", "c/stiffness", "c/damping"}));
+    make_context({{"p.uncommanded_joints", StringArray{"a"}}, {"p.gains_as_commands", true}}), m,
+    commands);
+  EXPECT_EQ(
+    commands.names(), (StringArray{"c/position", "c/velocity", "c/stiffness", "c/damping"}));
 
   auto out = m.outputs;
   out["actions"].data = {1.0F, -1.0F};
@@ -275,10 +277,12 @@ TEST(MjlabPostprocessor, UncommandedJointsMustBeNonExcludedJoints)
   DataStore commands;
   MjlabPostprocessor post;
   // 'passive' is excluded, 'typo' does not exist.
-  for (const auto & j : {"passive", "typo"}) {
+  for (const auto & j : {"passive", "typo"})
+  {
     EXPECT_THROW(
       post.configure(make_context({{"p.uncommanded_joints", StringArray{j}}}), model(), commands),
-      std::runtime_error) << j;
+      std::runtime_error)
+      << j;
   }
 }
 
@@ -288,7 +292,10 @@ TEST(MjlabPostprocessor, UncommandedJointsGetNoControllerGains)
   // that gains sent for it show up.
   auto pid = std::make_shared<rclcpp::Node>(
     "fake_pid_uncommanded", rclcpp::NodeOptions().allow_undeclared_parameters(true));
-  for (const auto * n : {"gains.c.p", "gains.c.d"}) {pid->declare_parameter<double>(n, 0.0);}
+  for (const auto * n : {"gains.c.p", "gains.c.d"})
+  {
+    pid->declare_parameter<double>(n, 0.0);
+  }
   DataStore commands;
   MjlabPostprocessor post;
   const auto ctx = make_context(
@@ -299,7 +306,8 @@ TEST(MjlabPostprocessor, UncommandedJointsGetNoControllerGains)
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(pid);
   exec.add_node(ctx.node->get_node_base_interface());
-  for (int i = 0; i < 300 && pid->get_parameter("gains.c.d").as_double() < 1.0; ++i) {
+  for (int i = 0; i < 300 && pid->get_parameter("gains.c.d").as_double() < 1.0; ++i)
+  {
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
@@ -337,9 +345,9 @@ TEST(MjlabPostprocessor, UncommandedJointsMayHaveNoAction)
     make_context({{"p.uncommanded_joints", StringArray{"u"}}, {"p.gains_as_commands", true}}), m,
     commands);
   EXPECT_EQ(
-    commands.names(),
-    (StringArray{"a/position", "a/velocity", "c/position", "c/velocity", "a/stiffness",
-      "a/damping", "c/stiffness", "c/damping"}));
+    commands.names(), (StringArray{
+                        "a/position", "a/velocity", "c/position", "c/velocity", "a/stiffness",
+                        "a/damping", "c/stiffness", "c/damping"}));
 
   auto out = m.outputs;
   out["actions"].data = {1.0F, -1.0F};

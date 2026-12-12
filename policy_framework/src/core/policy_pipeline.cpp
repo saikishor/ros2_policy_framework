@@ -14,39 +14,44 @@
 
 #include "policy_framework/core/policy_pipeline.hpp"
 
+#include <fmt/ranges.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
-#include <fmt/ranges.h>
 
 namespace policy_framework
 {
 
 void PolicyPipeline::add_policy(Policy policy)
 {
-  if (!policy.preprocessor || !policy.inference || !policy.postprocessor) {
+  if (!policy.preprocessor || !policy.inference || !policy.postprocessor)
+  {
     throw std::invalid_argument(fmt::format("Policy '{}' is missing a stage", policy.name));
   }
-  for (const auto & e : entries_) {
-    if (e.policy.name == policy.name) {
+  for (const auto & e : entries_)
+  {
+    if (e.policy.name == policy.name)
+    {
       throw std::invalid_argument(fmt::format("Duplicate policy name '{}'", policy.name));
     }
   }
-  if (entries_.empty() && policy.max_steps > 0) {
+  if (entries_.empty() && policy.max_steps > 0)
+  {
     // Its return would be to itself: a reactivation every max_steps steps.
     throw std::invalid_argument(
-            fmt::format(
-              "Policy '{}' is the default one (the first): it has nothing to return to after "
-              "max_steps, set it to 0", policy.name));
+      fmt::format(
+        "Policy '{}' is the default one (the first): it has nothing to return to after "
+        "max_steps, set it to 0",
+        policy.name));
   }
-  if (entries_.empty() && !policy.interruptible) {
+  if (entries_.empty() && !policy.interruptible)
+  {
     // No switch could ever leave it: the other policies would be unreachable.
     throw std::invalid_argument(
-            fmt::format(
-              "Policy '{}' is the default one (the first): it must be interruptible",
-              policy.name));
+      fmt::format(
+        "Policy '{}' is the default one (the first): it must be interruptible", policy.name));
   }
   Entry entry;
   entry.inputs = policy.inference->model().inputs;
@@ -57,41 +62,50 @@ void PolicyPipeline::add_policy(Policy policy)
 
 bool PolicyPipeline::request_switch(const std::string & name, std::string & message)
 {
-  if (const char * reason = held_.load()) {
+  if (const char * reason = held_.load())
+  {
     message = fmt::format("Not switching: {}", reason);
     return false;
   }
   const auto it = std::find_if(
-    entries_.begin(), entries_.end(), [&](const Entry & e) {return e.policy.name == name;});
-  if (it == entries_.end()) {
-    message = fmt::format(
-      "Unknown policy '{}'. Available: {}", name, fmt::join(policy_names(), " "));
+    entries_.begin(), entries_.end(), [&](const Entry & e) { return e.policy.name == name; });
+  if (it == entries_.end())
+  {
+    message =
+      fmt::format("Unknown policy '{}'. Available: {}", name, fmt::join(policy_names(), " "));
     return false;
   }
   // First one wins, like the max_steps return in step(): a pending switch (a request already
   // answered, or that return) is never overwritten, so every accepted request runs. Checked
   // before "already active": the active policy is not the one that runs next then.
-  const auto refuse_pending = [&](int pending) {
-      message = fmt::format(
-        "A switch to policy '{}' is already pending, retry once it is applied",
-        entries_[static_cast<size_t>(pending)].policy.name);
-      return false;
-    };
-  if (const int pending = requested_.load(); pending >= 0) {return refuse_pending(pending);}
+  const auto refuse_pending = [&](int pending)
+  {
+    message = fmt::format(
+      "A switch to policy '{}' is already pending, retry once it is applied",
+      entries_[static_cast<size_t>(pending)].policy.name);
+    return false;
+  };
+  if (const int pending = requested_.load(); pending >= 0)
+  {
+    return refuse_pending(pending);
+  }
   // The policy that runs next: the default one once a pending restart() applies.
   const auto & active = entries_[restart_requested_.load() ? 0 : active_.load()].policy;
   // Already running: nothing to do, and activating it again would reset its state (history).
-  if (&active == &it->policy) {
+  if (&active == &it->policy)
+  {
     message = fmt::format("Policy '{}' is already active", name);
     return true;
   }
-  if (!active.interruptible) {
+  if (!active.interruptible)
+  {
     message = fmt::format("Active policy '{}' is not interruptible", active.name);
     return false;
   }
   // Again atomically: another request may have been stored since the check above.
   int pending = -1;
-  if (!requested_.compare_exchange_strong(pending, static_cast<int>(it - entries_.begin()))) {
+  if (!requested_.compare_exchange_strong(pending, static_cast<int>(it - entries_.begin())))
+  {
     return refuse_pending(pending);
   }
   message = fmt::format("Switching to policy '{}'", name);
@@ -100,37 +114,53 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
 
 PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore & commands)
 {
-  if (entries_.empty()) {
+  if (entries_.empty())
+  {
     error_ = "no policy loaded";
     return Status::ERROR;
   }
   const bool restart_applied = restart_requested_.exchange(false);
-  if (restart_applied) {
-    for (auto & entry : entries_) {entry.needs_clear = true;}
+  if (restart_applied)
+  {
+    for (auto & entry : entries_)
+    {
+      entry.needs_clear = true;
+    }
     return_to_ = 0;
     active_.store(0);
     needs_activate_ = true;
   }
-  if (const int req = requested_.exchange(-1); req >= 0) {
+  if (const int req = requested_.exchange(-1); req >= 0)
+  {
     // A policy with max_steps is a temporary excursion: remember the one it interrupted, unless
     // that one was itself an excursion (motion to motion keeps the original target).
     const size_t previous = active_.load();
-    if (entries_[previous].policy.max_steps <= 0 && !restart_applied) {
+    if (entries_[previous].policy.max_steps <= 0 && !restart_applied)
+    {
       return_to_ = previous;
     }
     active_.store(static_cast<size_t>(req));
     needs_activate_ = true;
   }
   auto & e = entries_[active_.load()];
-  for (auto & other : entries_) {
-    if (&other != &e) {other.policy.preprocessor->observe(state, other.outputs);}
+  for (auto & other : entries_)
+  {
+    if (&other != &e)
+    {
+      other.policy.preprocessor->observe(state, other.outputs);
+    }
   }
-  if (e.needs_clear) {
-    for (auto & [name, t] : e.outputs) {std::fill(t.data.begin(), t.data.end(), 0.0F);}
+  if (e.needs_clear)
+  {
+    for (auto & [name, t] : e.outputs)
+    {
+      std::fill(t.data.begin(), t.data.end(), 0.0F);
+    }
     e.policy.preprocessor->clear();
     e.needs_clear = false;
   }
-  if (needs_activate_) {
+  if (needs_activate_)
+  {
     e.policy.preprocessor->activate();
     e.policy.postprocessor->activate();
     steps_ = 0;
@@ -139,18 +169,20 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
 
   stage_times_ = StageTimes();
   using Clock = std::chrono::steady_clock;
-  const auto us_since = [](Clock::time_point t) {
-      return std::chrono::duration<double, std::micro>(Clock::now() - t).count();
-    };
+  const auto us_since = [](Clock::time_point t)
+  { return std::chrono::duration<double, std::micro>(Clock::now() - t).count(); };
   auto start = Clock::now();
   const bool ready = e.policy.preprocessor->compute(state, e.outputs, e.inputs);
   stage_times_.preprocessor_us = us_since(start);
-  if (!ready) {
+  if (!ready)
+  {
     return Status::WAITING_FOR_DATA;
   }
   observation_stamp_ = 0.0;
-  for (const auto & s : e.policy.preprocessor->input_stamps()) {
-    if (!s.from_previous_outputs && !s.user_command && s.stamp > 0.0 &&
+  for (const auto & s : e.policy.preprocessor->input_stamps())
+  {
+    if (
+      !s.from_previous_outputs && !s.user_command && s.stamp > 0.0 &&
       (observation_stamp_ <= 0.0 || s.stamp < observation_stamp_))
     {
       observation_stamp_ = s.stamp;
@@ -159,14 +191,18 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
   start = Clock::now();
   const bool ran = e.policy.inference->run(e.inputs, e.outputs);
   stage_times_.inference_us = us_since(start);
-  if (!ran) {
+  if (!ran)
+  {
     error_ = fmt::format("policy '{}': inference failed", e.policy.name);
     return Status::ERROR;
   }
   // A diverged model must not command the robot: NaN would go through every comparison below.
-  for (const auto & [name, t] : e.outputs) {
-    for (const float v : t.data) {
-      if (!std::isfinite(v)) {
+  for (const auto & [name, t] : e.outputs)
+  {
+    for (const float v : t.data)
+    {
+      if (!std::isfinite(v))
+      {
         // ponytail: formats (allocates) on the failure path only, which ends the control.
         error_ = fmt::format("policy '{}': model output '{}' is not finite", e.policy.name, name);
         return Status::ERROR;
@@ -176,13 +212,15 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
   start = Clock::now();
   const bool written = e.policy.postprocessor->compute(e.outputs, observation_stamp_, commands);
   stage_times_.postprocessor_us = us_since(start);
-  if (!written) {
+  if (!written)
+  {
     error_ = fmt::format("policy '{}': postprocessor failed", e.policy.name);
     return Status::ERROR;
   }
 
   ++steps_;
-  if (e.policy.max_steps > 0 && steps_ >= e.policy.max_steps) {
+  if (e.policy.max_steps > 0 && steps_ >= e.policy.max_steps)
+  {
     // Bypasses request_switch() on purpose: the interruptible check must not block the return.
     // Only when nothing is pending: a switch accepted (and answered) during this step wins.
     int none = -1;
@@ -194,7 +232,10 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
 std::vector<std::string> PolicyPipeline::policy_names() const
 {
   std::vector<std::string> names;
-  for (const auto & e : entries_) {names.push_back(e.policy.name);}
+  for (const auto & e : entries_)
+  {
+    names.push_back(e.policy.name);
+  }
   return names;
 }
 

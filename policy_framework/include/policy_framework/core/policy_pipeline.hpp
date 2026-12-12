@@ -106,12 +106,15 @@ public:
    *        an accepted switch. Thread-safe and real-time safe.
    * @param reason Static string (e.g. a literal): only its address is kept.
    */
-  void hold(const char * reason) {held_.store(reason);}
+  void hold(const char * reason) { held_.store(reason); }
 
   /// Postprocessor::initial_commands() of the default (first) policy. Not for the control cycle.
   void write_initial_commands(DataStore & commands)
   {
-    if (!entries_.empty()) {entries_.front().policy.postprocessor->initial_commands(commands);}
+    if (!entries_.empty())
+    {
+      entries_.front().policy.postprocessor->initial_commands(commands);
+    }
   }
 
   /**
@@ -125,10 +128,10 @@ public:
   /**
    * @return Stamp of the observation of the last successful step: the oldest known input
    *         stamp of the active preprocessor, excluding inputs fed back from previous outputs
-   *         and user commands (0 when unknown). The commands of that step carry this stamp. Read it from the
-   *         thread calling step().
+   *         and user commands (0 when unknown). The commands of that step carry this stamp. Read it
+   * from the thread calling step().
    */
-  double observation_stamp() const {return observation_stamp_;}
+  double observation_stamp() const { return observation_stamp_; }
   /// Durations of the stages of the last step, in microseconds. A stage that did not run in
   /// that step (e.g. inference and postprocessor while waiting for data) measures 0.
   struct StageTimes
@@ -138,11 +141,11 @@ public:
     double postprocessor_us = 0.0;
   };
   /// @return Stage durations of the last step. Read from the thread calling step().
-  const StageTimes & stage_times() const {return stage_times_;}
+  const StageTimes & stage_times() const { return stage_times_; }
 
   /// @return Why the last step returned Status::ERROR (empty before any error). Read from the
   ///         thread calling step().
-  const std::string & error() const {return error_;}
+  const std::string & error() const { return error_; }
 
   /// @return Input stamps of the active policy's last step. Read from the thread calling step().
   const InputStamps & input_stamps() const
@@ -159,9 +162,9 @@ public:
   }
 
   /// @return Index of the active policy, in the order they were added. Thread-safe.
-  size_t active_index() const {return active_.load();}
+  size_t active_index() const { return active_.load(); }
   /// @return Name of the active policy. Thread-safe.
-  const std::string & active_policy() const {return entries_.at(active_.load()).policy.name;}
+  const std::string & active_policy() const { return entries_.at(active_.load()).policy.name; }
   /// @return All policies, in the order they were added.
   std::vector<std::string> policy_names() const;
 

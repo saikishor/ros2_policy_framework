@@ -90,16 +90,20 @@ protected:
   void spin_for(std::chrono::milliseconds d)
   {
     const auto end = std::chrono::steady_clock::now() + d;
-    while (std::chrono::steady_clock::now() < end) {
+    while (std::chrono::steady_clock::now() < end)
+    {
       exec.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   }
 
-  double command(const std::string & n) {return runner.commands().get(runner.commands().index(n));}
+  double command(const std::string & n)
+  {
+    return runner.commands().get(runner.commands().index(n));
+  }
 
   /// Call the runner's service `/runner/<name>` with @p req, as an operator would.
-  template<typename Srv>
+  template <typename Srv>
   typename Srv::Response::SharedPtr call(
     const std::string & name,
     typename Srv::Request::SharedPtr req = std::make_shared<typename Srv::Request>())
@@ -107,7 +111,8 @@ protected:
     auto client = helper->create_client<Srv>("/runner/" + name);
     EXPECT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
     auto future = client->async_send_request(req);
-    EXPECT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
+    EXPECT_EQ(
+      exec.spin_until_future_complete(future, std::chrono::seconds(2)),
       rclcpp::FutureReturnCode::SUCCESS);
     return future.get();
   }
@@ -142,7 +147,10 @@ TEST_F(PolicyRunnerTest, RunsPolicyFedByTopicSourceAndSwitchesViaService)
   sensor_msgs::msg::JointState js;
   js.name = {"j1", "j2", "j3"};
   js.position = {1.0, 2.0, 3.0};
-  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {spin_for(std::chrono::milliseconds(10));}
+  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+  {
+    spin_for(std::chrono::milliseconds(10));
+  }
   pub->publish(js);
   spin_for(std::chrono::milliseconds(100));
 
@@ -194,8 +202,7 @@ TEST_F(PolicyRunnerTest, ListsTheLoadedPolicies)
   EXPECT_FALSE(policies[1].interruptible);
 }
 
-class ActivePoliciesTest : public PolicyRunnerTest,
-  public ::testing::WithParamInterface<bool>
+class ActivePoliciesTest : public PolicyRunnerTest, public ::testing::WithParamInterface<bool>
 {
 protected:
   // Subscribes like a late joiner would: the topic is latched.
@@ -203,15 +210,20 @@ protected:
   {
     sub = helper->create_subscription<policy_framework_msgs::msg::ActivePolicies>(
       "/runner/active_policies", rclcpp::QoS(1).transient_local(),
-      [this](policy_framework_msgs::msg::ActivePolicies::ConstSharedPtr m) {
-        received.push_back(m->policies);
-      });
+      [this](policy_framework_msgs::msg::ActivePolicies::ConstSharedPtr m)
+      { received.push_back(m->policies); });
   }
   /// Spin until a message arrives; @return its policies (empty when none arrived).
   StringArray next()
   {
-    for (int i = 0; i < 200 && received.empty(); ++i) {spin_for(std::chrono::milliseconds(5));}
-    if (received.empty()) {return {};}
+    for (int i = 0; i < 200 && received.empty(); ++i)
+    {
+      spin_for(std::chrono::milliseconds(5));
+    }
+    if (received.empty())
+    {
+      return {};
+    }
     auto front = received.front();
     received.erase(received.begin());
     return front;
@@ -226,7 +238,7 @@ TEST_P(ActivePoliciesTest, PublishesTheActivePolicyWhenItChanges)
   step_in_other_thread = GetParam();
   configure(runner_params(GetParam() ? "/runner_js_active_thread" : "/runner_js_active"));
   runner.restart();  // as the host does when activated
-  runner.step();  // waiting for data, but the policy is active
+  runner.step();     // waiting for data, but the policy is active
   subscribe();
   EXPECT_EQ(next(), StringArray{"walk"});
 
@@ -256,8 +268,12 @@ TEST_F(PolicyRunnerTest, StateEntriesOfAConstantSourceAreNotClaimed)
 {
   // j3 does not exist on this robot: the policy sees it fixed, the controller claims nothing.
   auto params = runner_params("/runner_js_constant");
-  for (auto & p : params) {
-    if (p.get_name() == "sources") {p = {"sources", StringArray{"js", "fixed"}};}
+  for (auto & p : params)
+  {
+    if (p.get_name() == "sources")
+    {
+      p = {"sources", StringArray{"js", "fixed"}};
+    }
   }
   params.push_back({"js.joints", StringArray{"j1", "j2"}});
   params.push_back({"fixed.type", "policy_framework/ConstantSource"});
@@ -286,8 +302,14 @@ std::vector<rclcpp::Parameter> safety_params(
   };
   params.insert(params.end(), more.begin(), more.end());
   // Empty: the check keeps the default reaction.
-  if (!hot_reaction.empty()) {params.push_back({"hot.on_fault", hot_reaction});}
-  if (!error_reaction.empty()) {params.push_back({"errors.on_fault", error_reaction});}
+  if (!hot_reaction.empty())
+  {
+    params.push_back({"hot.on_fault", hot_reaction});
+  }
+  if (!error_reaction.empty())
+  {
+    params.push_back({"errors.on_fault", error_reaction});
+  }
   return params;
 }
 
@@ -400,19 +422,20 @@ TEST_F(RunnerSafetyTest, AResetLiftsPersistingNeutralCommandsWithoutRestartingTh
 TEST_F(RunnerSafetyTest, RejectsPersistWithLog)
 {
   // Persisting a fault that is only logged would report it long after its cause is gone.
-  const auto params = [this](const std::string & ns, bool persist) {
-      auto p = runner_params(ns);
-      const std::vector<rclcpp::Parameter> more = {
-        {"safety_checks", StringArray{"encoders"}},
-        {"encoders.type", "policy_framework/EncoderMismatchCheck"},
-        {"encoders.joints", StringArray{"j1"}},
-        {"encoders.tolerance", 0.1},
-        {"encoders.persist", persist},
-        {"encoders.on_fault", "log"},
-      };
-      p.insert(p.end(), more.begin(), more.end());
-      return p;
+  const auto params = [this](const std::string & ns, bool persist)
+  {
+    auto p = runner_params(ns);
+    const std::vector<rclcpp::Parameter> more = {
+      {"safety_checks", StringArray{"encoders"}},
+      {"encoders.type", "policy_framework/EncoderMismatchCheck"},
+      {"encoders.joints", StringArray{"j1"}},
+      {"encoders.tolerance", 0.1},
+      {"encoders.persist", persist},
+      {"encoders.on_fault", "log"},
     };
+    p.insert(p.end(), more.begin(), more.end());
+    return p;
+  };
   EXPECT_ANY_THROW(configure(params("/runner_persist_log", true)));
   EXPECT_NO_THROW(configure(params("/runner_no_persist_log", false)));
 }
@@ -445,7 +468,7 @@ TEST_F(RunnerSafetyTest, LoadsAStateValueCheckWatchingActuatorModesAndTheHardwar
 TEST_F(RunnerSafetyTest, ARestartDropsAPendingResetRequest)
 {
   configure(safety_params("/runner_reset_restart", "damp", "error"));
-  request_reset();  // e.g. while the host is inactive
+  request_reset();   // e.g. while the host is inactive
   runner.restart();  // its activation already starts afresh
   EXPECT_FALSE(runner.apply_safety_reset());
 }
@@ -454,11 +477,13 @@ TEST_F(RunnerSafetyTest, LoadsTheSafetyChecksAndRegistersWhatTheyRead)
 {
   configure(safety_params("/runner_safety_load", "neutral_commands", "error"));
   const auto missing = runner.unprovided_state();
-  for (const auto * n : {"j1/temperature", "j1/error_code", "j2/error_code"}) {
+  for (const auto * n : {"j1/temperature", "j1/error_code", "j2/error_code"})
+  {
     EXPECT_NE(std::find(missing.begin(), missing.end(), n), missing.end()) << n;
   }
   const auto reactions = runner.fault_reactions();
-  for (const auto r : {FaultReaction::NEUTRAL_COMMANDS, FaultReaction::ERROR}) {
+  for (const auto r : {FaultReaction::NEUTRAL_COMMANDS, FaultReaction::ERROR})
+  {
     EXPECT_NE(std::find(reactions.begin(), reactions.end(), r), reactions.end());
   }
 }
@@ -502,8 +527,9 @@ TEST_F(RunnerSafetyTest, RejectsLogWhereThePolicyWouldActOnBadData)
 {
   // A failed step or a stale input: logging alone would keep commanding from bad data.
   for (const auto & [name, value] : std::vector<std::pair<std::string, std::string>>{
-      {"on_policy_failure", "log"}, {"js.max_age_on_fault", "log"},
-      {"safety.input_age_on_fault", "log"}})
+         {"on_policy_failure", "log"},
+         {"js.max_age_on_fault", "log"},
+         {"safety.input_age_on_fault", "log"}})
   {
     auto params = runner_params("/runner_safety_log_refused");
     params.push_back({"js.max_age", 0.2});
@@ -616,7 +642,8 @@ TEST(PolicyRunnerInputAges, ListsEveryInputOlderThanItsMaxAgeAndFindsTheMostSeve
   EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.6, stale), 1U);  // b is more severe
   EXPECT_EQ(stale, (std::vector<size_t>{0, 1}));
   const auto reason = PolicyRunner::stale_inputs_reason(stamps, stale, "walk", 10.6);
-  for (const auto * text : {"'a'", "'b'", "walk", "max_age"}) {
+  for (const auto * text : {"'a'", "'b'", "walk", "max_age"})
+  {
     EXPECT_NE(reason.find(text), std::string::npos) << text << " in " << reason;
   }
 }
@@ -628,7 +655,7 @@ TEST(PolicyRunnerInputAges, FindsTheMostSevereInputOlderThanItsMaxAge)
   const policy_framework::InputStamps stamps = {
     {"a", 9.0, false, false, 9.0, 0.5, FaultReaction::HOLD},
     {"b", 9.9, false, false, 9.9, 0.5, FaultReaction::SAFE},
-    {"never", 0.0, false, false, 0.0, 0.1, FaultReaction::ERROR},  // nothing received yet
+    {"never", 0.0, false, false, 0.0, 0.1, FaultReaction::ERROR},      // nothing received yet
     {"unlimited", 1.0, false, false, 1.0, 0.0, FaultReaction::ERROR},  // no max_age
   };
   std::vector<size_t> stale;
@@ -697,7 +724,8 @@ TEST_F(RunnerSafetyTest, FaultsWhenASourceStopsReceivingForLongerThanItsMaxAge)
   sensor_msgs::msg::JointState js;
   js.name = {"j1", "j2", "j3"};
   js.position = {1.0, 2.0, 3.0};
-  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {
+  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+  {
     spin_for(std::chrono::milliseconds(10));
   }
   pub->publish(js);
@@ -716,13 +744,14 @@ protected:
   {
     sub = helper->create_subscription<SafetyStatusArray>(
       "/runner/safety_status", rclcpp::QoS(1).transient_local(),
-      [this](SafetyStatusArray::ConstSharedPtr m) {received.push_back(*m);});
+      [this](SafetyStatusArray::ConstSharedPtr m) { received.push_back(*m); });
   }
   // Several cycles, as a host runs them: a change held back while the previous message was
   // still being published goes out on a later one.
   void update(double observation_stamp, double now)
   {
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 5; ++i)
+    {
       runner.update_safety(observation_stamp, now);
       spin_for(std::chrono::milliseconds(20));
     }
@@ -737,8 +766,14 @@ protected:
   std::vector<std::pair<std::string, std::string>> last()
   {
     std::vector<std::pair<std::string, std::string>> out;
-    if (received.empty()) {return out;}
-    for (const auto & s : back().statuses) {out.emplace_back(s.name, s.reaction);}
+    if (received.empty())
+    {
+      return out;
+    }
+    for (const auto & s : back().statuses)
+    {
+      out.emplace_back(s.name, s.reaction);
+    }
     return out;
   }
   using Statuses = std::vector<std::pair<std::string, std::string>>;
@@ -832,7 +867,7 @@ public:
     previous_ = rcutils_logging_get_output_handler();
     rcutils_logging_set_output_handler(&LogCapture::handler);
   }
-  ~LogCapture() {rcutils_logging_set_output_handler(previous_);}
+  ~LogCapture() { rcutils_logging_set_output_handler(previous_); }
   static std::vector<std::pair<int, std::string>> & lines()
   {
     static std::vector<std::pair<int, std::string>> l;
@@ -842,9 +877,8 @@ public:
   size_t count(int severity, const std::string & text) const
   {
     return static_cast<size_t>(std::count_if(
-      lines().begin(), lines().end(), [&](const auto & l) {
-        return l.first == severity && l.second.find(text) != std::string::npos;
-      }));
+      lines().begin(), lines().end(), [&](const auto & l)
+      { return l.first == severity && l.second.find(text) != std::string::npos; }));
   }
 
 private:
@@ -946,7 +980,8 @@ TEST_F(SafetyStatusTest, PublishesOnChangesOnlyAlsoWhenTheReasonTextChanges)
   ASSERT_FALSE(received.empty());  // the initial state
   const auto before = received.size();
   // The input gets older every cycle: the reason changes, the fault does not.
-  for (int i = 0; i < 20; ++i) {
+  for (int i = 0; i < 20; ++i)
+  {
     runner.update_safety(9.7 - 0.01 * i, 10.0);
     spin_for(std::chrono::milliseconds(10));
   }
@@ -979,7 +1014,10 @@ protected:
     params.insert(params.end(), extra.begin(), extra.end());
     configure(params);
     runner.restart();  // as the host does when activated
-    for (const auto * n : {"j1/position", "j2/position", "j3/position"}) {set(n, 0.0);}
+    for (const auto * n : {"j1/position", "j2/position", "j3/position"})
+    {
+      set(n, 0.0);
+    }
   }
   void step_into(const std::string & policy)
   {
@@ -993,9 +1031,13 @@ protected:
 TEST_F(PerPolicySafetyTest, ACheckDisabledByTheActivePolicyIsSkipped)
 {
   configure_with(
-    {{"safety_checks", StringArray{"hot"}}, {"hot.type", "policy_framework/StateBoundsCheck"},
-      {"hot.prefixes", StringArray{"j1"}}, {"hot.interfaces", StringArray{"temperature"}},
-      {"hot.temperature.max", 80.0}, {"hot.on_fault", "neutral_commands"}}, {"hot"});
+    {{"safety_checks", StringArray{"hot"}},
+     {"hot.type", "policy_framework/StateBoundsCheck"},
+     {"hot.prefixes", StringArray{"j1"}},
+     {"hot.interfaces", StringArray{"temperature"}},
+     {"hot.temperature.max", 80.0},
+     {"hot.on_fault", "neutral_commands"}},
+    {"hot"});
   set("j1/temperature", 85.0);
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::NEUTRAL_COMMANDS);  // walk
   step_into("jump");
@@ -1009,9 +1051,13 @@ TEST_F(PerPolicySafetyTest, AReenabledCheckStartsAfresh)
 {
   // Without a reset, the JumpCheck would compare with its value from before the jump.
   configure_with(
-    {{"safety_checks", StringArray{"glitch"}}, {"glitch.type", "policy_framework/JumpCheck"},
-      {"glitch.prefixes", StringArray{"j1"}}, {"glitch.interfaces", StringArray{"position"}},
-      {"glitch.position.max_delta", 0.5}, {"glitch.on_fault", "hold"}}, {"glitch"});
+    {{"safety_checks", StringArray{"glitch"}},
+     {"glitch.type", "policy_framework/JumpCheck"},
+     {"glitch.prefixes", StringArray{"j1"}},
+     {"glitch.interfaces", StringArray{"position"}},
+     {"glitch.position.max_delta", 0.5},
+     {"glitch.on_fault", "hold"}},
+    {"glitch"});
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());  // walk, j1 at 0
   step_into("jump");
   set("j1/position", 3.0);
@@ -1025,8 +1071,7 @@ TEST_F(PerPolicySafetyTest, AReenabledCheckStartsAfresh)
 TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultRefusesASwitch)
 {
   configure_with(
-    {{"safety.max_tilt", 0.5}, {"safety.imu", "imu"}, {"safety.tilt_on_fault", "hold"}},
-    {"tilt"});
+    {{"safety.max_tilt", 0.5}, {"safety.imu", "imu"}, {"safety.tilt_on_fault", "hold"}}, {"tilt"});
   step_into("jump");
   upside_down();
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
@@ -1045,11 +1090,13 @@ TEST_F(PerPolicySafetyTest, RejectsAnUnknownCheckName)
 
 TEST_F(PerPolicySafetyTest, RejectsAPluginCheckNamedLikeAMonitorCheck)
 {
-  EXPECT_ANY_THROW(
-    configure_with(
-      {{"safety_checks", StringArray{"tilt"}}, {"tilt.type", "policy_framework/JumpCheck"},
-        {"tilt.prefixes", StringArray{"j1"}}, {"tilt.interfaces", StringArray{"position"}},
-        {"tilt.position.max_delta", 0.5}}, {}));
+  EXPECT_ANY_THROW(configure_with(
+    {{"safety_checks", StringArray{"tilt"}},
+     {"tilt.type", "policy_framework/JumpCheck"},
+     {"tilt.prefixes", StringArray{"j1"}},
+     {"tilt.interfaces", StringArray{"position"}},
+     {"tilt.position.max_delta", 0.5}},
+    {}));
 }
 
 TEST_F(RunnerSafetyTest, AMockSafetyCheckInjectsAFaultOnRequest)
@@ -1065,9 +1112,10 @@ TEST_F(RunnerSafetyTest, AMockSafetyCheckInjectsAFaultOnRequest)
   EXPECT_NE(std::find(reactions.begin(), reactions.end(), FaultReaction::DAMP), reactions.end());
   EXPECT_FALSE(runner.update_safety(0.0, 1.0).has_value());
 
-  auto pub = helper->create_publisher<policy_framework_msgs::msg::MockFault>(
-    "/runner_mock_fault", 10);
-  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {
+  auto pub =
+    helper->create_publisher<policy_framework_msgs::msg::MockFault>("/runner_mock_fault", 10);
+  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+  {
     spin_for(std::chrono::milliseconds(10));
   }
   policy_framework_msgs::msg::MockFault msg;
@@ -1084,12 +1132,13 @@ TEST_F(RunnerSafetyTest, AMockSafetyCheckInjectsAFaultOnRequest)
 TEST_F(RunnerSafetyTest, ASourceWithoutMaxAgeIsNotChecked)
 {
   configure(runner_params("/runner_safety_no_max_age"));
-  auto pub = helper->create_publisher<sensor_msgs::msg::JointState>(
-    "/runner_safety_no_max_age", 10);
+  auto pub =
+    helper->create_publisher<sensor_msgs::msg::JointState>("/runner_safety_no_max_age", 10);
   sensor_msgs::msg::JointState js;
   js.name = {"j1"};
   js.position = {1.0};
-  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {
+  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+  {
     spin_for(std::chrono::milliseconds(10));
   }
   pub->publish(js);
@@ -1168,7 +1217,10 @@ TEST_F(PolicyRunnerTest, BuildsTheKinematicsWithMimicJointsFollowingTheirJoint)
   std::sort(names.begin(), names.end());
   EXPECT_EQ(names, (StringArray{"j1", "j2"}));
   // The mimic joint follows j1: no state entry of its own.
-  for (const auto & n : runner.state().names()) {EXPECT_EQ(n.rfind("jm/", 0), std::string::npos);}
+  for (const auto & n : runner.state().names())
+  {
+    EXPECT_EQ(n.rfind("jm/", 0), std::string::npos);
+  }
 }
 
 TEST_F(PolicyRunnerTest, UpdatesTheKinematicsOnceEveryJointWasReceived)
@@ -1185,7 +1237,8 @@ TEST_F(PolicyRunnerTest, UpdatesTheKinematicsOnceEveryJointWasReceived)
   const auto imu = kin->frame("imu_link");
 
   auto & state = runner.state();
-  for (const auto * j : {"j1/position", "j2/position", "j1/velocity"}) {
+  for (const auto * j : {"j1/position", "j2/position", "j1/velocity"})
+  {
     state.set(state.index(j), 0.0, 2.0);
   }
   runner.update_kinematics();
@@ -1225,7 +1278,10 @@ TEST_F(PolicyRunnerTest, PolicyKinematicsFollowsTheStateOfItsStepInAnotherThread
 
   // The snapshot handed to the step: every joint at zero.
   auto & state = runner.state();
-  for (const auto & n : state.names()) {state.set(state.index(n), 0.0, 1.0);}
+  for (const auto & n : state.names())
+  {
+    state.set(state.index(n), 0.0, 1.0);
+  }
   auto snapshot = state;
   auto commands = runner.commands();
   // Meanwhile the control loop moves on: j1 turned by 90 degrees.
@@ -1236,7 +1292,7 @@ TEST_F(PolicyRunnerTest, PolicyKinematicsFollowsTheStateOfItsStepInAnotherThread
   ASSERT_EQ(runner.step(snapshot, commands), policy_framework::PolicyPipeline::Status::OK);
   EXPECT_NEAR(policy->transform(imu).translation().x(), 1.0, 1e-9);  // the snapshot
   EXPECT_DOUBLE_EQ(policy->stamp(), 1.0);
-  EXPECT_NEAR(host->transform(imu).translation().x(), 0.0, 1e-9);    // the latest state
+  EXPECT_NEAR(host->transform(imu).translation().x(), 0.0, 1e-9);  // the latest state
   EXPECT_NEAR(host->transform(imu).translation().y(), 1.0, 1e-9);
 }
 

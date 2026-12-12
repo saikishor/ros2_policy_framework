@@ -14,6 +14,8 @@
 
 #include "policy_framework/hosts/policy_runner.hpp"
 
+#include <fmt/format.h>
+#include <fmt/ranges.h>
 #include <algorithm>
 #include <chrono>
 #include <exception>
@@ -21,8 +23,6 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fmt/format.h>
-#include <fmt/ranges.h>
 
 #include "policy_framework/core/latest_message.hpp"
 #include "policy_framework/kinematics_parameters.hpp"
@@ -33,10 +33,11 @@ namespace policy_framework
 namespace
 {
 
-template<typename T>
+template <typename T>
 std::unique_ptr<pluginlib::ClassLoader<T>> make_loader(const std::string & base)
 {
-  return std::make_unique<pluginlib::ClassLoader<T>>("policy_framework", "policy_framework::" + base);
+  return std::make_unique<pluginlib::ClassLoader<T>>(
+    "policy_framework", "policy_framework::" + base);
 }
 
 }  // namespace
@@ -71,12 +72,16 @@ void PolicyRunner::configure(
   // Declares and validates sources, policies, executors and their per-name parameters.
   const auto params = policy_runner::ParamListener(node).get_params();
   executor_types_.clear();
-  for (const auto & name : params.executors) {
+  for (const auto & name : params.executors)
+  {
     executor_types_.emplace_back(name, params.executors_map.at(name).type);
   }
 
   const auto & safety = params.safety_entry;
-  if (!safety.empty()) {state_.add(safety);}
+  if (!safety.empty())
+  {
+    state_.add(safety);
+  }
   // Before the plugins, so that their CommandGate finds it.
   neutral_idx_ = state_.add(kNeutralCommandsEntry);
   command_gate_ = CommandGate(PluginContext{node, "", nullptr, safety});
@@ -85,7 +90,8 @@ void PolicyRunner::configure(
   // Before the policies: their plugins look frames up while configuring.
   configure_kinematics(node, robot_description, step_in_other_thread);
 
-  for (const auto & name : params.sources) {
+  for (const auto & name : params.sources)
+  {
     const auto & type = params.sources_map.at(name).type;
     auto source = source_loader_->createSharedInstance(type);
     source->configure({node, name, nullptr, safety});
@@ -93,7 +99,8 @@ void PolicyRunner::configure(
     RCLCPP_INFO(logger, "Input source '%s' (%s)", name.c_str(), type.c_str());
   }
 
-  for (const auto & name : params.policies) {
+  for (const auto & name : params.policies)
+  {
     const PluginContext ctx{node, name, policy_kinematics_.model, safety, topics_};
     const auto & stages = params.policies_map.at(name);
     Policy p;
@@ -103,9 +110,13 @@ void PolicyRunner::configure(
     p.preprocessor = preprocessor_loader_->createSharedInstance(stages.preprocessor);
     p.preprocessor->configure(ctx, p.inference->model(), state_);
     PolicyInputs inputs{name, {}};
-    for (const auto & s : p.preprocessor->input_stamps()) {
+    for (const auto & s : p.preprocessor->input_stamps())
+    {
       inputs.inputs.push_back(s.name);
-      if (s.max_age > 0.0) {input_age_reactions_.push_back(s.max_age_on_fault);}
+      if (s.max_age > 0.0)
+      {
+        input_age_reactions_.push_back(s.max_age_on_fault);
+      }
     }
     policy_inputs_.push_back(std::move(inputs));
     p.postprocessor = postprocessor_loader_->createSharedInstance(stages.postprocessor);
@@ -126,8 +137,10 @@ void PolicyRunner::configure(
     pipeline_->add_policy(std::move(p));
   }
 
-  if (load_executors) {
-    for (const auto & [name, type] : executor_types_) {
+  if (load_executors)
+  {
+    for (const auto & [name, type] : executor_types_)
+    {
       auto executor = executor_loader_->createSharedInstance(type);
       executor->configure({node, name}, commands_);
       executors_.push_back(executor);
@@ -141,22 +154,22 @@ void PolicyRunner::configure(
     "~/switch_policy",
     [this](
       const std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Request> req,
-      std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Response> res) {
+      std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Response> res)
+    {
       res->success = pipeline_->request_switch(req->policy_name, res->message);
       RCLCPP_INFO(logger_, "switch_policy: %s", res->message.c_str());
     });
   list_service_ = node->create_service<policy_framework_msgs::srv::ListPolicies>(
-    "~/list_policies",
-    [this](
-      const std::shared_ptr<policy_framework_msgs::srv::ListPolicies::Request>,
-      std::shared_ptr<policy_framework_msgs::srv::ListPolicies::Response> res) {
-      res->policies = policy_infos_;
-    });
+    "~/list_policies", [this](
+                         const std::shared_ptr<policy_framework_msgs::srv::ListPolicies::Request>,
+                         std::shared_ptr<policy_framework_msgs::srv::ListPolicies::Response> res)
+    { res->policies = policy_infos_; });
   reset_service_ = node->create_service<std_srvs::srv::Trigger>(
     "~/reset_safety",
     [this](
       const std::shared_ptr<std_srvs::srv::Trigger::Request>,
-      std::shared_ptr<std_srvs::srv::Trigger::Response> res) {
+      std::shared_ptr<std_srvs::srv::Trigger::Response> res)
+    {
       // Only a request: the latch and the checks belong to the control thread.
       reset_requested_.store(true);
       res->success = true;
@@ -165,10 +178,10 @@ void PolicyRunner::configure(
       RCLCPP_INFO(logger_, "reset_safety: %s", res->message.c_str());
     });
   // Latched, so that a late subscriber gets the current policy (published only on changes).
-  active_pub_ = std::make_unique<
-    realtime_tools::RealtimePublisher<policy_framework_msgs::msg::ActivePolicies>>(
-    node->create_publisher<policy_framework_msgs::msg::ActivePolicies>(
-      "~/active_policies", rclcpp::QoS(1).transient_local()));
+  active_pub_ =
+    std::make_unique<realtime_tools::RealtimePublisher<policy_framework_msgs::msg::ActivePolicies>>(
+      node->create_publisher<policy_framework_msgs::msg::ActivePolicies>(
+        "~/active_policies", rclcpp::QoS(1).transient_local()));
   active_msg_.policies.assign(1, "");
   active_pending_ = false;
 
@@ -188,7 +201,7 @@ void PolicyRunner::configure_safety(
   const std::string & robot_description)
 {
   // The parameter validation allows only the reaction names: the lookups cannot fail.
-  const auto reaction = [](const std::string & name) {return *fault_reaction_from_string(name);};
+  const auto reaction = [](const std::string & name) { return *fault_reaction_from_string(name); };
   policy_failure_reaction_ = reaction(params.on_policy_failure);
   const auto & s = params.safety;
   constexpr size_t tilt = SafetyMonitor::bit(SafetyMonitor::Check::TILT);
@@ -205,27 +218,41 @@ void PolicyRunner::configure_safety(
   config.imu = s.imu;
   config.position_margin = s.position_margin;
   config.max_input_age = s.max_input_age;
-  if (s.joint_position_limits) {
-    if (robot_description.empty()) {
+  if (s.joint_position_limits)
+  {
+    if (robot_description.empty())
+    {
       throw std::runtime_error("safety.joint_position_limits needs a robot description");
     }
     config.joint_limits = SafetyMonitor::joint_limits_from_urdf(robot_description);
   }
   monitor_.configure(config, commands_, state_);
   // Enabled but checking nothing would look protected while it is not.
-  if (s.joint_position_limits && monitor_.joint_count() == 0) {
+  if (s.joint_position_limits && monitor_.joint_count() == 0)
+  {
     throw std::runtime_error(
-            "safety.joint_position_limits covers no joint: it needs <joint>/position commands "
-            "of joints with position limits in the robot description");
+      "safety.joint_position_limits covers no joint: it needs <joint>/position commands "
+      "of joints with position limits in the robot description");
   }
   monitor_reactions_.clear();
-  if (s.max_tilt > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[tilt]);}
-  if (s.joint_position_limits) {monitor_reactions_.push_back(monitor_on_fault_[position]);}
-  if (s.max_input_age > 0.0) {monitor_reactions_.push_back(monitor_on_fault_[input_age]);}
+  if (s.max_tilt > 0.0)
+  {
+    monitor_reactions_.push_back(monitor_on_fault_[tilt]);
+  }
+  if (s.joint_position_limits)
+  {
+    monitor_reactions_.push_back(monitor_on_fault_[position]);
+  }
+  if (s.max_input_age > 0.0)
+  {
+    monitor_reactions_.push_back(monitor_on_fault_[input_age]);
+  }
 
-  for (size_t i = 0; i < params.sources.size(); ++i) {
+  for (size_t i = 0; i < params.sources.size(); ++i)
+  {
     const auto & entry = params.sources_map.at(params.sources[i]);
-    if (entry.max_age > 0.0) {
+    if (entry.max_age > 0.0)
+    {
       source_ages_.push_back(
         {params.sources[i], sources_[i], entry.max_age, reaction(entry.max_age_on_fault)});
     }
@@ -236,13 +263,17 @@ void PolicyRunner::configure_safety(
     {"tilt", SafetyMonitor::Check::TILT},
     {"joint_position_limits", SafetyMonitor::Check::JOINT_POSITION},
     {"max_input_age", SafetyMonitor::Check::INPUT_AGE}};
-  for (const auto & name : params.safety_checks) {
-    for (const auto & m : monitor_checks) {
-      if (name == m.first) {
+  for (const auto & name : params.safety_checks)
+  {
+    for (const auto & m : monitor_checks)
+    {
+      if (name == m.first)
+      {
         throw std::runtime_error(
-                fmt::format(
-                  "safety_checks: '{}' is the name of a monitor check, which "
-                  "disabled_safety_checks would not tell apart", name));
+          fmt::format(
+            "safety_checks: '{}' is the name of a monitor check, which "
+            "disabled_safety_checks would not tell apart",
+            name));
       }
     }
     const auto & entry = params.safety_checks_map.at(name);
@@ -253,11 +284,12 @@ void PolicyRunner::configure_safety(
     c.on_fault = reaction(entry.on_fault);
     // `persist` is a check's own parameter, declared by its configure(): a persisting fault that
     // is only logged would be reported long after its cause is gone, until a reset.
-    if (c.on_fault == FaultReaction::LOG && node->has_parameter(name + ".persist") &&
+    if (
+      c.on_fault == FaultReaction::LOG && node->has_parameter(name + ".persist") &&
       node->get_parameter(name + ".persist").as_bool())
     {
       throw std::runtime_error(
-              fmt::format("{}: persist is refused with on_fault: log, set it to false", name));
+        fmt::format("{}: persist is refused with on_fault: log, set it to false", name));
     }
     c.declared = c.check->possible_reactions();
     RCLCPP_INFO(
@@ -267,44 +299,59 @@ void PolicyRunner::configure_safety(
   }
   // A check left on `log` after trying it would not protect the robot: say so at every start.
   std::vector<std::string> logged;
-  if (s.max_tilt > 0.0 && monitor_on_fault_[tilt] == FaultReaction::LOG) {
+  if (s.max_tilt > 0.0 && monitor_on_fault_[tilt] == FaultReaction::LOG)
+  {
     logged.push_back("tilt");
   }
-  if (s.joint_position_limits && monitor_on_fault_[position] == FaultReaction::LOG) {
+  if (s.joint_position_limits && monitor_on_fault_[position] == FaultReaction::LOG)
+  {
     logged.push_back("joint_position_limits");
   }
-  for (const auto & c : checks_) {
-    if (c.on_fault == FaultReaction::LOG) {logged.push_back(c.name);}
+  for (const auto & c : checks_)
+  {
+    if (c.on_fault == FaultReaction::LOG)
+    {
+      logged.push_back(c.name);
+    }
   }
-  if (!logged.empty()) {
+  if (!logged.empty())
+  {
     RCLCPP_WARN(
       logger_, "Safety checks that only log their faults, nothing is done: %s",
       fmt::format("{}", fmt::join(logged, ", ")).c_str());
   }
 
   policy_safety_.clear();
-  for (const auto & policy : params.policies) {
+  for (const auto & policy : params.policies)
+  {
     PolicySafety p;
     p.checks.assign(checks_.size(), false);
-    for (const auto & name : params.policies_map.at(policy).disabled_safety_checks) {
+    for (const auto & name : params.policies_map.at(policy).disabled_safety_checks)
+    {
       bool found = false;
-      for (const auto & m : monitor_checks) {
-        if (name == m.first) {
+      for (const auto & m : monitor_checks)
+      {
+        if (name == m.first)
+        {
           p.monitor.set(SafetyMonitor::bit(m.second));
           found = true;
         }
       }
-      for (size_t i = 0; i < checks_.size(); ++i) {
-        if (name == checks_[i].name) {
+      for (size_t i = 0; i < checks_.size(); ++i)
+      {
+        if (name == checks_[i].name)
+        {
           p.checks[i] = true;
           found = true;
         }
       }
-      if (!found) {
+      if (!found)
+      {
         throw std::runtime_error(
-                fmt::format(
-                  "{}.disabled_safety_checks: unknown check '{}' (a safety_checks name, tilt, "
-                  "joint_position_limits or max_input_age)", policy, name));
+          fmt::format(
+            "{}.disabled_safety_checks: unknown check '{}' (a safety_checks name, tilt, "
+            "joint_position_limits or max_input_age)",
+            policy, name));
       }
       RCLCPP_INFO(logger_, "Policy '%s' disables safety check '%s'", policy.c_str(), name.c_str());
     }
@@ -314,16 +361,28 @@ void PolicyRunner::configure_safety(
   check_reason_.reserve(256);
 
   fault_slots_.clear();
-  for (const auto & m : monitor_checks) {fault_slots_.push_back({m.first, std::nullopt, "", {}});}
+  for (const auto & m : monitor_checks)
+  {
+    fault_slots_.push_back({m.first, std::nullopt, "", {}});
+  }
   source_slots_ = fault_slots_.size();
-  for (const auto & a : source_ages_) {fault_slots_.push_back({a.name, std::nullopt, "", {}});}
+  for (const auto & a : source_ages_)
+  {
+    fault_slots_.push_back({a.name, std::nullopt, "", {}});
+  }
   check_slots_ = fault_slots_.size();
-  for (const auto & c : checks_) {fault_slots_.push_back({c.name, std::nullopt, "", {}});}
+  for (const auto & c : checks_)
+  {
+    fault_slots_.push_back({c.name, std::nullopt, "", {}});
+  }
   input_slot_ = fault_slots_.size();
   fault_slots_.push_back({"policy_input", std::nullopt, "", {}});
   failure_slot_ = fault_slots_.size();
   fault_slots_.push_back({"policy_failure", std::nullopt, "", {}});
-  for (auto & f : fault_slots_) {f.reason.reserve(256);}
+  for (auto & f : fault_slots_)
+  {
+    f.reason.reserve(256);
+  }
   published_slots_.assign(fault_slots_.size(), std::nullopt);
   published_reaction_.reset();
 
@@ -353,19 +412,31 @@ void PolicyRunner::clear_safety()
   set_neutral_commands(false, 0.0);
   latched_.reset();
   reported_.reset();
-  for (auto & c : checks_) {c.check->reset();}
+  for (auto & c : checks_)
+  {
+    c.check->reset();
+  }
   // Published by the next update_safety(), and logged again if still failing (set_fault()).
-  for (auto & f : fault_slots_) {f.reaction.reset();}
+  for (auto & f : fault_slots_)
+  {
+    f.reaction.reset();
+  }
 }
 
 bool PolicyRunner::apply_safety_reset()
 {
-  if (!reset_requested_.exchange(false)) {return false;}
+  if (!reset_requested_.exchange(false))
+  {
+    return false;
+  }
   // Only stops are latched; neutral commands are re-evaluated on every cycle.
   const bool stopped = latched_.has_value();
   // Not write_initial_commands() (outside the control cycle only): the executors
   // write_initial() with the commands the store already has until the first step.
-  if (stopped) {pipeline_->restart();}
+  if (stopped)
+  {
+    pipeline_->restart();
+  }
   clear_safety();
   // ponytail: logs from the control cycle, on an operator's request only, like report().
   RCLCPP_INFO(logger_, "Safety reset%s", stopped ? ": restarting the default policy" : "");
@@ -376,19 +447,27 @@ FaultReaction PolicyRunner::reaction_of(
   const SafetyCheck::Verdict & verdict, FaultReaction configured,
   const std::vector<FaultReaction> & declared)
 {
-  if (!verdict.reaction) {return configured;}
+  if (!verdict.reaction)
+  {
+    return configured;
+  }
   // An undeclared reaction was not checked against the executors while configuring.
-  return std::find(declared.begin(), declared.end(), *verdict.reaction) != declared.end() ?
-         *verdict.reaction : FaultReaction::ERROR;
+  return std::find(declared.begin(), declared.end(), *verdict.reaction) != declared.end()
+           ? *verdict.reaction
+           : FaultReaction::ERROR;
 }
 
 std::vector<FaultReaction> PolicyRunner::fault_reactions() const
 {
   std::vector<FaultReaction> all{policy_failure_reaction_};
   all.insert(all.end(), monitor_reactions_.begin(), monitor_reactions_.end());
-  for (const auto & s : source_ages_) {all.push_back(s.on_fault);}
+  for (const auto & s : source_ages_)
+  {
+    all.push_back(s.on_fault);
+  }
   all.insert(all.end(), input_age_reactions_.begin(), input_age_reactions_.end());
-  for (const auto & c : checks_) {
+  for (const auto & c : checks_)
+  {
     all.push_back(c.on_fault);
     all.insert(all.end(), c.declared.begin(), c.declared.end());
     // An undeclared reaction of a verdict becomes ERROR.
@@ -407,63 +486,83 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   // step, and the checks it disabled come back from the cycle after the next policy's first step.
   const auto & disabled = policy_safety_[pipeline_->active_index()];
   // Every failing check fills its own slot, logged once; the most severe reaction wins.
-  const auto keep_worst = [&worst](FaultReaction r) {if (!worst || r > *worst) {worst = r;}};
+  const auto keep_worst = [&worst](FaultReaction r)
+  {
+    if (!worst || r > *worst)
+    {
+      worst = r;
+    }
+  };
   const auto & violations = monitor_.check(state_, observation_stamp, now, disabled.monitor);
   // The slots are in the order of SafetyMonitor::Check.
-  for (size_t slot = 0; slot < source_slots_; ++slot) {
+  for (size_t slot = 0; slot < source_slots_; ++slot)
+  {
     const auto & v = violations[slot];
     const auto reaction = monitor_on_fault_[slot];
-    if (!v.violated) {
+    if (!v.violated)
+    {
       set_fault(slot, std::nullopt);
       continue;
     }
     // A joint joining or leaving those out of their limits renews the reason.
-    if (set_fault(slot, reaction, v.joints)) {
+    if (set_fault(slot, reaction, v.joints))
+    {
       fault_slots_[slot].reason = monitor_.describe(v);
       log_fault(slot);
     }
     keep_worst(reaction);
   }
-  for (size_t i = 0; i < source_ages_.size(); ++i) {
+  for (size_t i = 0; i < source_ages_.size(); ++i)
+  {
     const auto & s = source_ages_[i];
     const double received = s.source->receive_time();
     // Nothing received yet: the policy waits for it, this is not a fault.
     const bool stale = received > 0.0 && now - received > s.max_age;
-    if (set_fault(source_slots_ + i, stale ? std::optional{s.on_fault} : std::nullopt)) {
-      fault_slots_[source_slots_ + i].reason = fmt::format(
-        "source '{}': no message for {} s, above its max_age", s.name, now - received);
+    if (set_fault(source_slots_ + i, stale ? std::optional{s.on_fault} : std::nullopt))
+    {
+      fault_slots_[source_slots_ + i].reason =
+        fmt::format("source '{}': no message for {} s, above its max_age", s.name, now - received);
       log_fault(source_slots_ + i);
     }
-    if (stale) {keep_worst(s.on_fault);}
+    if (stale)
+    {
+      keep_worst(s.on_fault);
+    }
   }
   // Every check runs, also after a failing one: the most severe reaction wins.
-  for (size_t i = 0; i < checks_.size(); ++i) {
+  for (size_t i = 0; i < checks_.size(); ++i)
+  {
     auto & c = checks_[i];
-    if (disabled.checks[i]) {
+    if (disabled.checks[i])
+    {
       // Not run at all: a check that fails throughout a jump would allocate its reason on every
       // cycle.
       c.skipped = true;
       set_fault(check_slots_ + i, std::nullopt);
       continue;
     }
-    if (c.skipped) {
+    if (c.skipped)
+    {
       // Its filters and previous values are from before the policy that disabled it.
       c.check->reset();
       c.skipped = false;
     }
     const auto verdict = c.check->check(state_, now, check_reason_);
-    if (verdict.safe) {
+    if (verdict.safe)
+    {
       set_fault(check_slots_ + i, std::nullopt);
       continue;
     }
     const auto r = reaction_of(verdict, c.on_fault, c.declared);
-    if (set_fault(check_slots_ + i, r)) {
+    if (set_fault(check_slots_ + i, r))
+    {
       fault_slots_[check_slots_ + i].reason.assign(c.name).append(": ").append(check_reason_);
       log_fault(check_slots_ + i);
     }
     keep_worst(r);
   }
-  if (worst && is_stop(*worst)) {
+  if (worst && is_stop(*worst))
+  {
     escalate(*worst);
   }
   set_neutral_commands(!latched_ && worst == FaultReaction::NEUTRAL_COMMANDS, now);
@@ -478,14 +577,19 @@ std::optional<size_t> PolicyRunner::stale_inputs(
 {
   std::optional<size_t> worst;
   stale.clear();
-  for (size_t i = 0; i < stamps.size(); ++i) {
+  for (size_t i = 0; i < stamps.size(); ++i)
+  {
     const auto & s = stamps[i];
     // Nothing received yet: the policy waits for it, this is not a fault.
-    if (s.max_age <= 0.0 || s.receive_time <= 0.0 || now - s.receive_time <= s.max_age) {
+    if (s.max_age <= 0.0 || s.receive_time <= 0.0 || now - s.receive_time <= s.max_age)
+    {
       continue;
     }
     stale.push_back(i);
-    if (!worst || s.max_age_on_fault > stamps[*worst].max_age_on_fault) {worst = i;}
+    if (!worst || s.max_age_on_fault > stamps[*worst].max_age_on_fault)
+    {
+      worst = i;
+    }
   }
   return worst;
 }
@@ -494,14 +598,16 @@ std::string PolicyRunner::stale_inputs_reason(
   const InputStamps & stamps, const std::vector<size_t> & stale, const std::string & policy,
   double now)
 {
-  if (stale.size() == 1) {
+  if (stale.size() == 1)
+  {
     const auto & s = stamps[stale.front()];
     return fmt::format(
       "input '{}' of policy '{}': no message for {} s, above its max_age", s.name, policy,
       now - s.receive_time);
   }
   std::string inputs;
-  for (const auto i : stale) {
+  for (const auto i : stale)
+  {
     inputs += fmt::format(
       "{}'{}' ({} s)", inputs.empty() ? "" : ", ", stamps[i].name, now - stamps[i].receive_time);
   }
@@ -512,12 +618,14 @@ std::string PolicyRunner::stale_inputs_reason(
 std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
 {
   const auto & stamps = pipeline_->input_stamps();
-  if (const auto worst = stale_inputs(stamps, now, stale_)) {
+  if (const auto worst = stale_inputs(stamps, now, stale_))
+  {
     const auto reaction = stamps[*worst].max_age_on_fault;
     escalate(reaction);
     // Indices into the active policy's inputs: no switch can happen while this slot is failing,
     // as its reaction is always a stop (the policy is not stepped until a reset clears it).
-    if (set_fault(input_slot_, reaction, stale_)) {
+    if (set_fault(input_slot_, reaction, stale_))
+    {
       fault_slots_[input_slot_].reason =
         stale_inputs_reason(stamps, stale_, pipeline_->active_policy(), now);
       log_fault(input_slot_);
@@ -530,7 +638,8 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
 
 std::optional<FaultReaction> PolicyRunner::finish_step(PolicyPipeline::Status status, double now)
 {
-  switch (status) {
+  switch (status)
+  {
     case PolicyPipeline::Status::ERROR:
       return policy_failure("The policy step failed: " + pipeline_->error());
     case PolicyPipeline::Status::OK:
@@ -544,7 +653,8 @@ std::optional<FaultReaction> PolicyRunner::finish_step(PolicyPipeline::Status st
 FaultReaction PolicyRunner::policy_failure(const std::string & reason)
 {
   escalate(policy_failure_reaction_);
-  if (set_fault(failure_slot_, policy_failure_reaction_)) {
+  if (set_fault(failure_slot_, policy_failure_reaction_))
+  {
     fault_slots_[failure_slot_].reason = reason;
     log_fault(failure_slot_);
   }
@@ -556,8 +666,14 @@ FaultReaction PolicyRunner::policy_failure(const std::string & reason)
 void PolicyRunner::escalate(FaultReaction reaction)
 {
   // The safety reset restarts the pipeline, which would drop a switch accepted meanwhile.
-  if (!latched_) {pipeline_->hold("a safety stop is latched, call ~/reset_safety first");}
-  if (!latched_ || reaction > *latched_) {latched_ = reaction;}
+  if (!latched_)
+  {
+    pipeline_->hold("a safety stop is latched, call ~/reset_safety first");
+  }
+  if (!latched_ || reaction > *latched_)
+  {
+    latched_ = reaction;
+  }
 }
 
 void PolicyRunner::log_fault(size_t slot) const
@@ -568,26 +684,32 @@ void PolicyRunner::log_fault(size_t slot) const
   const auto & f = fault_slots_[slot];
   const bool stop = is_stop(*f.reaction);
   RCLCPP_ERROR_EXPRESSION(
-    logger_, stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
-    to_string(*f.reaction));
+    logger_, stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(), to_string(*f.reaction));
   RCLCPP_WARN_EXPRESSION(
-    logger_, !stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(),
-    to_string(*f.reaction));
+    logger_, !stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(), to_string(*f.reaction));
 }
 
 void PolicyRunner::report(std::optional<FaultReaction> effective)
 {
   // ponytail: logs from the control cycle on changes only (rare), like step(); not real-time
   // safe.
-  if (effective == reported_) {return;}
-  if (effective && is_stop(*effective)) {
+  if (effective == reported_)
+  {
+    return;
+  }
+  if (effective && is_stop(*effective))
+  {
     RCLCPP_ERROR(logger_, "Safety: reaction in effect: %s", to_string(*effective));
-  } else if (effective) {
+  }
+  else if (effective)
+  {
     // Nothing is stopped: a warning, so that `log` is not mistaken for a handled fault.
     RCLCPP_WARN(
       logger_, "Safety: reaction in effect: %s%s", to_string(*effective),
       *effective == FaultReaction::LOG ? ", nothing done" : "");
-  } else {
+  }
+  else
+  {
     RCLCPP_INFO(logger_, "Safety: every check passes again");
   }
   reported_ = effective;
@@ -599,9 +721,16 @@ bool PolicyRunner::set_fault(
   auto & f = fault_slots_[slot];
   const bool stop = f.reaction && is_stop(*f.reaction);
   // A milder reaction (or passing) does not replace a stop: its reason stays too.
-  if (stop && (!reaction || *reaction < *f.reaction)) {return false;}
-  if (reaction == f.reaction) {
-    if (!reaction || items == f.items) {return false;}
+  if (stop && (!reaction || *reaction < *f.reaction))
+  {
+    return false;
+  }
+  if (reaction == f.reaction)
+  {
+    if (!reaction || items == f.items)
+    {
+      return false;
+    }
     // Same fault, other entries (e.g. a second joint out of its limits): a new reason, and a new
     // message although no reaction changed. Assigned in place: no allocation once large enough.
     f.items = items;
@@ -616,10 +745,12 @@ bool PolicyRunner::set_fault(
 void PolicyRunner::publish_status()
 {
   bool changed = reported_ != published_reaction_ || reasons_changed_;
-  for (size_t i = 0; i < fault_slots_.size() && !changed; ++i) {
+  for (size_t i = 0; i < fault_slots_.size() && !changed; ++i)
+  {
     changed = fault_slots_[i].reaction != published_slots_[i];
   }
-  if (changed) {
+  if (changed)
+  {
     // ponytail: builds the message on changes only (rare), allocating like report(); not
     // real-time safe.
     published_reaction_ = reported_;
@@ -628,10 +759,14 @@ void PolicyRunner::publish_status()
     status_msg_.active_policy = pipeline_->active_policy();
     status_msg_.reaction = reported_ ? to_string(*reported_) : "";
     status_msg_.statuses.clear();
-    for (size_t i = 0; i < fault_slots_.size(); ++i) {
+    for (size_t i = 0; i < fault_slots_.size(); ++i)
+    {
       const auto & f = fault_slots_[i];
       published_slots_[i] = f.reaction;
-      if (!f.reaction) {continue;}
+      if (!f.reaction)
+      {
+        continue;
+      }
       policy_framework_msgs::msg::SafetyStatus s;
       s.name = f.name;
       s.reaction = to_string(*f.reaction);
@@ -645,16 +780,24 @@ void PolicyRunner::publish_status()
   // ponytail: never waits (the controller is deactivated from the real-time loop), so a second
   // change in the last cycle before an `error` deactivation is not sent until the next change
   // (e.g. a reactivation); a non-real-time retry timer if that case ever matters.
-  if (status_pending_ && status_pub_->try_publish(status_msg_)) {status_pending_ = false;}
+  if (status_pending_ && status_pub_->try_publish(status_msg_))
+  {
+    status_pending_ = false;
+  }
 }
 
 std::vector<std::string> PolicyRunner::unprovided_state() const
 {
   std::vector<std::string> missing;
-  for (const auto & name : state_.names()) {
-    if (name == kNeutralCommandsEntry) {continue;}  // written by the runner itself
-    if (std::none_of(
-        sources_.begin(), sources_.end(), [&](const auto & s) {return s->provides(name);}))
+  for (const auto & name : state_.names())
+  {
+    if (name == kNeutralCommandsEntry)
+    {
+      continue;
+    }  // written by the runner itself
+    if (
+      std::none_of(
+        sources_.begin(), sources_.end(), [&](const auto & s) { return s->provides(name); }))
     {
       missing.push_back(name);
     }
@@ -669,24 +812,30 @@ void PolicyRunner::configure_kinematics(
   kinematics_position_idx_.clear();
   kinematics_velocity_idx_.clear();
   const auto params = kinematics::ParamListener(node, "kinematics").get_params();
-  if (!params.enabled) {return;}
-  if (robot_description.empty()) {
+  if (!params.enabled)
+  {
+    return;
+  }
+  if (robot_description.empty())
+  {
     throw std::runtime_error("kinematics.enabled needs a robot description");
   }
-  auto make = [&]() {
-      KinematicsFeed feed;
-      feed.model = std::make_shared<Kinematics>(
-        robot_description, params.joints, params.excluded_joints, params.use_mimic);
-      const auto n = static_cast<Eigen::Index>(feed.model->joint_names().size());
-      feed.q = Eigen::VectorXd::Zero(n);
-      feed.v = Eigen::VectorXd::Zero(n);
-      return feed;
-    };
+  auto make = [&]()
+  {
+    KinematicsFeed feed;
+    feed.model = std::make_shared<Kinematics>(
+      robot_description, params.joints, params.excluded_joints, params.use_mimic);
+    const auto n = static_cast<Eigen::Index>(feed.model->joint_names().size());
+    feed.q = Eigen::VectorXd::Zero(n);
+    feed.v = Eigen::VectorXd::Zero(n);
+    return feed;
+  };
   kinematics_ = make();
   // A step in another thread reads a copy of the state: its plugins need the kinematics of
   // that copy, not of whatever the host's thread has moved on to meanwhile.
   policy_kinematics_ = step_in_other_thread ? make() : kinematics_;
-  for (const auto & j : kinematics_.model->joint_names()) {
+  for (const auto & j : kinematics_.model->joint_names())
+  {
     kinematics_position_idx_.push_back(state_.add(j + "/position"));
     kinematics_velocity_idx_.push_back(state_.add(j + "/velocity"));
   }
@@ -695,24 +844,33 @@ void PolicyRunner::configure_kinematics(
 
 void PolicyRunner::read_sources(double now)
 {
-  for (const auto & s : sources_) {s->read(state_, now);}
+  for (const auto & s : sources_)
+  {
+    s->read(state_, now);
+  }
 }
 
 void PolicyRunner::update_kinematics(KinematicsFeed & feed, const DataStore & state) const
 {
-  if (!feed.model || !state.all_received(kinematics_position_idx_) ||
+  if (
+    !feed.model || !state.all_received(kinematics_position_idx_) ||
     !state.all_received(kinematics_velocity_idx_))
   {
     return;
   }
   double stamp = 0.0;
-  for (size_t j = 0; j < kinematics_position_idx_.size(); ++j) {
+  for (size_t j = 0; j < kinematics_position_idx_.size(); ++j)
+  {
     const auto p = kinematics_position_idx_[j];
     const auto v = kinematics_velocity_idx_[j];
     feed.q[static_cast<Eigen::Index>(j)] = state.get(p);
     feed.v[static_cast<Eigen::Index>(j)] = state.get(v);
-    for (const auto i : {p, v}) {
-      if (stamp <= 0.0 || state.stamp(i) < stamp) {stamp = state.stamp(i);}
+    for (const auto i : {p, v})
+    {
+      if (stamp <= 0.0 || state.stamp(i) < stamp)
+      {
+        stamp = state.stamp(i);
+      }
     }
   }
   // Skipped (false) while a reader in another thread holds the lock: the model keeps the
@@ -721,31 +879,39 @@ void PolicyRunner::update_kinematics(KinematicsFeed & feed, const DataStore & st
   feed.model->update(feed.q, feed.v, stamp);
 }
 
-void PolicyRunner::update_kinematics() {update_kinematics(kinematics_, state_);}
+void PolicyRunner::update_kinematics() { update_kinematics(kinematics_, state_); }
 
 PolicyPipeline::Status PolicyRunner::step(const DataStore & state, DataStore & commands)
 {
-  if (const bool accepted = command_gate_.open(state); accepted != commands_accepted_) {
+  if (const bool accepted = command_gate_.open(state); accepted != commands_accepted_)
+  {
     // Logged on transitions only, like the ones below.
     RCLCPP_WARN_EXPRESSION(
       logger_, !accepted, "Ignoring user commands (safety entry 0 or neutral commands)");
     RCLCPP_INFO_EXPRESSION(logger_, accepted, "Accepting user commands");
     commands_accepted_ = accepted;
   }
-  if (policy_kinematics_.model != kinematics_.model) {update_kinematics(policy_kinematics_, state);}
+  if (policy_kinematics_.model != kinematics_.model)
+  {
+    update_kinematics(policy_kinematics_, state);
+  }
   // Once per step, so that the terms of one topic read the same message (see TopicCache).
   topics_->latch();
   PolicyPipeline::Status status;
-  try {
+  try
+  {
     status = pipeline_->step(state, commands);
-  } catch (const std::exception & e) {
+  }
+  catch (const std::exception & e)
+  {
     RCLCPP_ERROR(logger_, "Policy step failed: %s", e.what());
     status = PolicyPipeline::Status::ERROR;
   }
   // ponytail: logs from the control cycle on transitions only (rare), not real-time safe; move
   // to a realtime publisher if a robot ever shows jitter on switches.
   const auto & active = pipeline_->active_policy();
-  if (active != last_policy_) {
+  if (active != last_policy_)
+  {
     RCLCPP_INFO(logger_, "Active policy: '%s'", active.c_str());
     last_policy_ = active;
     // ponytail: the name copy may allocate, on transitions only like the log above.
@@ -754,22 +920,30 @@ PolicyPipeline::Status PolicyRunner::step(const DataStore & state, DataStore & c
   }
   // Retried on the next steps while the previous message is still being published: the topic
   // is latched, a lost change would stay wrong until the next switch.
-  if (active_pending_ && active_pub_->try_publish(active_msg_)) {active_pending_ = false;}
+  if (active_pending_ && active_pub_->try_publish(active_msg_))
+  {
+    active_pending_ = false;
+  }
   const auto now = std::chrono::steady_clock::now();
   // Repeated while waiting, with the inputs missing then: those missing at the first step may
   // just be late, the one that never arrives is what the user needs to see.
-  if (status == PolicyPipeline::Status::WAITING_FOR_DATA &&
+  if (
+    status == PolicyPipeline::Status::WAITING_FOR_DATA &&
     (status != last_status_ || now - last_waiting_log_ >= std::chrono::seconds(5)))
   {
     // ponytail: missing_inputs() allocates, on the transition and every 5 s while waiting only.
     const auto missing = pipeline_->missing_inputs(state);
     RCLCPP_WARN(
-      logger_, "%s", fmt::format(
+      logger_, "%s",
+      fmt::format(
         "Waiting for input data of policy '{}': {}", active,
-        missing.empty() ? std::string("unknown inputs") :
-        fmt::format("missing [{}]", fmt::join(missing, ", "))).c_str());
+        missing.empty() ? std::string("unknown inputs")
+                        : fmt::format("missing [{}]", fmt::join(missing, ", ")))
+        .c_str());
     last_waiting_log_ = now;
-  } else if (status == PolicyPipeline::Status::OK && status != last_status_) {
+  }
+  else if (status == PolicyPipeline::Status::OK && status != last_status_)
+  {
     RCLCPP_INFO(logger_, "Policy '%s' is running", active.c_str());
   }
   last_status_ = status;
@@ -778,7 +952,10 @@ PolicyPipeline::Status PolicyRunner::step(const DataStore & state, DataStore & c
 
 void PolicyRunner::write_executors()
 {
-  for (const auto & e : executors_) {e->write(commands_);}
+  for (const auto & e : executors_)
+  {
+    e->write(commands_);
+  }
 }
 
 }  // namespace policy_framework

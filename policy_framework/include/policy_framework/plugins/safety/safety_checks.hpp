@@ -64,7 +64,7 @@ private:
     double min;
     double max;
     double hysteresis;
-    int violations = 0;  ///< In a row.
+    int violations = 0;   ///< In a row.
     bool failed = false;  ///< Until the value is back within the bounds minus the hysteresis.
   };
   std::vector<Entry> entries_;
@@ -83,8 +83,9 @@ private:
  *
  * The first value received after configure() or reset() is never a jump. A non-finite value is
  * a jump. Every entry is checked each cycle; an entry that jumped keeps its value from before
- * the jump (so a lasting offset keeps failing), the others keep following their own. A wrapping value (the position of a continuous joint reported in [-pi, pi]) jumps by
- * 2 pi at the wrap: do not check those.
+ * the jump (so a lasting offset keeps failing), the others keep following their own. A wrapping
+ * value (the position of a continuous joint reported in [-pi, pi]) jumps by 2 pi at the wrap: do
+ * not check those.
  */
 class JumpCheck : public SafetyCheck
 {
@@ -192,12 +193,12 @@ private:
  * Subscribes to `topic` (default `~/<name>`, policy_framework_msgs/msg/MockFault) and fails on
  * every cycle while the latest message has `fault: true`, with the message's `reaction` (empty: the
  * check's on_fault), for its `duration` (seconds, 0: until the next message; the time is the
- * `now` the host passes, on the receive time clock). A message may ask only for the reactions listed in `reactions` (declared
- * through possible_reactions(), so that the host checks its executors at configure); an unknown
- * name asks for error, and the host applies error for a valid but undeclared one. Like any
- * fault, all but neutral_commands stay latched until the host clears them, which also calls
- * reset() (see SafetyCheck::reset()): it forgets the latest message, so that it does not
- * fault again at once.
+ * `now` the host passes, on the receive time clock). A message may ask only for the reactions
+ * listed in `reactions` (declared through possible_reactions(), so that the host checks its
+ * executors at configure); an unknown name asks for error, and the host applies error for a valid
+ * but undeclared one. Like any fault, all but neutral_commands stay latched until the host clears
+ * them, which also calls reset() (see SafetyCheck::reset()): it forgets the latest message, so that
+ * it does not fault again at once.
  *
  * E.g. `ros2 topic pub --once /policy_controller/mock policy_framework_msgs/msg/MockFault
  * "{fault: true, reaction: damp}"`.
@@ -208,7 +209,7 @@ public:
   /// @throws std::exception on an unknown name in `reactions`.
   void configure(const PluginContext & ctx, const DataStore & commands, DataStore & state) override;
   Verdict check(const DataStore & state, double now, std::string & reason) override;
-  std::vector<FaultReaction> possible_reactions() const override {return reactions_;}
+  std::vector<FaultReaction> possible_reactions() const override { return reactions_; }
   void reset() override;
 
 private:

@@ -54,11 +54,16 @@ public:
     double max_input_age = 0.0;
   };
 
-  enum class Check {TILT, JOINT_POSITION, INPUT_AGE};
+  enum class Check
+  {
+    TILT,
+    JOINT_POSITION,
+    INPUT_AGE
+  };
   /// A set of checks, one bit per Check.
   using Checks = std::bitset<3>;
   /// @return The bit of @p check in Checks.
-  static constexpr size_t bit(Check check) {return static_cast<size_t>(check);}
+  static constexpr size_t bit(Check check) { return static_cast<size_t>(check); }
 
   /// The result of one check.
   struct Violation
@@ -102,10 +107,10 @@ public:
   std::string describe(const Violation & violation) const;
 
   /// @return The name of the checked joint @p index (see Violation::joints).
-  const std::string & joint_name(size_t index) const {return positions_[index].name;}
+  const std::string & joint_name(size_t index) const { return positions_[index].name; }
 
   /// @return How many joints the position check covers.
-  size_t joint_count() const {return positions_.size();}
+  size_t joint_count() const { return positions_.size(); }
 
   /**
    * @return Position limits (lower, upper) of every single-dof joint of the URDF @p urdf that

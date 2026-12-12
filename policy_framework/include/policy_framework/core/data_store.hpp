@@ -52,7 +52,8 @@ public:
   size_t add(const std::string & name)
   {
     const auto [it, inserted] = index_.try_emplace(name, names_.size());
-    if (inserted) {
+    if (inserted)
+    {
       names_.push_back(name);
       values_.push_back(0.0);
       stamps_.push_back(0.0);
@@ -87,7 +88,8 @@ public:
   [[nodiscard]] size_t index(const std::string & name) const
   {
     const auto it = index_.find(name);
-    if (it == index_.end()) {
+    if (it == index_.end())
+    {
       throw std::out_of_range("DataStore: unknown entry '" + name + "'");
     }
     return it->second;
@@ -106,23 +108,27 @@ public:
     received_[i] = 1;
   }
 
-  [[nodiscard]] double get(size_t i) const {return values_[i];}
+  [[nodiscard]] double get(size_t i) const { return values_[i]; }
   /// @return Stamp in seconds of the last set() of entry @p i.
-  [[nodiscard]] double stamp(size_t i) const {return stamps_[i];}
+  [[nodiscard]] double stamp(size_t i) const { return stamps_[i]; }
   /// @return true once entry @p i has been set() at least once.
-  [[nodiscard]] bool received(size_t i) const {return received_[i] != 0;}
+  [[nodiscard]] bool received(size_t i) const { return received_[i] != 0; }
 
   /// @return true when every index in @p indices has been received.
   [[nodiscard]] bool all_received(const std::vector<size_t> & indices) const
   {
-    for (const auto i : indices) {
-      if (!received_[i]) {return false;}
+    for (const auto i : indices)
+    {
+      if (!received_[i])
+      {
+        return false;
+      }
     }
     return true;
   }
 
-  [[nodiscard]] size_t size() const {return names_.size();}
-  [[nodiscard]] const std::vector<std::string> & names() const {return names_;}
+  [[nodiscard]] size_t size() const { return names_.size(); }
+  [[nodiscard]] const std::vector<std::string> & names() const { return names_; }
 
 private:
   std::unordered_map<std::string, size_t> index_;

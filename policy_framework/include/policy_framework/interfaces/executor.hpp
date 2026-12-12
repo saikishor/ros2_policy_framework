@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-
 #ifndef POLICY_FRAMEWORK__INTERFACES__EXECUTOR_HPP_
 #define POLICY_FRAMEWORK__INTERFACES__EXECUTOR_HPP_
 

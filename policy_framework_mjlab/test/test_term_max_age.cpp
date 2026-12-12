@@ -45,15 +45,17 @@ protected:
     const StringArray & policies = {"walk"})
   {
     std::vector<rclcpp::Parameter> params = {{"policies", policies}};
-    for (const auto & p : policies) {
-      params.insert(params.end(), {
-        {p + ".preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
-        {p + ".model_path", std::string(TEST_MODEL)},
-        {p + ".terms.sensor.type", "policy_framework_mjlab_test/VectorTerm"},
-        {p + ".terms.sensor.topic", topic},
-        {p + ".postprocessor", "policy_framework/SplitPostprocessor"},
-        {p + ".output_entries", StringArray{"a/position"}},
-      });
+    for (const auto & p : policies)
+    {
+      params.insert(
+        params.end(), {
+                        {p + ".preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
+                        {p + ".model_path", std::string(TEST_MODEL)},
+                        {p + ".terms.sensor.type", "policy_framework_mjlab_test/VectorTerm"},
+                        {p + ".terms.sensor.topic", topic},
+                        {p + ".postprocessor", "policy_framework/SplitPostprocessor"},
+                        {p + ".output_entries", StringArray{"a/position"}},
+                      });
     }
     params.insert(params.end(), extra.begin(), extra.end());
     rclcpp::NodeOptions opts;
@@ -70,7 +72,10 @@ protected:
   // clock, seconds).
   double publish()
   {
-    for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {spin_for(10);}
+    for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+    {
+      spin_for(10);
+    }
     sent = node->now().seconds();
     geometry_msgs::msg::Vector3Stamped msg;
     msg.header.stamp = helper->now();
@@ -83,7 +88,8 @@ protected:
   void spin_for(int ms)
   {
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
-    while (std::chrono::steady_clock::now() < end) {
+    while (std::chrono::steady_clock::now() < end)
+    {
       exec.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
@@ -101,8 +107,9 @@ protected:
 
 TEST_F(TermMaxAgeTest, AStaleSensorTermFaultsWithItsReactionAfterTheStep)
 {
-  configure("/term_max_age", {{"walk.terms.sensor.max_age", 0.5},
-    {"walk.terms.sensor.max_age_on_fault", "damp"}});
+  configure(
+    "/term_max_age",
+    {{"walk.terms.sensor.max_age", 0.5}, {"walk.terms.sensor.max_age_on_fault", "damp"}});
   const auto reactions = runner.fault_reactions();
   EXPECT_NE(std::find(reactions.begin(), reactions.end(), FaultReaction::DAMP), reactions.end());
 
@@ -134,10 +141,12 @@ TEST_F(TermMaxAgeTest, ThePoliciesShareOneSubscriptionPerTopic)
   // fills in asynchronously, so it could still read 0 here.
   size_t subscriptions = 0;
   node->get_node_base_interface()->for_each_callback_group(
-    [&subscriptions](const rclcpp::CallbackGroup::SharedPtr & group) {
+    [&subscriptions](const rclcpp::CallbackGroup::SharedPtr & group)
+    {
       // find_subscription_ptrs_if stops at the first match: used to visit them all instead.
       group->find_subscription_ptrs_if(
-        [&subscriptions](const rclcpp::SubscriptionBase::SharedPtr & sub) {
+        [&subscriptions](const rclcpp::SubscriptionBase::SharedPtr & sub)
+        {
           subscriptions += std::string(sub->get_topic_name()) == "/term_shared";
           return false;
         });

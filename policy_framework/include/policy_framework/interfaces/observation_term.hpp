@@ -55,7 +55,8 @@ public:
    * @return Number of floats of the term (> 0).
    * @throws std::exception on any configuration error.
    */
-  virtual size_t configure(const PluginContext & ctx, const ModelInfo & model, DataStore & state) = 0;
+  virtual size_t configure(
+    const PluginContext & ctx, const ModelInfo & model, DataStore & state) = 0;
   /**
    * @return false while the data is not available yet; the preprocessor then skips the cycle.
    *         Called from the control cycle.
@@ -68,16 +69,16 @@ public:
    *         for the observation stamp, since a command is held until its own timeout and is old
    *         by design.
    */
-  bool user_command() const {return user_command_;}
+  bool user_command() const { return user_command_; }
   /**
    * @return When the latest message of the term arrived (seconds, node clock), for a term with
    *         its own subscription (TopicTerm); 0 otherwise or before any. Real-time safe.
    */
-  virtual double receive_time() {return 0.0;}
+  virtual double receive_time() { return 0.0; }
   /// @return The term's `max_age` (seconds, 0: off), see TopicTerm.
-  double max_age() const {return max_age_;}
+  double max_age() const { return max_age_; }
   /// @return The reaction when receive_time() is older than max_age().
-  FaultReaction max_age_on_fault() const {return max_age_on_fault_;}
+  FaultReaction max_age_on_fault() const { return max_age_on_fault_; }
   /**
    * @brief Write the current value. Called from the control cycle, only when ready().
    * @param last_outputs Model outputs of the previous step of the policy.
@@ -105,7 +106,7 @@ protected:
  * one topic share one subscription and read the message latched for the cycle; without it (a
  * test), the term subscribes itself and reads the latest message.
  */
-template<typename MsgT>
+template <typename MsgT>
 class TopicTerm : public ObservationTerm
 {
 public:
@@ -121,31 +122,36 @@ public:
   size_t configure(const PluginContext & ctx, const ModelInfo & model, DataStore &) override
   {
     this->max_age_ = get_parameter<double>(ctx, "max_age", 0.0);
-    const auto reaction = fault_reaction_from_string(
-      get_parameter<std::string>(ctx, "max_age_on_fault", "error"));
-    if (!reaction || !is_stop(*reaction)) {
+    const auto reaction =
+      fault_reaction_from_string(get_parameter<std::string>(ctx, "max_age_on_fault", "error"));
+    if (!reaction || !is_stop(*reaction))
+    {
       // Log and neutral commands keep the policy running: on the stale data.
       throw std::runtime_error(ctx.name + ".max_age_on_fault must be hold, damp, safe or error");
     }
     this->max_age_on_fault_ = *reaction;
-    if (this->max_age_ > 0.0 && this->user_command_) {
+    if (this->max_age_ > 0.0 && this->user_command_)
+    {
       throw std::runtime_error(
-              ctx.name + ".max_age: a command term has a timeout instead (its staleness is normal)");
+        ctx.name + ".max_age: a command term has a timeout instead (its staleness is normal)");
     }
     const auto dim = configure_term(ctx, model);
     const auto topic = topic_parameter(ctx, default_topic_);
     shared_ = ctx.topics != nullptr;
-    if (shared_) {
+    if (shared_)
+    {
       topic_ = ctx.topics->subscribe<MsgT>(ctx.node, topic);
-    } else {
+    }
+    else
+    {
       topic_ = std::make_shared<LatestMessage<MsgT>>();
       topic_->subscribe(ctx.node, topic);
     }
     return dim;
   }
 
-  bool ready(const DataStore &) override {return latest().msg != nullptr;}
-  double receive_time() final {return latest().receive_time;}
+  bool ready(const DataStore &) override { return latest().msg != nullptr; }
+  double receive_time() final { return latest().receive_time; }
 
 protected:
   using Received = typename LatestMessage<MsgT>::Received;
@@ -161,10 +167,10 @@ protected:
    *         TopicCache, the one latched for this cycle, the same for every term of the topic.
    *         Real-time safe.
    */
-  Received latest() {return shared_ ? topic_->latched() : topic_->get();}
+  Received latest() { return shared_ ? topic_->latched() : topic_->get(); }
 
   /// @return Current time of the node clock (the receive_time clock), seconds.
-  double now() const {return topic_->now();}
+  double now() const { return topic_->now(); }
 
 private:
   std::string default_topic_;
@@ -174,11 +180,14 @@ private:
 
 namespace detail
 {
-template<typename MsgT, typename = void>
-struct has_header : std::false_type {};
-template<typename MsgT>
-struct has_header<MsgT, std::void_t<decltype(std::declval<MsgT>().header.stamp)>>
-  : std::true_type {};
+template <typename MsgT, typename = void>
+struct has_header : std::false_type
+{
+};
+template <typename MsgT>
+struct has_header<MsgT, std::void_t<decltype(std::declval<MsgT>().header.stamp)>> : std::true_type
+{
+};
 }  // namespace detail
 
 /**
@@ -212,7 +221,7 @@ struct has_header<MsgT, std::void_t<decltype(std::declval<MsgT>().header.stamp)>
  * preprocessors pass the host's; a term configured with a context without it (e.g. in a test)
  * has a gate that only the NEUTRAL_COMMANDS reaction closes.
  */
-template<typename MsgT>
+template <typename MsgT>
 class CommandTerm : public TopicTerm<MsgT>
 {
 public:
@@ -226,7 +235,7 @@ public:
     this->user_command_ = true;
   }
 
-  bool ready(const DataStore &) override {return true;}
+  bool ready(const DataStore &) override { return true; }
 
   /**
    * @brief Write the command, or the neutral command, and return its stamp. The command is
@@ -240,20 +249,25 @@ public:
     const auto in = this->latest();
     const double t = this->now();
     // Measured on the receive time: whatever clock the publisher stamps with.
-    if (in.msg && t - in.receive_time <= timeout_ && gate_.open(state) && usable(*in.msg)) {
+    if (in.msg && t - in.receive_time <= timeout_ && gate_.open(state) && usable(*in.msg))
+    {
       write_command(*in.msg, state, out);
       // A malformed command (e.g. a NaN field, or a double beyond float) would make the
       // observation, and so the policy output, non-finite: it gets the neutral command.
       const bool malformed =
-        !std::all_of(out, out + dim_, [](float v) {return std::isfinite(v);});
-      if (malformed != malformed_) {
+        !std::all_of(out, out + dim_, [](float v) { return std::isfinite(v); });
+      if (malformed != malformed_)
+      {
         // Edge triggered: the same latest message is written again on every cycle.
         RCLCPP_WARN_EXPRESSION(
           logger_, malformed, "Command has a non-finite value, using the neutral command");
         RCLCPP_INFO_EXPRESSION(logger_, !malformed, "Command is valid again");
         malformed_ = malformed;
       }
-      if (!malformed) {return stamp_of(*in.msg, in.receive_time);}
+      if (!malformed)
+      {
+        return stamp_of(*in.msg, in.receive_time);
+      }
     }
     write_neutral(state, out);
     return t;
@@ -271,7 +285,7 @@ protected:
    *         what is costly to check per message (e.g. map the joints of a message only when
    *         they change), and throttle any log.
    */
-  virtual bool usable(const MsgT &) {return true;}
+  virtual bool usable(const MsgT &) { return true; }
   /// Write the term from the command @p msg. Called from the control cycle.
   virtual void write_command(const MsgT & msg, const DataStore & state, float * out) = 0;
   /// Write the neutral command (e.g. zero velocity, a still stand). Called from the control cycle.
@@ -280,7 +294,8 @@ protected:
   size_t configure_term(const PluginContext & ctx, const ModelInfo & model) final
   {
     timeout_ = get_parameter<double>(ctx, "timeout", default_timeout_);
-    if (!(timeout_ > 0.0)) {
+    if (!(timeout_ > 0.0))
+    {
       throw std::runtime_error(ctx.name + ".timeout must be above zero");
     }
     gate_ = CommandGate(ctx);
@@ -293,9 +308,13 @@ protected:
 private:
   static double stamp_of(const MsgT & msg, double receive_time)
   {
-    if constexpr (detail::has_header<MsgT>::value) {
+    if constexpr (detail::has_header<MsgT>::value)
+    {
       const auto & s = msg.header.stamp;
-      if (s.sec != 0 || s.nanosec != 0) {return s.sec + s.nanosec * 1e-9;}
+      if (s.sec != 0 || s.nanosec != 0)
+      {
+        return s.sec + s.nanosec * 1e-9;
+      }
     }
     return receive_time;
   }

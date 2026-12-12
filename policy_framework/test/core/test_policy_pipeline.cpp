@@ -37,26 +37,28 @@ namespace
 class FakeInference : public policy_framework::Inference
 {
 public:
-  explicit FakeInference(float offset)
-  : offset_(offset)
+  explicit FakeInference(float offset) : offset_(offset)
   {
     model_.inputs["obs"] = {{1, 1}, {0.0F}};
     model_.outputs["actions"] = {{1, 1}, {0.0F}};
   }
   void configure(const PluginContext &) override {}
-  const ModelInfo & model() const override {return model_;}
+  const ModelInfo & model() const override { return model_; }
   bool run(const TensorMap & in, TensorMap & out) override
   {
     ++runs;
-    if (during_run) {during_run();}
+    if (during_run)
+    {
+      during_run();
+    }
     std::this_thread::sleep_for(delay);
     out.at("actions").data[0] = nan ? std::nanf("") : in.at("obs").data[0] + offset_;
     return true;
   }
   int runs = 0;
-  bool nan = false;  ///< Answer NaN, as a diverged model does.
+  bool nan = false;                    ///< Answer NaN, as a diverged model does.
   std::chrono::microseconds delay{0};  ///< Duration of each run.
-  std::function<void()> during_run;  ///< Called in each run, e.g. a request from another thread.
+  std::function<void()> during_run;    ///< Called in each run, e.g. a request from another thread.
 
 private:
   ModelInfo model_;
@@ -68,17 +70,20 @@ class FakePreprocessor : public policy_framework::Preprocessor
 {
 public:
   void configure(const PluginContext &, const ModelInfo &, DataStore &) override {}
-  void activate() override {++activations;}
-  void clear() override {++clears;}
-  void observe(const DataStore &, const TensorMap &) override {++observations;}
+  void activate() override { ++activations; }
+  void clear() override { ++clears; }
+  void observe(const DataStore &, const TensorMap &) override { ++observations; }
   bool compute(const DataStore &, const TensorMap & last, TensorMap & in) override
   {
-    if (!ready) {return false;}
+    if (!ready)
+    {
+      return false;
+    }
     in.at("obs").data[0] = last.at("actions").data[0];
     return true;
   }
-  const policy_framework::InputStamps & input_stamps() const override {return stamps;}
-  std::vector<std::string> missing_inputs(const DataStore &) const override {return missing;}
+  const policy_framework::InputStamps & input_stamps() const override { return stamps; }
+  std::vector<std::string> missing_inputs(const DataStore &) const override { return missing; }
   bool ready = true;
   std::vector<std::string> missing;
   policy_framework::InputStamps stamps;
@@ -109,8 +114,7 @@ struct Fakes
   std::shared_ptr<FakeInference> inf;
   std::shared_ptr<FakePostprocessor> post = std::make_shared<FakePostprocessor>();
 
-  explicit Fakes(float offset)
-  : inf(std::make_shared<FakeInference>(offset)) {}
+  explicit Fakes(float offset) : inf(std::make_shared<FakeInference>(offset)) {}
 
   Policy policy(const std::string & name, int max_steps = 0, bool interruptible = true) const
   {
@@ -128,8 +132,8 @@ struct Fakes
 class PolicyPipelineTest : public ::testing::Test
 {
 protected:
-  void SetUp() override {commands.add("cmd");}
-  double cmd() const {return commands.get(commands.index("cmd"));}
+  void SetUp() override { commands.add("cmd"); }
+  double cmd() const { return commands.get(commands.index("cmd")); }
 
   DataStore state;
   DataStore commands;
@@ -148,7 +152,7 @@ TEST_F(PolicyPipelineTest, StepRunsStagesAndFeedsBackPreviousOutputs)
   ASSERT_EQ(pipeline.step(state, commands), PolicyPipeline::Status::OK);
   EXPECT_DOUBLE_EQ(cmd(), 2.0);
   EXPECT_EQ(a.pre->activations, 1);  // activated once
-  EXPECT_EQ(a.pre->clears, 1);  // first start is from scratch
+  EXPECT_EQ(a.pre->clears, 1);       // first start is from scratch
 }
 
 TEST_F(PolicyPipelineTest, InitialCommandsComeFromTheDefaultPolicy)
@@ -168,7 +172,10 @@ TEST_F(PolicyPipelineTest, InactivePoliciesObserveEveryStep)
   pipeline.add_policy(a.policy("a"));
   pipeline.add_policy(b.policy("b"));
 
-  for (int i = 0; i < 3; ++i) {ASSERT_EQ(pipeline.step(state, commands), PolicyPipeline::Status::OK);}
+  for (int i = 0; i < 3; ++i)
+  {
+    ASSERT_EQ(pipeline.step(state, commands), PolicyPipeline::Status::OK);
+  }
   EXPECT_EQ(a.pre->observations, 0);  // the active policy computes instead
   EXPECT_EQ(b.pre->observations, 3);
   EXPECT_EQ(b.inf->runs, 0);
@@ -184,8 +191,8 @@ TEST_F(PolicyPipelineTest, CommandsCarryTheOldestStampOfTheObservation)
 {
   Fakes a(1.0F);
   // Unknown (0) stamps and inputs fed back from previous outputs do not count.
-  a.pre->stamps = {{"imu", 5.0, false}, {"joints", 3.0, false}, {"cmd", 0.0, false},
-    {"actions", 1.0, true}};
+  a.pre->stamps = {
+    {"imu", 5.0, false}, {"joints", 3.0, false}, {"cmd", 0.0, false}, {"actions", 1.0, true}};
   pipeline.add_policy(a.policy("a"));
   ASSERT_EQ(pipeline.step(state, commands), PolicyPipeline::Status::OK);
   EXPECT_DOUBLE_EQ(pipeline.observation_stamp(), 3.0);
@@ -381,7 +388,7 @@ TEST_F(PolicyPipelineTest, ASwitchRequestedDuringTheLastMaxStepWinsOverTheReturn
   ASSERT_TRUE(pipeline.request_switch("motion", msg));
   // The service thread accepts a switch while the last step of 'motion' runs.
   bool accepted = false;
-  motion.inf->during_run = [&] {accepted = pipeline.request_switch("b", msg);};
+  motion.inf->during_run = [&] { accepted = pipeline.request_switch("b", msg); };
   pipeline.step(state, commands);
   ASSERT_TRUE(accepted) << msg;
   pipeline.step(state, commands);

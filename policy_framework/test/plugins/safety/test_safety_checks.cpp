@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 
-#include "policy_framework_msgs/msg/mock_fault.hpp"
 #include "policy_framework/plugins/safety/safety_checks.hpp"
+#include "policy_framework_msgs/msg/mock_fault.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 
@@ -52,7 +52,7 @@ protected:
     check.configure({node, "motors"}, commands, state);
   }
 
-  void set(const std::string & name, double v) {state.set(state.index(name), v, 0.0);}
+  void set(const std::string & name, double v) { state.set(state.index(name), v, 0.0); }
   bool ok()
   {
     verdict = check.check(state, 0.0, reason);
@@ -70,7 +70,8 @@ protected:
 TEST_F(StateBoundsCheckTest, RegistersAnEntryPerPrefixAndInterface)
 {
   configure({});
-  for (const auto * n : {"j1/temperature", "j1/error_code", "j2/temperature", "j2/error_code"}) {
+  for (const auto * n : {"j1/temperature", "j1/error_code", "j2/temperature", "j2/error_code"})
+  {
     EXPECT_TRUE(state.find(n).has_value()) << n;
   }
 }
@@ -138,12 +139,12 @@ TEST_F(StateBoundsCheckTest, PassesAgainOnlyInsideTheBoundsNarrowedByTheHysteres
 TEST_F(StateBoundsCheckTest, RejectsAHysteresisThatLeavesNothingToPass)
 {
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({
-    {"motors.prefixes", StringArray{"j1"}},
-    {"motors.interfaces", StringArray{"error_code"}},
-    {"motors.error_code.min", 0.0},
-    {"motors.error_code.max", 1.0},
-    {"motors.error_code.hysteresis", 0.6}});
+  opts.parameter_overrides(
+    {{"motors.prefixes", StringArray{"j1"}},
+     {"motors.interfaces", StringArray{"error_code"}},
+     {"motors.error_code.min", 0.0},
+     {"motors.error_code.max", 1.0},
+     {"motors.error_code.hysteresis", 0.6}});
   node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("empty_band", opts);
   EXPECT_THROW(check.configure({node, "motors"}, commands, state), std::runtime_error);
 }
@@ -165,7 +166,7 @@ TEST_F(StateBoundsCheckTest, AsksForTheEscalationReactionWhenEnoughEntriesFailAt
   set("j1/temperature", 81.0);
   EXPECT_FALSE(ok());
   EXPECT_FALSE(verdict.reaction.has_value());  // one entry: the configured on_fault
-  set("j2/error_code", 4.0);  // two entries, of any interface
+  set("j2/error_code", 4.0);                   // two entries, of any interface
   EXPECT_FALSE(ok());
   ASSERT_TRUE(verdict.reaction.has_value());
   EXPECT_EQ(*verdict.reaction, FaultReaction::ERROR);
@@ -199,9 +200,8 @@ TEST(FaultReaction, IsParsedFromItsConfigurationName)
 TEST_F(StateBoundsCheckTest, RejectsAnInterfaceWithoutBounds)
 {
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({
-    {"motors.prefixes", StringArray{"j1"}},
-    {"motors.interfaces", StringArray{"temperature"}}});
+  opts.parameter_overrides(
+    {{"motors.prefixes", StringArray{"j1"}}, {"motors.interfaces", StringArray{"temperature"}}});
   node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("no_bounds", opts);
   EXPECT_THROW(check.configure({node, "motors"}, commands, state), std::runtime_error);
 }
@@ -220,14 +220,13 @@ protected:
   void SetUp() override
   {
     const auto node = make_node(
-      "jump", {
-        {"encoders.prefixes", StringArray{"j1", "j2"}},
-        {"encoders.interfaces", StringArray{"position"}},
-        {"encoders.position.max_delta", 0.1}});
+      "jump", {{"encoders.prefixes", StringArray{"j1", "j2"}},
+               {"encoders.interfaces", StringArray{"position"}},
+               {"encoders.position.max_delta", 0.1}});
     check.configure({node, "encoders"}, commands, state);
   }
 
-  void set(const std::string & name, double v) {state.set(state.index(name), v, 0.0);}
+  void set(const std::string & name, double v) { state.set(state.index(name), v, 0.0); }
   bool ok()
   {
     verdict = check.check(state, 0.0, reason);
@@ -243,7 +242,7 @@ protected:
 
 TEST_F(JumpCheckTest, FaultsOnAChangeAboveMaxDeltaBetweenTwoCycles)
 {
-  EXPECT_TRUE(ok());  // nothing received yet
+  EXPECT_TRUE(ok());        // nothing received yet
   set("j1/position", 1.0);  // a first value is never a jump
   EXPECT_TRUE(ok());
   set("j1/position", 1.05);
@@ -292,9 +291,8 @@ TEST_F(JumpCheckTest, ResetForgetsThePreviousValues)
 TEST(JumpCheckConfigTest, RejectsAnInterfaceWithoutMaxDelta)
 {
   const auto node = make_node(
-    "no_delta", {
-      {"encoders.prefixes", StringArray{"j1"}},
-      {"encoders.interfaces", StringArray{"position"}}});
+    "no_delta",
+    {{"encoders.prefixes", StringArray{"j1"}}, {"encoders.interfaces", StringArray{"position"}}});
   policy_framework::JumpCheck check;
   DataStore commands, state;
   EXPECT_THROW(check.configure({node, "encoders"}, commands, state), std::runtime_error);
@@ -306,10 +304,9 @@ protected:
   void configure(bool persist)
   {
     const auto node = make_node(
-      "mismatch", {
-        {"encoders.joints", StringArray{"j1", "j2"}},
-        {"encoders.tolerance", 0.1},
-        {"encoders.persist", persist}});
+      "mismatch", {{"encoders.joints", StringArray{"j1", "j2"}},
+                   {"encoders.tolerance", 0.1},
+                   {"encoders.persist", persist}});
     check.configure({node, "encoders"}, commands, state);
   }
 
@@ -334,8 +331,8 @@ protected:
 TEST_F(EncoderMismatchCheckTest, RegistersBothPositionsOfEveryJoint)
 {
   configure(false);
-  for (const auto * n : {"j1/absolute_position", "j1/position", "j2/absolute_position",
-      "j2/position"})
+  for (const auto * n :
+       {"j1/absolute_position", "j1/position", "j2/absolute_position", "j2/position"})
   {
     EXPECT_TRUE(state.find(n).has_value()) << n;
   }
@@ -383,9 +380,7 @@ TEST_F(EncoderMismatchCheckTest, WithPersistKeepsFailingUntilReset)
 TEST(EncoderMismatchCheckConfigTest, RejectsANonPositiveTolerance)
 {
   const auto node = make_node(
-    "zero_tolerance", {
-      {"encoders.joints", StringArray{"j1"}},
-      {"encoders.tolerance", 0.0}});
+    "zero_tolerance", {{"encoders.joints", StringArray{"j1"}}, {"encoders.tolerance", 0.0}});
   policy_framework::EncoderMismatchCheck check;
   DataStore commands, state;
   EXPECT_ANY_THROW(check.configure({node, "encoders"}, commands, state));
@@ -394,10 +389,9 @@ TEST(EncoderMismatchCheckConfigTest, RejectsANonPositiveTolerance)
 TEST(EncoderMismatchCheckConfigTest, ComparesAgainstThePositionInterfaceParameter)
 {
   const auto node = make_node(
-    "incremental", {
-      {"encoders.joints", StringArray{"j1"}},
-      {"encoders.tolerance", 0.1},
-      {"encoders.position_interface", "incremental_position"}});
+    "incremental", {{"encoders.joints", StringArray{"j1"}},
+                    {"encoders.tolerance", 0.1},
+                    {"encoders.position_interface", "incremental_position"}});
   policy_framework::EncoderMismatchCheck check;
   DataStore commands, state;
   check.configure({node, "encoders"}, commands, state);
@@ -417,15 +411,14 @@ protected:
   void configure(bool persist)
   {
     const auto node = make_node(
-      "values", {
-        {"actuators.prefixes", StringArray{"a1", "a2"}},
-        {"actuators.interfaces", StringArray{"mode"}},
-        {"actuators.mode.fault_values", std::vector<int64_t>{103, 104}},
-        {"actuators.persist", persist}});
+      "values", {{"actuators.prefixes", StringArray{"a1", "a2"}},
+                 {"actuators.interfaces", StringArray{"mode"}},
+                 {"actuators.mode.fault_values", std::vector<int64_t>{103, 104}},
+                 {"actuators.persist", persist}});
     check.configure({node, "actuators"}, commands, state);
   }
 
-  void set(const std::string & name, double v) {state.set(state.index(name), v, 0.0);}
+  void set(const std::string & name, double v) { state.set(state.index(name), v, 0.0); }
   bool ok()
   {
     verdict = check.check(state, 0.0, reason);
@@ -487,9 +480,8 @@ TEST_F(StateValueCheckTest, WithPersistKeepsFailingUntilReset)
 TEST(StateValueCheckConfigTest, RejectsAnInterfaceWithoutFaultValues)
 {
   const auto node = make_node(
-    "no_fault_values", {
-      {"actuators.prefixes", StringArray{"a1"}},
-      {"actuators.interfaces", StringArray{"mode"}}});
+    "no_fault_values",
+    {{"actuators.prefixes", StringArray{"a1"}}, {"actuators.interfaces", StringArray{"mode"}}});
   policy_framework::StateValueCheck check;
   DataStore commands, state;
   EXPECT_ANY_THROW(check.configure({node, "actuators"}, commands, state));
@@ -521,7 +513,10 @@ protected:
     bool fault, const std::string & reaction = "", const std::string & fault_reason = "",
     double duration = 0.0)
   {
-    for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {spin_for(10);}
+    for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+    {
+      spin_for(10);
+    }
     policy_framework_msgs::msg::MockFault msg;
     msg.fault = fault;
     msg.reaction = reaction;
@@ -536,10 +531,13 @@ protected:
   void spin_for(int ms)
   {
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
-    while (std::chrono::steady_clock::now() < end) {exec.spin_some();}
+    while (std::chrono::steady_clock::now() < end)
+    {
+      exec.spin_some();
+    }
   }
 
-  policy_framework::SafetyCheck::Verdict check_now() {return check.check(state, 0.0, reason);}
+  policy_framework::SafetyCheck::Verdict check_now() { return check.check(state, 0.0, reason); }
 
   rclcpp_lifecycle::LifecycleNode::SharedPtr node;
   rclcpp::Node::SharedPtr helper;

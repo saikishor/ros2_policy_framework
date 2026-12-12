@@ -30,21 +30,26 @@ public:
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo &,
     policy_framework::DataStore &) override
   {
-    if (!ctx.kinematics) {throw std::runtime_error("FramePositionTerm needs kinematics");}
+    if (!ctx.kinematics)
+    {
+      throw std::runtime_error("FramePositionTerm needs kinematics");
+    }
     kinematics_ = ctx.kinematics;
     frame_ = kinematics_->frame("imu_link");
     return 3;
   }
 
-  bool ready(const policy_framework::DataStore &) override {return kinematics_->ready();}
+  bool ready(const policy_framework::DataStore &) override { return kinematics_->ready(); }
 
   double compute(
-    const policy_framework::DataStore &, const policy_framework::TensorMap &,
-    float * out) override
+    const policy_framework::DataStore &, const policy_framework::TensorMap &, float * out) override
   {
     // Copy: translation() is a view into the temporary Isometry3d returned by transform().
     const Eigen::Vector3d p = kinematics_->transform(frame_).translation();
-    for (int i = 0; i < 3; ++i) {out[i] = static_cast<float>(p[i]);}
+    for (int i = 0; i < 3; ++i)
+    {
+      out[i] = static_cast<float>(p[i]);
+    }
     return kinematics_->stamp();
   }
 

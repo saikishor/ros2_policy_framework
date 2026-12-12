@@ -44,23 +44,25 @@ protected:
     exec.add_node(pub_node);
   }
 
-  template<typename MsgT>
+  template <typename MsgT>
   void publish(const std::string & topic, const MsgT & msg)
   {
     auto pub = pub_node->create_publisher<MsgT>(topic, rclcpp::SystemDefaultsQoS());
     // Wait for discovery, then give the executor time to deliver.
-    for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {
+    for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+    {
       exec.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     pub->publish(msg);
-    for (int i = 0; i < 20; ++i) {
+    for (int i = 0; i < 20; ++i)
+    {
       exec.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   }
 
-  double value(const std::string & name) const {return store.get(store.index(name));}
+  double value(const std::string & name) const { return store.get(store.index(name)); }
 
   rclcpp_lifecycle::LifecycleNode::SharedPtr node;
   rclcpp::Node::SharedPtr pub_node;
@@ -111,8 +113,9 @@ TEST_F(TopicSourcesTest, ImuWritesStateInterfaceStyleNames)
   src.configure({node, "imu"});
   EXPECT_TRUE(src.provides("torso_imu/orientation.w"));
   EXPECT_FALSE(src.provides("imu/orientation.w"));
-  for (const auto * n : {"torso_imu/orientation.w", "torso_imu/angular_velocity.z",
-      "torso_imu/linear_acceleration.x"})
+  for (const auto * n :
+       {"torso_imu/orientation.w", "torso_imu/angular_velocity.z",
+        "torso_imu/linear_acceleration.x"})
   {
     store.add(n);
   }
@@ -258,9 +261,10 @@ TEST_F(TopicSourcesTest, OdometryWritesPoseAndTwist)
 
 TEST_F(TopicSourcesTest, ConstantWritesItsFixedValuesOnEveryRead)
 {
-  make_node({
-      {"fixed.entries", std::vector<std::string>{"pelvis_1_joint/position", "pelvis_1_joint/velocity"}},
-      {"fixed.values", std::vector<double>{0.25, 0.0}}});
+  make_node(
+    {{"fixed.entries",
+      std::vector<std::string>{"pelvis_1_joint/position", "pelvis_1_joint/velocity"}},
+     {"fixed.values", std::vector<double>{0.25, 0.0}}});
   policy_framework::ConstantSource src;
   src.configure({node, "fixed"});
   EXPECT_TRUE(src.provides("pelvis_1_joint/position"));
@@ -285,10 +289,10 @@ TEST_F(TopicSourcesTest, ConstantWritesItsFixedValuesOnEveryRead)
 
 TEST_F(TopicSourcesTest, ConstantRefusesMismatchedOrEmptyEntries)
 {
-  make_node({
-      {"bad.entries", std::vector<std::string>{"a/position", "b/position"}},
-      {"bad.values", std::vector<double>{0.0}},
-      {"empty.values", std::vector<double>{0.0}}});
+  make_node(
+    {{"bad.entries", std::vector<std::string>{"a/position", "b/position"}},
+     {"bad.values", std::vector<double>{0.0}},
+     {"empty.values", std::vector<double>{0.0}}});
   policy_framework::ConstantSource bad;
   EXPECT_ANY_THROW(bad.configure({node, "bad"}));
   policy_framework::ConstantSource empty;

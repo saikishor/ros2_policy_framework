@@ -57,7 +57,7 @@ void configure(const std::string & name, const std::vector<rclcpp::Parameter> & 
  *        @p done() (at most 5 s).
  * @return The stamp of the last compute().
  */
-template<typename Done>
+template <typename Done>
 double publish_until(
   const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
   const Twist & msg, TwistCommandTerm & term, const DataStore & state, float * out, Done done)
@@ -67,7 +67,8 @@ double publish_until(
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(node->get_node_base_interface());
   double stamp = 0.0;
-  for (int i = 0; i < 500 && !done(); ++i) {
+  for (int i = 0; i < 500 && !done(); ++i)
+  {
     pub->publish(msg);
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -103,8 +104,8 @@ TEST(TwistCommandTerm, IsLinearXYAngularZOfTheTopicAndZeroWhenAbsentOrStale)
   msg.linear.y = -0.1;
   msg.linear.z = 5.0;  // not part of the mjlab command
   msg.angular.z = 0.3;
-  const double stamp = publish_until(
-    node, "/test_twist_term", msg, term, state, out, [&]() {return out[0] > 0.5F;});
+  const double stamp =
+    publish_until(node, "/test_twist_term", msg, term, state, out, [&]() { return out[0] > 0.5F; });
   EXPECT_GT(stamp, before);
   EXPECT_FLOAT_EQ(out[0], 0.6F);
   // A Twist has no header: the command in effect is stamped with its receive time.
@@ -134,13 +135,14 @@ TEST(TwistCommandTerm, IsZeroWhileTheSafetyEntryIsZero)
   const auto safe = state.add("safety/safe");
   state.set(safe, 1.0, 0.0);
   TwistCommandTerm term;
-  ASSERT_EQ(term.configure({node, "p.terms.command", nullptr, "safety/safe"}, ModelInfo{}, state), 3U);
+  ASSERT_EQ(
+    term.configure({node, "p.terms.command", nullptr, "safety/safe"}, ModelInfo{}, state), 3U);
 
   Twist msg;
   msg.linear.x = 0.6;
   float out[3] = {};
   publish_until(
-    node, "/test_twist_term_safety", msg, term, state, out, [&]() {return out[0] > 0.5F;});
+    node, "/test_twist_term_safety", msg, term, state, out, [&]() { return out[0] > 0.5F; });
   ASSERT_FLOAT_EQ(out[0], 0.6F);
 
   state.set(safe, 0.0, 0.0);
@@ -151,11 +153,11 @@ TEST(TwistCommandTerm, IsZeroWhileTheSafetyEntryIsZero)
 TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToTheirRange)
 {
   auto node = make_node(
-    "test_twist_components", {{"p.terms.command.topic", "/test_twist_term_components"},
-      {"p.terms.command.components",
-        std::vector<std::string>{"linear.z", "linear.x", "angular.y"}},
-      {"p.terms.command.range.linear.x", std::vector<double>{-0.3, 0.5}},
-      {"p.terms.command.range.angular.y", std::vector<double>{-0.4, 1.0}}});
+    "test_twist_components",
+    {{"p.terms.command.topic", "/test_twist_term_components"},
+     {"p.terms.command.components", std::vector<std::string>{"linear.z", "linear.x", "angular.y"}},
+     {"p.terms.command.range.linear.x", std::vector<double>{-0.3, 0.5}},
+     {"p.terms.command.range.angular.y", std::vector<double>{-0.4, 1.0}}});
   DataStore state;
   TwistCommandTerm term;
   ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
@@ -166,7 +168,7 @@ TEST(TwistCommandTerm, WritesTheChosenComponentsClampedToTheirRange)
   msg.angular.y = -0.9;  // below its (asymmetric) range
   float out[3] = {};
   publish_until(
-    node, "/test_twist_term_components", msg, term, state, out, [&]() {return out[1] > 0.4F;});
+    node, "/test_twist_term_components", msg, term, state, out, [&]() { return out[1] > 0.4F; });
   EXPECT_FLOAT_EQ(out[0], 7.0F);
   EXPECT_FLOAT_EQ(out[1], 0.5F);
   EXPECT_FLOAT_EQ(out[2], -0.4F);
@@ -177,7 +179,7 @@ TEST(TwistCommandTerm, IsZeroForANonFiniteComponent)
   // A malformed command must not make the observation, and so the policy output, non-finite.
   auto node = make_node(
     "test_twist_term_nan", {{"p.terms.command.topic", "/test_twist_term_nan"},
-      {"p.terms.command.range.linear.x", std::vector<double>{-1.0, 1.0}}});
+                            {"p.terms.command.range.linear.x", std::vector<double>{-1.0, 1.0}}});
   DataStore state;
   TwistCommandTerm term;
   ASSERT_EQ(term.configure({node, "p.terms.command"}, ModelInfo{}, state), 3U);
@@ -188,7 +190,7 @@ TEST(TwistCommandTerm, IsZeroForANonFiniteComponent)
   float out[3] = {9.0F, 9.0F, 9.0F};
   publish_until(
     node, "/test_twist_term_nan", msg, term, state, out,
-    [&]() {return term.receive_time() > 0.0;});
+    [&]() { return term.receive_time() > 0.0; });
   ASSERT_GT(term.receive_time(), 0.0);
   term.compute(state, TensorMap{}, out);
   EXPECT_FLOAT_EQ(out[0], 0.0F);

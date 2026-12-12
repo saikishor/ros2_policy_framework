@@ -42,7 +42,7 @@ public:
   void configure(const PluginContext & ctx, const ModelInfo & model, DataStore & state) override;
   bool compute(
     const DataStore & state, const TensorMap & last_outputs, TensorMap & inputs) override;
-  const InputStamps & input_stamps() const override {return stamps_;}
+  const InputStamps & input_stamps() const override { return stamps_; }
 
 private:
   std::string tensor_;

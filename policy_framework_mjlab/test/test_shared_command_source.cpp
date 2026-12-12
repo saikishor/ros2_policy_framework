@@ -39,7 +39,8 @@ constexpr char kTopic[] = "/shared_cmd_vel";
 void spin_for(rclcpp::Executor & exec, int ms)
 {
   const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
-  while (std::chrono::steady_clock::now() < end) {
+  while (std::chrono::steady_clock::now() < end)
+  {
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
@@ -55,13 +56,15 @@ TEST(SharedCommandSource, PoliciesShareOneVelocityCommandSubscription)
     {"cmd_vel.topic", kTopic},
     {"policies", StringArray{"walk", "run"}},
   };
-  for (const std::string p : {"walk", "run"}) {
-    params.insert(params.end(), {
-      {p + ".preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
-      {p + ".model_path", std::string(TEST_MODEL)},
-      {p + ".postprocessor", "policy_framework/SplitPostprocessor"},
-      {p + ".output_entries", StringArray{"a/position"}},
-    });
+  for (const std::string p : {"walk", "run"})
+  {
+    params.insert(
+      params.end(), {
+                      {p + ".preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
+                      {p + ".model_path", std::string(TEST_MODEL)},
+                      {p + ".postprocessor", "policy_framework/SplitPostprocessor"},
+                      {p + ".output_entries", StringArray{"a/position"}},
+                    });
   }
   rclcpp::NodeOptions opts;
   opts.parameter_overrides(params);
@@ -75,7 +78,10 @@ TEST(SharedCommandSource, PoliciesShareOneVelocityCommandSubscription)
   runner.restart();  // as the host does when activated
 
   auto pub = helper->create_publisher<geometry_msgs::msg::Twist>(kTopic, 10);
-  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i) {spin_for(exec, 10);}
+  for (int i = 0; i < 100 && pub->get_subscription_count() == 0; ++i)
+  {
+    spin_for(exec, 10);
+  }
   spin_for(exec, 100);  // let discovery settle so a second subscription would show up
   EXPECT_EQ(pub->get_subscription_count(), 1u);
 

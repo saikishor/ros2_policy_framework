@@ -48,7 +48,7 @@ public:
   }
 
 protected:
-  size_t configure_term(const PluginContext &, const ModelInfo &) override {return 1;}
+  size_t configure_term(const PluginContext &, const ModelInfo &) override { return 1; }
 };
 
 /// Minimal command terms: the linear x of the last command, 0 as the neutral command.
@@ -58,12 +58,12 @@ public:
   VxCommand() : CommandTerm("~/cmd", 0.3) {}
 
 protected:
-  size_t configure_command(const PluginContext &, const ModelInfo &) override {return 1;}
+  size_t configure_command(const PluginContext &, const ModelInfo &) override { return 1; }
   void write_command(const Twist & msg, const DataStore &, float * out) override
   {
     out[0] = static_cast<float>(msg.linear.x);
   }
-  void write_neutral(const DataStore &, float * out) override {out[0] = 0.0F;}
+  void write_neutral(const DataStore &, float * out) override { out[0] = 0.0F; }
 };
 
 class StampedVxCommand : public policy_framework::CommandTerm<TwistStamped>
@@ -72,12 +72,12 @@ public:
   StampedVxCommand() : CommandTerm("~/cmd", 0.3) {}
 
 protected:
-  size_t configure_command(const PluginContext &, const ModelInfo &) override {return 1;}
+  size_t configure_command(const PluginContext &, const ModelInfo &) override { return 1; }
   void write_command(const TwistStamped & msg, const DataStore &, float * out) override
   {
     out[0] = static_cast<float>(msg.twist.linear.x);
   }
-  void write_neutral(const DataStore &, float * out) override {out[0] = 0.0F;}
+  void write_neutral(const DataStore &, float * out) override { out[0] = 0.0F; }
 };
 
 /// A node with the parameters of the command term "p.terms.cmd" on @p topic.
@@ -90,7 +90,7 @@ rclcpp_lifecycle::LifecycleNode::SharedPtr command_node(
 }
 
 /// Publish @p msg on @p topic until @p done.
-template<typename Msg, typename Done>
+template <typename Msg, typename Done>
 void publish_until(
   const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
   const Msg & msg, Done done)
@@ -99,7 +99,8 @@ void publish_until(
   auto pub = pub_node->create_publisher<Msg>(topic, 10);
   rclcpp::executors::SingleThreadedExecutor exec;
   exec.add_node(node->get_node_base_interface());
-  for (int i = 0; i < 500 && !done(); ++i) {
+  for (int i = 0; i < 500 && !done(); ++i)
+  {
     pub->publish(msg);
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -112,8 +113,10 @@ void publish_until(
 TEST(TopicTerm, ReportsItsReceiveTimeAndItsMaxAge)
 {
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.x.topic", "/test_term_max_age"},
-      {"p.terms.x.max_age", 0.05}, {"p.terms.x.max_age_on_fault", "damp"}});
+  opts.parameter_overrides(
+    {{"p.terms.x.topic", "/test_term_max_age"},
+     {"p.terms.x.max_age", 0.05},
+     {"p.terms.x.max_age_on_fault", "damp"}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_max_age", opts);
   DataStore state;
   LinearXTerm term;
@@ -123,7 +126,7 @@ TEST(TopicTerm, ReportsItsReceiveTimeAndItsMaxAge)
   EXPECT_DOUBLE_EQ(term.receive_time(), 0.0);  // nothing yet
   const double before = node->now().seconds();
   Twist msg;
-  publish_until(node, "/test_term_max_age", msg, [&]() {return term.ready(state);});
+  publish_until(node, "/test_term_max_age", msg, [&]() { return term.ready(state); });
   EXPECT_GE(term.receive_time(), before);
 }
 
@@ -141,8 +144,8 @@ TEST(TopicTerm, RefusesNeutralCommandsForItsMaxAge)
 {
   // A stale sensor is not answered by neutral commands: the policy would run on stale data.
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.x.max_age", 0.05},
-      {"p.terms.x.max_age_on_fault", "neutral_commands"}});
+  opts.parameter_overrides(
+    {{"p.terms.x.max_age", 0.05}, {"p.terms.x.max_age_on_fault", "neutral_commands"}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_neutral", opts);
   DataStore state;
   LinearXTerm term;
@@ -153,8 +156,7 @@ TEST(TopicTerm, RefusesLogForItsMaxAge)
 {
   // Only logging a stale sensor would let the policy run on stale data.
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.x.max_age", 0.05},
-      {"p.terms.x.max_age_on_fault", "log"}});
+  opts.parameter_overrides({{"p.terms.x.max_age", 0.05}, {"p.terms.x.max_age_on_fault", "log"}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_log", opts);
   DataStore state;
   LinearXTerm term;
@@ -200,7 +202,10 @@ TEST(CommandTerm, FollowsTheCommandStampedWithItsReceiveTimeUntilItsTimeout)
   Twist msg;
   msg.linear.x = 0.5;
   float out = 0.0F;
-  publish_until(node, "/test_command_timeout", msg, [&]() {
+  publish_until(
+    node, "/test_command_timeout", msg,
+    [&]()
+    {
       term.compute(state, TensorMap{}, &out);
       return out > 0.4F;
     });
@@ -227,7 +232,10 @@ TEST(CommandTerm, StampsACommandWithItsHeader)
   msg.twist.linear.x = 0.5;
   float out = 0.0F;
   double stamp = 0.0;
-  publish_until(node, "/test_command_stamped", msg, [&]() {
+  publish_until(
+    node, "/test_command_stamped", msg,
+    [&]()
+    {
       stamp = term.compute(state, TensorMap{}, &out);
       return out > 0.4F;
     });
@@ -245,7 +253,10 @@ TEST(CommandTerm, IsNeutralWhileTheGateIsClosed)
   msg.linear.x = 0.5;
   float out = 0.0F;
   state.set(safe, 1.0, 1.0);
-  publish_until(node, "/test_command_gate", msg, [&]() {
+  publish_until(
+    node, "/test_command_gate", msg,
+    [&]()
+    {
       term.compute(state, TensorMap{}, &out);
       return out > 0.4F;
     });
@@ -280,7 +291,8 @@ TEST(TopicTerm, IsReadyOnceAMessageArrivedOnItsTopicParameter)
   exec.add_node(node->get_node_base_interface());
   Twist msg;
   msg.linear.x = 0.25;
-  for (int i = 0; i < 500 && !term.ready(state); ++i) {
+  for (int i = 0; i < 500 && !term.ready(state); ++i)
+  {
     pub->publish(msg);
     exec.spin_some();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -298,8 +310,8 @@ TEST(TopicTerm, SharesOneSubscriptionPerTopicThroughTheTopicCache)
 {
   rclcpp::NodeOptions opts;
   // The same topic, relative and resolved: still one subscription.
-  opts.parameter_overrides({{"p.terms.a.topic", "~/shared_ref"},
-      {"p.terms.b.topic", "/test_term_shared/shared_ref"}});
+  opts.parameter_overrides(
+    {{"p.terms.a.topic", "~/shared_ref"}, {"p.terms.b.topic", "/test_term_shared/shared_ref"}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_shared", opts);
   auto topics = std::make_shared<policy_framework::TopicCache>();
   DataStore state;
@@ -311,10 +323,12 @@ TEST(TopicTerm, SharesOneSubscriptionPerTopicThroughTheTopicCache)
   // fills in asynchronously, so it could still read 0 here.
   size_t subscriptions = 0;
   node->get_node_base_interface()->for_each_callback_group(
-    [&subscriptions](const rclcpp::CallbackGroup::SharedPtr & group) {
+    [&subscriptions](const rclcpp::CallbackGroup::SharedPtr & group)
+    {
       // find_subscription_ptrs_if stops at the first match: used to visit them all instead.
       group->find_subscription_ptrs_if(
-        [&subscriptions](const rclcpp::SubscriptionBase::SharedPtr & sub) {
+        [&subscriptions](const rclcpp::SubscriptionBase::SharedPtr & sub)
+        {
           subscriptions += std::string(sub->get_topic_name()) == "/test_term_shared/shared_ref";
           return false;
         });
@@ -326,8 +340,8 @@ TEST(TopicTerm, ReadsTheMessageLatchedForTheCycle)
 {
   const std::string topic = "/test_term_latched";
   rclcpp::NodeOptions opts;
-  opts.parameter_overrides({{"p.terms.a.topic", topic}, {"p.terms.b.topic", topic},
-      {"p.terms.probe.topic", topic}});
+  opts.parameter_overrides(
+    {{"p.terms.a.topic", topic}, {"p.terms.b.topic", topic}, {"p.terms.probe.topic", topic}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_term_latched", opts);
   auto topics = std::make_shared<policy_framework::TopicCache>();
   DataStore state;
@@ -341,12 +355,18 @@ TEST(TopicTerm, ReadsTheMessageLatchedForTheCycle)
 
   Twist msg;
   msg.linear.x = 1.0;
-  publish_until(node, topic, msg, [&]() {topics->latch(); return a.ready(state);});
+  publish_until(
+    node, topic, msg,
+    [&]()
+    {
+      topics->latch();
+      return a.ready(state);
+    });
   msg.linear.x = 2.0;
   float out = 0.0F;
-  publish_until(node, topic, msg, [&]() {
-      return probe.ready(state) && (probe.compute(state, TensorMap{}, &out), out > 1.5F);
-    });
+  publish_until(
+    node, topic, msg,
+    [&]() { return probe.ready(state) && (probe.compute(state, TensorMap{}, &out), out > 1.5F); });
   // Until the next latch, both read the message of this cycle, not the newer one.
   a.compute(state, TensorMap{}, &out);
   EXPECT_FLOAT_EQ(out, 1.0F);
@@ -365,8 +385,7 @@ TEST(TopicCache, RefusesATopicWithAnotherMessageType)
   policy_framework::TopicCache topics;
   topics.subscribe<Twist>(node, "/test_topic_cache_type");
   EXPECT_NO_THROW(topics.subscribe<Twist>(node, "/test_topic_cache_type"));
-  EXPECT_THROW(
-    topics.subscribe<TwistStamped>(node, "/test_topic_cache_type"), std::runtime_error);
+  EXPECT_THROW(topics.subscribe<TwistStamped>(node, "/test_topic_cache_type"), std::runtime_error);
 }
 
 int main(int argc, char ** argv)

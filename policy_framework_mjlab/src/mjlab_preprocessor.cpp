@@ -14,21 +14,21 @@
 
 #include "policy_framework_mjlab/mjlab_preprocessor.hpp"
 
+#include <fmt/format.h>
+#include <fmt/ranges.h>
 #include <algorithm>
 #include <cstddef>
-#include <memory>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
-#include <fmt/format.h>
-#include <fmt/ranges.h>
 
-#include "policy_framework_mjlab/mjlab_preprocessor_parameters.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework_mjlab/base_from_imu.hpp"
 #include "policy_framework_mjlab/metadata.hpp"
+#include "policy_framework_mjlab/mjlab_preprocessor_parameters.hpp"
 
 using policy_framework::DataStore;
 using policy_framework::get_parameter;
@@ -58,9 +58,10 @@ using Names = std::vector<std::string>;
 ///         @p known: a typo would otherwise be ignored.
 void reject_unknown(const PluginContext & ctx, const std::string & group, const Names & known)
 {
-  if (const auto param = policy_framework::unknown_parameter(ctx, group, known, true)) {
+  if (const auto param = policy_framework::unknown_parameter(ctx, group, known, true))
+  {
     throw std::runtime_error(
-            fmt::format("{}: not one of the model's {}: {}", *param, group, fmt::join(known, ", ")));
+      fmt::format("{}: not one of the model's {}: {}", *param, group, fmt::join(known, ", ")));
   }
 }
 
@@ -68,14 +69,18 @@ void reject_unknown(const PluginContext & ctx, const std::string & group, const 
 Names entries(const std::string & prefix, const Names & names, const std::string & suffix = "")
 {
   Names out;
-  for (const auto & n : names) {out.push_back(prefix + n + suffix);}
+  for (const auto & n : names)
+  {
+    out.push_back(prefix + n + suffix);
+  }
   return out;
 }
 
 size_t output_size(const ModelInfo & model, const std::string & name)
 {
   const auto it = model.outputs.find(name);
-  if (it == model.outputs.end()) {
+  if (it == model.outputs.end())
+  {
     throw std::runtime_error(fmt::format("Model has no '{}' output", name));
   }
   return it->second.data.size();
@@ -86,19 +91,25 @@ class StateTerm : public ObservationTerm
 {
 public:
   explicit StateTerm(Names names, std::vector<double> offsets = {})
-  : names_(std::move(names)), offsets_(std::move(offsets)) {}
+  : names_(std::move(names)), offsets_(std::move(offsets))
+  {
+  }
 
   size_t configure(const PluginContext &, const ModelInfo &, DataStore & state) override
   {
     idx_.clear();
-    for (const auto & n : names_) {idx_.push_back(state.add(n));}
+    for (const auto & n : names_)
+    {
+      idx_.push_back(state.add(n));
+    }
     offsets_.resize(idx_.size(), 0.0);
     return idx_.size();
   }
-  bool ready(const DataStore & state) override {return state.all_received(idx_);}
+  bool ready(const DataStore & state) override { return state.all_received(idx_); }
   double compute(const DataStore & state, const TensorMap &, float * out) override
   {
-    for (size_t i = 0; i < idx_.size(); ++i) {
+    for (size_t i = 0; i < idx_.size(); ++i)
+    {
       out[i] = static_cast<float>(state.get(idx_[i]) - offsets_[i]);
     }
     return oldest_stamp(state);
@@ -108,7 +119,10 @@ protected:
   double oldest_stamp(const DataStore & state) const
   {
     double t = std::numeric_limits<double>::max();
-    for (const auto i : idx_) {t = std::min(t, state.stamp(i));}
+    for (const auto i : idx_)
+    {
+      t = std::min(t, state.stamp(i));
+    }
     return t;
   }
   std::vector<size_t> idx_;
@@ -123,7 +137,9 @@ class ProjectedGravityTerm : public StateTerm
 {
 public:
   explicit ProjectedGravityTerm(const std::string & prefix)
-  : StateTerm(entries(prefix, {"w", "x", "y", "z"})) {}
+  : StateTerm(entries(prefix, {"w", "x", "y", "z"}))
+  {
+  }
 
   size_t configure(const PluginContext & ctx, const ModelInfo & model, DataStore & state) override
   {
@@ -146,7 +162,7 @@ public:
   {
     return output_size(model, "actions");
   }
-  bool ready(const DataStore &) override {return true;}
+  bool ready(const DataStore &) override { return true; }
   double compute(const DataStore &, const TensorMap & last_outputs, float * out) override
   {
     const auto & a = last_outputs.at("actions").data;
@@ -162,25 +178,32 @@ class MotionCommandTerm : public StateTerm
 public:
   explicit MotionCommandTerm(const Names & joints)
   : StateTerm(
-      [&]() {
+      [&]()
+      {
         auto names = entries("", joints, "/position");
         const auto vel = entries("", joints, "/velocity");
         names.insert(names.end(), vel.begin(), vel.end());
         return names;
       }()),
-    joints_(joints.size()) {}
+    joints_(joints.size())
+  {
+  }
 
   size_t configure(const PluginContext & ctx, const ModelInfo & model, DataStore & state) override
   {
-    if (output_size(model, "joint_pos") != joints_ || output_size(model, "joint_vel") != joints_) {
+    if (output_size(model, "joint_pos") != joints_ || output_size(model, "joint_vel") != joints_)
+    {
       throw std::runtime_error("Motion outputs joint_pos/joint_vel must have one value per joint");
     }
     return StateTerm::configure(ctx, model, state);
   }
-  void activate() override {first_ = true;}
+  void activate() override { first_ = true; }
   double compute(const DataStore & state, const TensorMap & last_outputs, float * out) override
   {
-    if (std::exchange(first_, false)) {return StateTerm::compute(state, last_outputs, out);}
+    if (std::exchange(first_, false))
+    {
+      return StateTerm::compute(state, last_outputs, out);
+    }
     const auto & p = last_outputs.at("joint_pos").data;
     const auto & v = last_outputs.at("joint_vel").data;
     std::copy(v.begin(), v.end(), std::copy(p.begin(), p.end(), out));
@@ -196,23 +219,37 @@ private:
 class BaseTerm : public ObservationTerm
 {
 public:
-  enum class Kind {ANGULAR_VELOCITY, PROJECTED_GRAVITY};
+  enum class Kind
+  {
+    ANGULAR_VELOCITY,
+    PROJECTED_GRAVITY
+  };
   BaseTerm(Kind kind, std::string imu_name, std::string imu_frame, std::string base)
-  : kind_(kind), imu_name_(std::move(imu_name)), imu_frame_(std::move(imu_frame)),
-    base_body_(std::move(base)) {}
+  : kind_(kind),
+    imu_name_(std::move(imu_name)),
+    imu_frame_(std::move(imu_frame)),
+    base_body_(std::move(base))
+  {
+  }
 
   size_t configure(const PluginContext & ctx, const ModelInfo &, DataStore & state) override
   {
     base_.configure(ctx, state, imu_name_, imu_frame_, base_body_);
     return 3;
   }
-  bool ready(const DataStore & state) override {return base_.ready(state);}
+  bool ready(const DataStore & state) override { return base_.ready(state); }
   double compute(const DataStore & state, const TensorMap &, float * out) override
   {
-    if (kind_ == Kind::ANGULAR_VELOCITY) {
+    if (kind_ == Kind::ANGULAR_VELOCITY)
+    {
       const Eigen::Vector3d w = base_.angular_velocity(state);
-      for (int i = 0; i < 3; ++i) {out[i] = static_cast<float>(w[i]);}
-    } else {
+      for (int i = 0; i < 3; ++i)
+      {
+        out[i] = static_cast<float>(w[i]);
+      }
+    }
+    else
+    {
       const Eigen::Quaterniond q = base_.orientation(state);
       projected_gravity(q.w(), q.x(), q.y(), q.z(), out);
     }
@@ -245,70 +282,99 @@ void MjlabPreprocessor::configure(
   const std::string base = base_it == md.end() ? "" : base_it->second;
   const Names xyz{"x", "y", "z"};
   // The built-in term of each name; null for a name this preprocessor does not know.
-  auto builtin = [&](const std::string & name) -> std::shared_ptr<ObservationTerm> {
-      if (name == "base_ang_vel" && !base.empty()) {
-        return std::make_shared<BaseTerm>(
-          BaseTerm::Kind::ANGULAR_VELOCITY, imu, params.imu_frame, base);
-      }
-      if (name == "base_projected_gravity") {
-        return std::make_shared<BaseTerm>(
-          BaseTerm::Kind::PROJECTED_GRAVITY, imu, params.imu_frame, require(md, "goal_root_body"));
-      }
-      if (name == "base_ang_vel" || name == "imu_ang_vel") {
-        return std::make_shared<StateTerm>(entries(imu + "/angular_velocity.", xyz));
-      }
-      if (name == "base_lin_acc") {
-        return std::make_shared<StateTerm>(entries(imu + "/linear_acceleration.", xyz));
-      }
-      if (name == "imu_projected_gravity" || name == "projected_gravity") {
-        return std::make_shared<ProjectedGravityTerm>(imu + "/orientation.");
-      }
-      if (name == "base_lin_vel") {
-        return std::make_shared<StateTerm>(entries(params.odometry_name + "/linear.", xyz));
-      }
-      if (name == "joint_pos") {
-        return std::make_shared<StateTerm>(entries("", joints, "/position"), defaults);
-      }
-      if (name == "joint_vel") {return std::make_shared<StateTerm>(entries("", joints, "/velocity"));}
-      if (name == "actions") {return std::make_shared<ActionsTerm>();}
-      if (name == "command" && motion) {return std::make_shared<MotionCommandTerm>(joints);}
-      if (name == "command" || name == "velocity_command") {
-        return std::make_shared<StateTerm>(
-          entries(params.velocity_command_name + "/", {"linear.x", "linear.y", "angular.z"}));
-      }
-      return nullptr;
-    };
+  auto builtin = [&](const std::string & name) -> std::shared_ptr<ObservationTerm>
+  {
+    if (name == "base_ang_vel" && !base.empty())
+    {
+      return std::make_shared<BaseTerm>(
+        BaseTerm::Kind::ANGULAR_VELOCITY, imu, params.imu_frame, base);
+    }
+    if (name == "base_projected_gravity")
+    {
+      return std::make_shared<BaseTerm>(
+        BaseTerm::Kind::PROJECTED_GRAVITY, imu, params.imu_frame, require(md, "goal_root_body"));
+    }
+    if (name == "base_ang_vel" || name == "imu_ang_vel")
+    {
+      return std::make_shared<StateTerm>(entries(imu + "/angular_velocity.", xyz));
+    }
+    if (name == "base_lin_acc")
+    {
+      return std::make_shared<StateTerm>(entries(imu + "/linear_acceleration.", xyz));
+    }
+    if (name == "imu_projected_gravity" || name == "projected_gravity")
+    {
+      return std::make_shared<ProjectedGravityTerm>(imu + "/orientation.");
+    }
+    if (name == "base_lin_vel")
+    {
+      return std::make_shared<StateTerm>(entries(params.odometry_name + "/linear.", xyz));
+    }
+    if (name == "joint_pos")
+    {
+      return std::make_shared<StateTerm>(entries("", joints, "/position"), defaults);
+    }
+    if (name == "joint_vel")
+    {
+      return std::make_shared<StateTerm>(entries("", joints, "/velocity"));
+    }
+    if (name == "actions")
+    {
+      return std::make_shared<ActionsTerm>();
+    }
+    if (name == "command" && motion)
+    {
+      return std::make_shared<MotionCommandTerm>(joints);
+    }
+    if (name == "command" || name == "velocity_command")
+    {
+      return std::make_shared<StateTerm>(
+        entries(params.velocity_command_name + "/", {"linear.x", "linear.y", "angular.z"}));
+    }
+    return nullptr;
+  };
 
   const auto names = split(require(md, "observation_names"));
   reject_unknown(ctx, "terms", names);
   Names extra_inputs;
-  for (const auto & kv : model.inputs) {
-    if (kv.first != obs_input_) {extra_inputs.push_back(kv.first);}
+  for (const auto & kv : model.inputs)
+  {
+    if (kv.first != obs_input_)
+    {
+      extra_inputs.push_back(kv.first);
+    }
   }
   reject_unknown(ctx, "extra_inputs", extra_inputs);
   terms_.clear();
   stamps_.clear();
   size_t single_dim = 0;
-  for (const auto & name : names) {
+  for (const auto & name : names)
+  {
     Term t;
     // Not a generated parameter: the term names come from the model metadata.
     const auto plugin = get_parameter<std::string>(ctx, "terms." + name + ".type", "");
-    if (!plugin.empty()) {
-      if (!term_loader_) {
+    if (!plugin.empty())
+    {
+      if (!term_loader_)
+      {
         term_loader_ = std::make_unique<pluginlib::ClassLoader<ObservationTerm>>(
           "policy_framework", "policy_framework::ObservationTerm");
       }
       t.term = term_loader_->createSharedInstance(plugin);
-    } else {
+    }
+    else
+    {
       t.term = builtin(name);
     }
-    if (!t.term) {
+    if (!t.term)
+    {
       throw std::runtime_error(fmt::format("Unsupported mjlab observation term '{}'", name));
     }
     auto term_ctx = ctx;
     term_ctx.name = ctx.name + ".terms." + name;
     t.dim = t.term->configure(term_ctx, model, state);
-    if (t.dim == 0) {
+    if (t.dim == 0)
+    {
       throw std::runtime_error(fmt::format("Observation term '{}' has size 0", name));
     }
     single_dim += t.dim;
@@ -319,55 +385,66 @@ void MjlabPreprocessor::configure(
   }
 
   const auto in = model.inputs.find(obs_input_);
-  if (in == model.inputs.end()) {
+  if (in == model.inputs.end())
+  {
     throw std::runtime_error(fmt::format("Model has no '{}' input", obs_input_));
   }
   const auto obs_dim = in->second.data.size();
-  if (md.count("observation_terms_dim")) {
+  if (md.count("observation_terms_dim"))
+  {
     const auto dims = parse_counts(md, "observation_terms_dim", names.size());
-    for (size_t k = 0; k < names.size(); ++k) {
-      if (dims[k] != terms_[k].dim) {
+    for (size_t k = 0; k < names.size(); ++k)
+    {
+      if (dims[k] != terms_[k].dim)
+      {
         throw std::runtime_error(
-                fmt::format(
-                  "Observation term '{}' has size {} in the model metadata but {} here", names[k],
-                  dims[k], terms_[k].dim));
+          fmt::format(
+            "Observation term '{}' has size {} in the model metadata but {} here", names[k],
+            dims[k], terms_[k].dim));
       }
     }
   }
   std::vector<size_t> lengths;
-  if (md.count("observation_terms_history_length")) {
+  if (md.count("observation_terms_history_length"))
+  {
     // pal_mjlab exports: a history length per term.
     lengths = parse_counts(md, "observation_terms_history_length", names.size(), 0);
     // mjlab's history_length 0 means "no history": the term still feeds its current frame.
-    for (auto & l : lengths) {l = std::max<size_t>(l, 1);}
-  } else {
-    if (single_dim == 0 || obs_dim % single_dim != 0) {
+    for (auto & l : lengths)
+    {
+      l = std::max<size_t>(l, 1);
+    }
+  }
+  else
+  {
+    if (single_dim == 0 || obs_dim % single_dim != 0)
+    {
       throw std::runtime_error(
-              fmt::format(
-                "Observation size {} is not a multiple of the single observation size {}",
-                obs_dim, single_dim));
+        fmt::format(
+          "Observation size {} is not a multiple of the single observation size {}", obs_dim,
+          single_dim));
     }
     lengths.assign(names.size(), obs_dim / single_dim);
   }
   size_t total = 0;
   history_length_ = 0;
-  for (size_t k = 0; k < terms_.size(); ++k) {
+  for (size_t k = 0; k < terms_.size(); ++k)
+  {
     terms_[k].history.assign(lengths[k] * terms_[k].dim, 0.0F);
     total += terms_[k].history.size();
     history_length_ = std::max(history_length_, lengths[k]);
   }
-  if (total != obs_dim) {
+  if (total != obs_dim)
+  {
     throw std::runtime_error(
-            fmt::format(
-              "The observation terms add up to {} values, but the '{}' input has {}", total,
-              obs_input_, obs_dim));
+      fmt::format(
+        "The observation terms add up to {} values, but the '{}' input has {}", total, obs_input_,
+        obs_dim));
   }
-  extra_inputs_.configure(
-    ctx, model, state, obs_input_, params.unknown_extra_inputs == "ignore");
+  extra_inputs_.configure(ctx, model, state, obs_input_, params.unknown_extra_inputs == "ignore");
   RCLCPP_INFO(
     ctx.node->get_logger(), "[%s] mjlab observation: %zu terms, single size %zu, history %zu%s",
-    ctx.name.c_str(), terms_.size(), single_dim, history_length_,
-    motion ? ", motion command" : "");
+    ctx.name.c_str(), terms_.size(), single_dim, history_length_, motion ? ", motion command" : "");
 }
 
 void MjlabPreprocessor::clear()
@@ -379,21 +456,28 @@ void MjlabPreprocessor::clear()
 void MjlabPreprocessor::activate()
 {
   extra_inputs_.reset();
-  for (auto & t : terms_) {t.term->activate();}
+  for (auto & t : terms_)
+  {
+    t.term->activate();
+  }
 }
 
 bool MjlabPreprocessor::ready(const DataStore & state) const
 {
   return std::all_of(
-    terms_.begin(), terms_.end(), [&](const Term & t) {return t.term->ready(state);});
+    terms_.begin(), terms_.end(), [&](const Term & t) { return t.term->ready(state); });
 }
 
 std::vector<std::string> MjlabPreprocessor::missing_inputs(const DataStore & state) const
 {
   std::vector<std::string> names;
   // stamps_ holds one entry per term, in the same order, carrying the term's name.
-  for (size_t k = 0; k < terms_.size(); ++k) {
-    if (!terms_[k].term->ready(state)) {names.push_back(stamps_[k].name);}
+  for (size_t k = 0; k < terms_.size(); ++k)
+  {
+    if (!terms_[k].term->ready(state))
+    {
+      names.push_back(stamps_[k].name);
+    }
   }
   extra_inputs_.append_missing(state, names);
   return names;
@@ -403,7 +487,8 @@ void MjlabPreprocessor::push(const DataStore & state, const TensorMap & last_out
 {
   // Oldest known stamp of the terms neither derived from previous outputs nor user commands.
   double obs_stamp = 0.0;
-  for (size_t k = 0; k < terms_.size(); ++k) {
+  for (size_t k = 0; k < terms_.size(); ++k)
+  {
     auto & t = terms_[k];
     // Drop the oldest entry, append the current value as the newest.
     const auto dim = static_cast<std::ptrdiff_t>(t.dim);
@@ -412,18 +497,24 @@ void MjlabPreprocessor::push(const DataStore & state, const TensorMap & last_out
     double stamp = t.term->compute(state, last_outputs, newest);
     // A value derived from the previous outputs has the stamp of the previous observation.
     const bool derived = stamp < 0.0;  // kFromPreviousOutputs
-    if (derived) {stamp = prev_obs_stamp_;}
+    if (derived)
+    {
+      stamp = prev_obs_stamp_;
+    }
     stamps_[k].stamp = stamp;
     stamps_[k].from_previous_outputs = derived;
     stamps_[k].receive_time = t.term->receive_time();
-    if (!derived && !stamps_[k].user_command && stamp > 0.0 &&
+    if (
+      !derived && !stamps_[k].user_command && stamp > 0.0 &&
       (obs_stamp <= 0.0 || stamp < obs_stamp))
     {
       obs_stamp = stamp;
     }
-    if (!history_filled_) {
+    if (!history_filled_)
+    {
       // Like mjlab's CircularBuffer: the first push after clear back-fills the whole history.
-      for (auto frame = t.history.begin(); frame + dim < t.history.end(); frame += dim) {
+      for (auto frame = t.history.begin(); frame + dim < t.history.end(); frame += dim)
+      {
         std::copy(newest, newest + t.dim, frame);
       }
     }
@@ -435,17 +526,24 @@ void MjlabPreprocessor::push(const DataStore & state, const TensorMap & last_out
 void MjlabPreprocessor::observe(const DataStore & state, const TensorMap & last_outputs)
 {
   // Before the first compute() there is no history to keep current: it back-fills then.
-  if (history_filled_ && ready(state)) {push(state, last_outputs);}
+  if (history_filled_ && ready(state))
+  {
+    push(state, last_outputs);
+  }
 }
 
 bool MjlabPreprocessor::compute(
   const DataStore & state, const TensorMap & last_outputs, TensorMap & inputs)
 {
-  if (!ready(state) || !extra_inputs_.ready(state)) {return false;}
+  if (!ready(state) || !extra_inputs_.ready(state))
+  {
+    return false;
+  }
   push(state, last_outputs);
   auto & obs = inputs.at(obs_input_).data;
   size_t offset = 0;
-  for (const auto & t : terms_) {
+  for (const auto & t : terms_)
+  {
     std::copy(
       t.history.begin(), t.history.end(), obs.begin() + static_cast<std::ptrdiff_t>(offset));
     offset += t.history.size();

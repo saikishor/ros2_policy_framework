@@ -35,11 +35,14 @@ std::atomic<size_t> g_allocations{0};
 void * operator new(std::size_t size)
 {
   ++g_allocations;
-  if (void * p = std::malloc(size == 0 ? 1 : size)) {return p;}
+  if (void * p = std::malloc(size == 0 ? 1 : size))
+  {
+    return p;
+  }
   throw std::bad_alloc();
 }
-void operator delete(void * p) noexcept {std::free(p);}
-void operator delete(void * p, std::size_t) noexcept {std::free(p);}
+void operator delete(void * p) noexcept { std::free(p); }
+void operator delete(void * p, std::size_t) noexcept { std::free(p); }
 
 using policy_framework::DataStore;
 using policy_framework::SafetyMonitor;
@@ -57,9 +60,9 @@ protected:
     commands.add("j1/stiffness");
   }
 
-  void configure() {monitor.configure(config, commands, state);}
+  void configure() { monitor.configure(config, commands, state); }
 
-  void set(const std::string & name, double v) {state.set(state.index(name), v, 0.0);}
+  void set(const std::string & name, double v) { state.set(state.index(name), v, 0.0); }
 
   /// IMU orientation turned by @p angle about the x axis.
   void tilt_imu(double angle)
@@ -83,7 +86,7 @@ protected:
   bool passes(double observation_stamp, double now)
   {
     const auto v = monitor.check(state, observation_stamp, now);
-    return std::none_of(v.begin(), v.end(), [](const auto & c) {return c.violated;});
+    return std::none_of(v.begin(), v.end(), [](const auto & c) { return c.violated; });
   }
 
   DataStore commands;

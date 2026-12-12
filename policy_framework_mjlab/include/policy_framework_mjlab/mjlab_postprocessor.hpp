@@ -65,7 +65,8 @@ std::vector<rclcpp::Parameter> make_gain_parameters(
  * With `gains_as_commands` the same gains are also written as command entries
  * `<joint>/stiffness` and `<joint>/damping` on every step, for a PD law in the controller
  * (policy_framework/PdEffortExecutor): gains then follow policy switches with no parameter
- * service involved. They are also the policy's initial commands, known before its first step. Missing metadata gains are then a configuration error.
+ * service involved. They are also the policy's initial commands, known before its first step.
+ * Missing metadata gains are then a configuration error.
  *
  * `uncommanded_joints` are actuated joints (they have an action) that get no command entry and
  * no gains, e.g. joints the policy was trained with but the robot does not have: the policy
@@ -92,7 +93,8 @@ public:
     policy_framework::DataStore & commands) override;
   /// Real-time safe: only flags the gains to be sent.
   void activate() override;
-  /// With `gains_as_commands`: the gains, so that a PD law can hold the robot before the first step.
+  /// With `gains_as_commands`: the gains, so that a PD law can hold the robot before the first
+  /// step.
   void initial_commands(policy_framework::DataStore & commands) override;
   bool compute(
     const policy_framework::TensorMap & outputs, double stamp,
@@ -100,10 +102,10 @@ public:
 
 private:
   std::vector<double> scale_, offset_;
-  std::vector<size_t> action_idx_;     ///< Action of each commanded joint.
+  std::vector<size_t> action_idx_;  ///< Action of each commanded joint.
   std::vector<size_t> position_idx_;
   std::vector<size_t> velocity_idx_;
-  std::vector<size_t> gain_idx_;       ///< stiffness, damping entries per actuated joint.
+  std::vector<size_t> gain_idx_;  ///< stiffness, damping entries per actuated joint.
   std::vector<double> gain_values_;
 
   GainsRequest gains_request_;

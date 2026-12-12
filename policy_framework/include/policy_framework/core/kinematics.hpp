@@ -123,7 +123,7 @@ public:
     size_t frame, size_t imu_frame, const Eigen::Vector3d & imu_angular_velocity) const;
 
   /// Call @p f(*this) under the lock: its reads all come from the same update().
-  template<typename F>
+  template <typename F>
   void with_lock(F && f) const
   {
     std::lock_guard<realtime_tools::prio_inherit_recursive_mutex> lock(mutex_);

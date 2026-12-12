@@ -34,7 +34,7 @@ TEST(MultiDofCommandExecutor, PublishesPositionsAsValuesAndVelocitiesAsValuesDot
   auto sub_node = std::make_shared<rclcpp::Node>("test_sub");
   MultiDOFCommand::SharedPtr received;
   auto sub = sub_node->create_subscription<MultiDOFCommand>(
-    "/test_reference", 10, [&](MultiDOFCommand::SharedPtr m) {received = m;});
+    "/test_reference", 10, [&](MultiDOFCommand::SharedPtr m) { received = m; });
 
   DataStore commands;
   const auto p1 = commands.add("j1/position");
@@ -50,7 +50,8 @@ TEST(MultiDofCommandExecutor, PublishesPositionsAsValuesAndVelocitiesAsValuesDot
   commands.set(p2, 2.0, 0.0);
   // j2/velocity never written: published as 0.
 
-  for (int i = 0; i < 200 && !received; ++i) {
+  for (int i = 0; i < 200 && !received; ++i)
+  {
     exec.write(commands);
     rclcpp::spin_some(sub_node);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));

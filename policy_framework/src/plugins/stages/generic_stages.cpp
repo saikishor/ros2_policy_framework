@@ -14,10 +14,10 @@
 
 #include "policy_framework/plugins/stages/generic_stages.hpp"
 
+#include <fmt/format.h>
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fmt/format.h>
 
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework/concat_preprocessor_parameters.hpp"
@@ -34,17 +34,22 @@ std::vector<size_t> register_entries(
   DataStore & store)
 {
   const auto it = tensors.find(tensor);
-  if (it == tensors.end()) {
+  if (it == tensors.end())
+  {
     throw std::runtime_error(fmt::format("Model has no tensor '{}'", tensor));
   }
-  if (it->second.data.size() != entries.size()) {
+  if (it->second.data.size() != entries.size())
+  {
     throw std::runtime_error(
-            fmt::format(
-              "Tensor '{}' has {} values but {} entries are configured", tensor,
-              it->second.data.size(), entries.size()));
+      fmt::format(
+        "Tensor '{}' has {} values but {} entries are configured", tensor, it->second.data.size(),
+        entries.size()));
   }
   std::vector<size_t> indices;
-  for (const auto & e : entries) {indices.push_back(store.add(e));}
+  for (const auto & e : entries)
+  {
+    indices.push_back(store.add(e));
+  }
   return indices;
 }
 
@@ -58,14 +63,21 @@ void ConcatPreprocessor::configure(
   const auto & entries = params.input_entries;
   indices_ = register_entries(model.inputs, tensor_, entries, state);
   stamps_.clear();
-  for (const auto & e : entries) {stamps_.push_back({e, 0.0});}
+  for (const auto & e : entries)
+  {
+    stamps_.push_back({e, 0.0});
+  }
 }
 
 bool ConcatPreprocessor::compute(const DataStore & state, const TensorMap &, TensorMap & inputs)
 {
-  if (!state.all_received(indices_)) {return false;}
+  if (!state.all_received(indices_))
+  {
+    return false;
+  }
   auto & data = inputs.at(tensor_).data;
-  for (size_t i = 0; i < indices_.size(); ++i) {
+  for (size_t i = 0; i < indices_.size(); ++i)
+  {
     data[i] = static_cast<float>(state.get(indices_[i]));
     stamps_[i].stamp = state.stamp(indices_[i]);
   }
@@ -83,7 +95,8 @@ void SplitPostprocessor::configure(
 bool SplitPostprocessor::compute(const TensorMap & outputs, double stamp, DataStore & commands)
 {
   const auto & data = outputs.at(tensor_).data;
-  for (size_t i = 0; i < indices_.size(); ++i) {
+  for (size_t i = 0; i < indices_.size(); ++i)
+  {
     commands.set(indices_[i], data[i], stamp);
   }
   return true;

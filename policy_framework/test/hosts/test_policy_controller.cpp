@@ -22,8 +22,8 @@
 #include <memory>
 #include <shared_mutex>
 #include <sstream>
-#include <thread>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -74,7 +74,8 @@ protected:
       {"walk.postprocessor", "policy_framework/SplitPostprocessor"},
       {"walk.output_entries", StringArray{"j1/position", "j2/position"}},
     };
-    if (with_reference_executor) {
+    if (with_reference_executor)
+    {
       params.push_back({"executors", StringArray{"ref"}});
       params.push_back({"ref.type", "policy_framework/ReferenceInterfaceExecutor"});
       params.push_back({"ref.prefix", "pid"});
@@ -93,12 +94,14 @@ protected:
   void assign()
   {
     std::vector<hardware_interface::LoanedStateInterface> loaned_states;
-    for (const auto & n : controller.state_interface_configuration().names) {
+    for (const auto & n : controller.state_interface_configuration().names)
+    {
       states.push_back(std::make_shared<StateInterface>(describe(n)));
       loaned_states.emplace_back(states.back());
     }
     std::vector<hardware_interface::LoanedCommandInterface> loaned_commands;
-    for (const auto & n : controller.command_interface_configuration().names) {
+    for (const auto & n : controller.command_interface_configuration().names)
+    {
       commands.push_back(std::make_shared<CommandInterface>(describe(n)));
       loaned_commands.emplace_back(commands.back(), nullptr);
     }
@@ -107,15 +110,23 @@ protected:
 
   void set_state(const std::string & name, double v)
   {
-    for (auto & s : states) {
-      if (s->get_name() == name) {ASSERT_TRUE(s->set_value(v));}
+    for (auto & s : states)
+    {
+      if (s->get_name() == name)
+      {
+        ASSERT_TRUE(s->set_value(v));
+      }
     }
   }
 
   double command(const std::string & name)
   {
-    for (auto & c : commands) {
-      if (c->get_name() == name) {return c->get_optional().value();}
+    for (auto & c : commands)
+    {
+      if (c->get_name() == name)
+      {
+        return c->get_optional().value();
+      }
     }
     ADD_FAILURE() << "no command interface " << name;
     return 0.0;
@@ -150,10 +161,11 @@ TEST_F(PolicyControllerTest, CleanupReleasesWhatConfigureLoaded)
   init({}, 50);
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   const auto node = controller.get_node();
-  const auto has_switch_service = [&node]() {
-      const auto services = node->get_service_names_and_types_by_node("policy_controller", "/");
-      return services.count("/policy_controller/switch_policy") > 0;
-    };
+  const auto has_switch_service = [&node]()
+  {
+    const auto services = node->get_service_names_and_types_by_node("policy_controller", "/");
+    return services.count("/policy_controller/switch_policy") > 0;
+  };
   ASSERT_TRUE(has_switch_service());
   ASSERT_EQ(node->cleanup().id(), State::PRIMARY_STATE_UNCONFIGURED);
   EXPECT_TRUE(controller.command_interface_configuration().names.empty());
@@ -173,8 +185,9 @@ TEST_F(PolicyControllerTest, ClaimsTheKinematicsInputsFromTheRobotDescription)
   auto names = controller.state_interface_configuration().names;
   std::sort(names.begin(), names.end());
   EXPECT_EQ(
-    names, (StringArray{"j1/position", "j1/velocity", "j2/position", "j2/velocity",
-      "j3/position", "j3/velocity"}));
+    names,
+    (StringArray{
+      "j1/position", "j1/velocity", "j2/position", "j2/velocity", "j3/position", "j3/velocity"}));
 }
 
 TEST_F(PolicyControllerTest, KinematicsIsUpdatedOnEveryUpdateNotOnlyPolicySteps)
@@ -195,9 +208,8 @@ TEST_F(PolicyControllerTest, KinematicsIsUpdatedOnEveryUpdateNotOnlyPolicySteps)
 
   set_state("j1/position", M_PI / 2);
   ASSERT_EQ(update(), controller_interface::return_type::OK);  // no policy step
-  EXPECT_TRUE(
-    kin->transform(link1).linear().isApprox(
-      Eigen::AngleAxisd(M_PI / 2, Eigen::Vector3d::UnitZ()).toRotationMatrix()));
+  EXPECT_TRUE(kin->transform(link1).linear().isApprox(
+    Eigen::AngleAxisd(M_PI / 2, Eigen::Vector3d::UnitZ()).toRotationMatrix()));
 }
 
 TEST_F(PolicyControllerTest, ClaimsTheSafetyEntryAsAStateInterface)
@@ -210,14 +222,13 @@ TEST_F(PolicyControllerTest, ClaimsTheSafetyEntryAsAStateInterface)
 
 TEST_F(PolicyControllerTest, InputsProvidedByTopicSourcesAreNotClaimed)
 {
-  init({
-    {"sources", StringArray{"js"}},
-    {"js.type", "policy_framework/JointStateSource"},
-    {"js.joints", StringArray{"j3"}}});
+  init(
+    {{"sources", StringArray{"js"}},
+     {"js.type", "policy_framework/JointStateSource"},
+     {"js.joints", StringArray{"j3"}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   EXPECT_EQ(
-    controller.state_interface_configuration().names,
-    (StringArray{"j1/position", "j2/position"}));
+    controller.state_interface_configuration().names, (StringArray{"j1/position", "j2/position"}));
 }
 
 TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
@@ -241,11 +252,11 @@ TEST_F(PolicyControllerTest, RemappedStateEntryIsReadFromItsStateInterface)
 
 TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
 {
-  for (const auto * remap : {
-      "j1/position=j1/absolute_position",     // not ':='
-      "j1/position:=",                        // no interface
-      ":=j1/absolute_position",               // no entry
-      "j9/position:=j9/absolute_position"})   // not a state entry
+  for (const auto * remap :
+       {"j1/position=j1/absolute_position",    // not ':='
+        "j1/position:=",                       // no interface
+        ":=j1/absolute_position",              // no entry
+        "j9/position:=j9/absolute_position"})  // not a state entry
   {
     init({{"state_interface_remap", StringArray{remap}}});
     EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << remap;
@@ -258,8 +269,8 @@ TEST_F(PolicyControllerTest, InvalidStateInterfaceRemapIsRejected)
 std::vector<rclcpp::Parameter> shared_interface_params(const StringArray & allowed)
 {
   return {
-    {"state_interface_remap", StringArray{
-        "j1/position:=j1/absolute_position", "j1/incremental_position:=j1/position"}},
+    {"state_interface_remap",
+     StringArray{"j1/position:=j1/absolute_position", "j1/incremental_position:=j1/position"}},
     {"allowed_shared_state_interfaces", allowed},
     {"safety_checks", StringArray{"homing"}},
     {"homing.type", "policy_framework/EncoderMismatchCheck"},
@@ -277,9 +288,9 @@ TEST_F(PolicyControllerTest, AStateInterfaceFeedingSeveralEntriesIsRefusedUnless
 
 TEST_F(PolicyControllerTest, AllowedSharedStateInterfacesMustBeTheSharedOnes)
 {
-  for (const auto & allowed : {
-      StringArray{"j2/position"},                            // j1/absolute_position not listed
-      StringArray{"j1/absolute_position", "j2/position"}})  // j2/position is not shared
+  for (const auto & allowed :
+       {StringArray{"j2/position"},                           // j1/absolute_position not listed
+        StringArray{"j1/absolute_position", "j2/position"}})  // j2/position is not shared
   {
     init(shared_interface_params(allowed));
     EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << allowed.back();
@@ -312,19 +323,21 @@ TEST_F(PolicyControllerTest, AllowingSharedStateInterfacesLeavesTheirUseToTheUse
 {
   // The encoder check compares the absolute encoder with itself: refused by default, accepted
   // (with a warning) once the user allows shared state interfaces.
-  for (const bool allow : {false, true}) {
+  for (const bool allow : {false, true})
+  {
     const auto allowed = allow ? StringArray{"j1/absolute_position"} : StringArray{};
-    init({
-      {"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}},
-      {"allowed_shared_state_interfaces", allowed},
-      {"safety_checks", StringArray{"homing"}},
-      {"homing.type", "policy_framework/EncoderMismatchCheck"},
-      {"homing.joints", StringArray{"j1"}},  // position_interface left at position
-      {"homing.tolerance", 0.1},
-      {"homing.on_fault", "error"}});
+    init(
+      {{"state_interface_remap", StringArray{"j1/position:=j1/absolute_position"}},
+       {"allowed_shared_state_interfaces", allowed},
+       {"safety_checks", StringArray{"homing"}},
+       {"homing.type", "policy_framework/EncoderMismatchCheck"},
+       {"homing.joints", StringArray{"j1"}},  // position_interface left at position
+       {"homing.tolerance", 0.1},
+       {"homing.on_fault", "error"}});
     EXPECT_EQ(
       controller.configure().id(),
-      allow ? State::PRIMARY_STATE_INACTIVE : State::PRIMARY_STATE_UNCONFIGURED) << allow;
+      allow ? State::PRIMARY_STATE_INACTIVE : State::PRIMARY_STATE_UNCONFIGURED)
+      << allow;
     controller.get_node()->shutdown();
   }
 }
@@ -380,7 +393,8 @@ TEST_F(PolicyControllerTest, MeasuresEveryItemOfTheUpdate)
   // Synchronous: the policy step is one of the items of the update.
   EXPECT_LE(
     u.state_read_time_us + u.read_sources_time_us + u.kinematics_time_us + u.safety_time_us +
-    controller.timing().step_time_us + u.executors_time_us, u.update_time_us);
+      controller.timing().step_time_us + u.executors_time_us,
+    u.update_time_us);
 }
 
 TEST_F(PolicyControllerTest, PublishesItsIntrospectionOnItsOwnTopic)
@@ -393,19 +407,20 @@ TEST_F(PolicyControllerTest, PublishesItsIntrospectionOnItsOwnTopic)
   std::vector<std::string> names;
   auto sub = listener->create_subscription<pal_statistics_msgs::msg::StatisticsNames>(
     "/policy_controller/introspection_data/names", rclcpp::QoS(1).reliable().transient_local(),
-    [&](const pal_statistics_msgs::msg::StatisticsNames & msg) {names = msg.names;});
+    [&](const pal_statistics_msgs::msg::StatisticsNames & msg) { names = msg.names; });
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-  while (names.empty() && std::chrono::steady_clock::now() < deadline) {
+  while (names.empty() && std::chrono::steady_clock::now() < deadline)
+  {
     ASSERT_EQ(update(), controller_interface::return_type::OK);
     rclcpp::spin_some(listener);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
   // Local to the controller: no `<controller>.` prefix as in ros2_control's shared topic.
   for (const auto & expected : StringArray{
-      "step_time_us", "preprocessor_time_us", "inference_time_us", "postprocessor_time_us",
-      "observation_age_ms", "input_age_ms.walk.j1/position", "update_time_us",
-      "state_read_time_us", "read_sources_time_us", "kinematics_time_us", "safety_time_us",
-      "executors_time_us"})
+         "step_time_us", "preprocessor_time_us", "inference_time_us", "postprocessor_time_us",
+         "observation_age_ms", "input_age_ms.walk.j1/position", "update_time_us",
+         "state_read_time_us", "read_sources_time_us", "kinematics_time_us", "safety_time_us",
+         "executors_time_us"})
   {
     EXPECT_NE(std::find(names.begin(), names.end(), expected), names.end()) << expected;
   }
@@ -432,18 +447,17 @@ TEST_F(PolicyControllerTest, WithoutExecutorsNoCommandInterfaceIsClaimed)
   with_reference_executor = false;
   init();
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
-  EXPECT_EQ(
-    controller.command_interface_configuration().type, interface_configuration_type::NONE);
+  EXPECT_EQ(controller.command_interface_configuration().type, interface_configuration_type::NONE);
 }
 
 TEST_F(PolicyControllerTest, PdEffortExecutorComputesEffortAndZeroesItOnDeactivation)
 {
   with_reference_executor = false;
-  init({
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{1.0, 1.0}}});
+  init(
+    {{"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{1.0, 1.0}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   EXPECT_EQ(
     controller.state_interface_configuration().names,
@@ -470,14 +484,14 @@ TEST_F(PolicyControllerTest, PdEffortExecutorComputesEffortAndZeroesItOnDeactiva
 TEST_F(PolicyControllerTest, ExecutorsHoldTheRobotUntilThePolicyProducesCommands)
 {
   with_reference_executor = false;
-  init({
-    {"sources", StringArray{"js"}},  // j3 from a topic that never publishes: the policy waits
-    {"js.type", "policy_framework/JointStateSource"},
-    {"js.joints", StringArray{"j3"}},
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{1.0, 1.0}}});
+  init(
+    {{"sources", StringArray{"js"}},  // j3 from a topic that never publishes: the policy waits
+     {"js.type", "policy_framework/JointStateSource"},
+     {"js.joints", StringArray{"j3"}},
+     {"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{1.0, 1.0}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -503,11 +517,11 @@ TEST_F(PolicyControllerTest, ExecutorsHoldTheRobotUntilThePolicyProducesCommands
 TEST_F(PolicyControllerTest, RefusesToActivateWhileAStateInterfaceIsNaN)
 {
   with_reference_executor = false;
-  init({
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{0.0, 0.0}}});
+  init(
+    {{"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{0.0, 0.0}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   set_state("j1/position", 1.0);
@@ -521,16 +535,15 @@ TEST_F(PolicyControllerTest, RefusesToActivateWhileAStateInterfaceIsNaN)
   EXPECT_DOUBLE_EQ(command("j1/effort"), 10.0 * (4.5 - 1.0));  // following the policy
 }
 
-
 TEST_F(PolicyControllerTest, WithoutTheActivationCheckWaitsForAStateInterfaceThatIsNaN)
 {
   with_reference_executor = false;
-  init({
-    {"check_on_activation", false},
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{0.0, 0.0}}});
+  init(
+    {{"check_on_activation", false},
+     {"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{0.0, 0.0}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   set_state("j1/position", 1.0);
@@ -547,12 +560,12 @@ TEST_F(PolicyControllerTest, WithoutTheActivationCheckWaitsForAStateInterfaceTha
 TEST_F(PolicyControllerTest, FailsWhenAStateInterfaceCannotBeReadForTooLong)
 {
   with_reference_executor = false;
-  init({
-    {"max_failed_reads", 2},
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{0.0, 0.0}}});
+  init(
+    {{"max_failed_reads", 2},
+     {"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{0.0, 0.0}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -565,7 +578,9 @@ TEST_F(PolicyControllerTest, FailsWhenAStateInterfaceCannotBeReadForTooLong)
   // Another thread (e.g. an asynchronous hardware component) keeps j1/position locked.
   auto & mutex = states.front()->get_mutex();
   std::promise<void> locked, release;
-  std::thread writer([&]() {
+  std::thread writer(
+    [&]()
+    {
       std::unique_lock<std::shared_mutex> lock(mutex);
       locked.set_value();
       release.get_future().wait();
@@ -585,12 +600,13 @@ TEST_F(PolicyControllerTest, FailsWhenAStateInterfaceCannotBeReadForTooLong)
 TEST_F(PolicyControllerTest, PolicyRunsAtPolicyRateAndExecutorsOnEveryUpdate)
 {
   with_reference_executor = false;
-  init({
-    {"policy_rate", 50.0},
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{0.0, 0.0}}}, 100);
+  init(
+    {{"policy_rate", 50.0},
+     {"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{0.0, 0.0}}},
+    100);
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -617,13 +633,14 @@ TEST_F(PolicyControllerTest, NegativePolicyRateIsRejected)
 TEST_F(PolicyControllerTest, AsyncInferenceKeepsThePdLawInTheUpdateLoop)
 {
   with_reference_executor = false;
-  init({
-    {"policy_rate", 50.0},
-    {"async_inference", true},
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{0.0, 0.0}}}, 100);
+  init(
+    {{"policy_rate", 50.0},
+     {"async_inference", true},
+     {"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{0.0, 0.0}}},
+    100);
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -639,7 +656,8 @@ TEST_F(PolicyControllerTest, AsyncInferenceKeepsThePdLawInTheUpdateLoop)
   // than a fixed sleep: the first inference can be slow on a loaded machine, and a trigger can
   // be skipped (the inference thread holds its lock at that moment), so the first step may be
   // a later one; every step sees the same state until the joint moves below.
-  for (int i = 0; i < 200 && command("j1/effort") <= 0.0; ++i) {  // 0 until applied
+  for (int i = 0; i < 200 && command("j1/effort") <= 0.0; ++i)
+  {  // 0 until applied
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     ASSERT_EQ(update(), controller_interface::return_type::OK);
   }
@@ -670,15 +688,17 @@ TEST_F(PolicyControllerTest, AsyncInferenceIgnoresTheParametersOfIsAsync)
 
 TEST_F(PolicyControllerTest, AsyncInferenceRejectsANegativeCpu)
 {
-  init({{"async_inference", true},
-      {"inference_async_parameters.cpu_affinity", std::vector<int64_t>{-1}}});
+  init(
+    {{"async_inference", true},
+     {"inference_async_parameters.cpu_affinity", std::vector<int64_t>{-1}}});
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
 }
 
 TEST_F(PolicyControllerTest, AsyncInferenceRunsPinnedToACpu)
 {
-  init({{"async_inference", true},
-      {"inference_async_parameters.cpu_affinity", std::vector<int64_t>{0}}});
+  init(
+    {{"async_inference", true},
+     {"inference_async_parameters.cpu_affinity", std::vector<int64_t>{0}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
 }
 
@@ -697,35 +717,35 @@ TEST_F(PolicyControllerTest, PolicyRateMustDivideTheUpdateRate)
 TEST_F(PolicyControllerTest, TopicExecutorsAreRejected)
 {
   with_reference_executor = false;
-  init({
-    {"executors", StringArray{"pub"}},
-    {"pub.type", "policy_framework/MultiDofCommandExecutor"}});
+  init(
+    {{"executors", StringArray{"pub"}}, {"pub.type", "policy_framework/MultiDofCommandExecutor"}});
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
 }
 
 TEST_F(PolicyControllerTest, ExecutorFeedbackMustComeFromStateInterfaces)
 {
   with_reference_executor = false;
-  init({
-    {"sources", StringArray{"js"}},
-    {"js.type", "policy_framework/JointStateSource"},  // provides every joint
-    {"executors", StringArray{"pd"}},
-    {"pd.type", "policy_framework/PdEffortExecutor"},
-    {"pd.stiffness", std::vector<double>{10.0, 10.0}},
-    {"pd.damping", std::vector<double>{1.0, 1.0}}});
+  init(
+    {{"sources", StringArray{"js"}},
+     {"js.type", "policy_framework/JointStateSource"},  // provides every joint
+     {"executors", StringArray{"pd"}},
+     {"pd.type", "policy_framework/PdEffortExecutor"},
+     {"pd.stiffness", std::vector<double>{10.0, 10.0}},
+     {"pd.damping", std::vector<double>{1.0, 1.0}}});
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
 }
 
 TEST_F(PolicyControllerTest, TwoExecutorsCannotClaimTheSameInterface)
 {
-  init({
-    {"executors", StringArray{"ref", "ref2"}},
-    {"ref2.type", "policy_framework/ReferenceInterfaceExecutor"},
-    {"ref2.prefix", "pid"}});
+  init(
+    {{"executors", StringArray{"ref", "ref2"}},
+     {"ref2.type", "policy_framework/ReferenceInterfaceExecutor"},
+     {"ref2.prefix", "pid"}});
   EXPECT_EQ(controller.configure().id(), State::PRIMARY_STATE_UNCONFIGURED);
 }
 
-/// A PD controller whose safety check fails while |j1/velocity| > 10, with the reaction @p on_fault.
+/// A PD controller whose safety check fails while |j1/velocity| > 10, with the reaction @p
+/// on_fault.
 class ControllerSafetyTest : public PolicyControllerTest
 {
 protected:
@@ -769,11 +789,11 @@ protected:
     rclcpp::executors::SingleThreadedExecutor exec;
     exec.add_node(controller.get_node()->get_node_base_interface());
     exec.add_node(helper);
-    auto client =
-      helper->create_client<std_srvs::srv::Trigger>("/policy_controller/reset_safety");
+    auto client = helper->create_client<std_srvs::srv::Trigger>("/policy_controller/reset_safety");
     ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(2)));
     auto future = client->async_send_request(std::make_shared<std_srvs::srv::Trigger::Request>());
-    ASSERT_EQ(exec.spin_until_future_complete(future, std::chrono::seconds(2)),
+    ASSERT_EQ(
+      exec.spin_until_future_complete(future, std::chrono::seconds(2)),
       rclcpp::FutureReturnCode::SUCCESS);
     EXPECT_TRUE(future.get()->success) << future.get()->message;
     exec.remove_node(controller.get_node()->get_node_base_interface());
@@ -800,19 +820,20 @@ TEST_F(ControllerSafetyTest, RefusesToActivateWhileACheckStopsThePolicy)
 TEST_F(ControllerSafetyTest, TheActivationCheckSeesTheInputSources)
 {
   // A check on an entry that only a source provides (e.g. a topic) must see it at activation.
-  init_checked("damp", {
-    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0},
-    {"sources", StringArray{"fixed"}},
-    {"fixed.type", "policy_framework/ConstantSource"},
-    {"fixed.entries", StringArray{"robot/mode"}},
-    {"fixed.values", std::vector<double>{5.0}},
-    {"safety_checks", StringArray{"speed", "mode"}},
-    {"mode.type", "policy_framework/StateBoundsCheck"},
-    {"mode.prefixes", StringArray{"robot"}},
-    {"mode.interfaces", StringArray{"mode"}},
-    {"mode.mode.min", 0.0},
-    {"mode.mode.max", 1.0},
-    {"mode.on_fault", "damp"}});
+  init_checked(
+    "damp", {{"pd.fault_damping.j1", 2.0},
+             {"pd.fault_damping.j2", 2.0},
+             {"sources", StringArray{"fixed"}},
+             {"fixed.type", "policy_framework/ConstantSource"},
+             {"fixed.entries", StringArray{"robot/mode"}},
+             {"fixed.values", std::vector<double>{5.0}},
+             {"safety_checks", StringArray{"speed", "mode"}},
+             {"mode.type", "policy_framework/StateBoundsCheck"},
+             {"mode.prefixes", StringArray{"robot"}},
+             {"mode.interfaces", StringArray{"mode"}},
+             {"mode.mode.min", 0.0},
+             {"mode.mode.max", 1.0},
+             {"mode.on_fault", "damp"}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   set_state("j1/position", 1.0);
@@ -823,8 +844,9 @@ TEST_F(ControllerSafetyTest, TheActivationCheckSeesTheInputSources)
 
 TEST_F(ControllerSafetyTest, WithoutTheActivationCheckAFailingCheckReactsInTheFirstUpdate)
 {
-  init_checked("damp", {
-    {"check_on_activation", false}, {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}});
+  init_checked(
+    "damp",
+    {{"check_on_activation", false}, {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   set_state("j1/velocity", 20.0);
@@ -845,9 +867,11 @@ TEST_F(ControllerSafetyTest, AResetFollowsThePolicyAgainWithoutReactivation)
 {
   // With max_input_age: the observation of the last step before the fault is old by now, which
   // must not fault again after the reset.
-  init_checked("damp", {
-    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"safety.max_input_age", 0.1},
-    {"safety.input_age_on_fault", "damp"}});
+  init_checked(
+    "damp", {{"pd.fault_damping.j1", 2.0},
+             {"pd.fault_damping.j2", 2.0},
+             {"safety.max_input_age", 0.1},
+             {"safety.input_age_on_fault", "damp"}});
   start();
   set_state("j1/velocity", 20.0);
   EXPECT_EQ(update(), controller_interface::return_type::OK);
@@ -874,8 +898,9 @@ TEST_F(ControllerSafetyTest, AResetWhileTheCheckStillFailsKeepsTheReaction)
 
 TEST_F(ControllerSafetyTest, AResetWithAsyncInferenceDropsAStepFromBeforeTheFault)
 {
-  init_checked("damp", {
-    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"async_inference", true}});
+  init_checked(
+    "damp",
+    {{"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"async_inference", true}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -893,7 +918,8 @@ TEST_F(ControllerSafetyTest, AResetWithAsyncInferenceDropsAStepFromBeforeTheFaul
   EXPECT_DOUBLE_EQ(command("j1/effort"), 0.0);
   // A trigger is dropped while the inference thread holds its lock: retry, as the controller
   // does on every update.
-  for (int i = 0; i < 100 && std::abs(command("j1/effort")) < 1e-9; ++i) {
+  for (int i = 0; i < 100 && std::abs(command("j1/effort")) < 1e-9; ++i)
+  {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     EXPECT_EQ(update(), controller_interface::return_type::OK);
   }
@@ -966,8 +992,9 @@ TEST_F(ControllerSafetyTest, LogKeepsFollowingThePolicy)
 
 TEST_F(ControllerSafetyTest, AFailedStepUsesOnPolicyFailure)
 {
-  init_checked("error", {
-    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"on_policy_failure", "damp"}});
+  init_checked(
+    "error",
+    {{"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"on_policy_failure", "damp"}});
   start();
   set_state("j1/position", std::nan(""));  // the model answers NaN: the step fails
   set_state("j1/velocity", 1.0);
@@ -977,8 +1004,9 @@ TEST_F(ControllerSafetyTest, AFailedStepUsesOnPolicyFailure)
 
 TEST_F(ControllerSafetyTest, ReactsAtOnceWithAsyncInference)
 {
-  init_checked("damp", {
-    {"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"async_inference", true}});
+  init_checked(
+    "damp",
+    {{"pd.fault_damping.j1", 2.0}, {"pd.fault_damping.j2", 2.0}, {"async_inference", true}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);
@@ -998,12 +1026,13 @@ TEST_F(ControllerSafetyTest, ReactsAtOnceWithAsyncInference)
 
 TEST_F(PolicyControllerTest, PublishesTheAgeOfEachInputOfTheStep)
 {
-  init({{"policies", StringArray{"walk", "jump"}},
-    {"jump.preprocessor", "policy_framework/ConcatPreprocessor"},
-    {"jump.input_entries", StringArray{"j3/position", "j2/position", "j1/position"}},
-    {"jump.model_path", std::string(TEST_MODELS_DIR) + "/affine.onnx"},
-    {"jump.postprocessor", "policy_framework/SplitPostprocessor"},
-    {"jump.output_entries", StringArray{"j1/position", "j2/position"}}});
+  init(
+    {{"policies", StringArray{"walk", "jump"}},
+     {"jump.preprocessor", "policy_framework/ConcatPreprocessor"},
+     {"jump.input_entries", StringArray{"j3/position", "j2/position", "j1/position"}},
+     {"jump.model_path", std::string(TEST_MODELS_DIR) + "/affine.onnx"},
+     {"jump.postprocessor", "policy_framework/SplitPostprocessor"},
+     {"jump.output_entries", StringArray{"j1/position", "j2/position"}}});
   ASSERT_EQ(controller.configure().id(), State::PRIMARY_STATE_INACTIVE);
   assign();
   ASSERT_EQ(controller.get_node()->activate().id(), State::PRIMARY_STATE_ACTIVE);

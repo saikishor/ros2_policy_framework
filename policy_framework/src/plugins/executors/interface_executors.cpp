@@ -38,7 +38,10 @@ namespace
 /// Value of a received, finite entry.
 std::optional<double> valid(const DataStore & store, size_t i)
 {
-  if (!store.received(i)) {return std::nullopt;}
+  if (!store.received(i))
+  {
+    return std::nullopt;
+  }
   const double v = store.get(i);
   return std::isfinite(v) ? std::optional<double>(v) : std::nullopt;
 }
@@ -52,7 +55,8 @@ std::optional<double> valid(const DataStore & store, size_t i)
 void check_joint_names(
   const PluginContext & ctx, const std::string & key, const std::vector<std::string> & joints)
 {
-  if (const auto param = unknown_parameter(ctx, key, joints)) {
+  if (const auto param = unknown_parameter(ctx, key, joints))
+  {
     throw std::runtime_error(fmt::format("{}: not a driven joint", *param));
   }
 }
@@ -64,26 +68,33 @@ void PdEffortExecutor::configure(
 {
   const auto params = pd_effort_executor::ParamListener(ctx.node, ctx.name).get_params();
   auto names = params.joints;
-  if (names.empty()) {
-    for (const auto & n : commands.names()) {
-      if (const auto joint = strip_suffix(n, "/position")) {names.push_back(*joint);}
+  if (names.empty())
+  {
+    for (const auto & n : commands.names())
+    {
+      if (const auto joint = strip_suffix(n, "/position"))
+      {
+        names.push_back(*joint);
+      }
     }
   }
   // An executor that drives nothing would let the host run the policy without commanding.
-  if (names.empty()) {
+  if (names.empty())
+  {
     throw std::runtime_error(
-            fmt::format("{}: no joints, and no <joint>/position command entry", ctx.name));
+      fmt::format("{}: no joints, and no <joint>/position command entry", ctx.name));
   }
   const auto & effort = params.effort_interface;
   const auto & kp = params.stiffness;
   const auto & kd = params.damping;
-  auto check_size = [&](const std::vector<double> & v, const std::string & what) {
-      if (!v.empty() && v.size() != names.size()) {
-        throw std::runtime_error(
-                fmt::format(
-                  "{}: {} has {} values for {} joints", ctx.name, what, v.size(), names.size()));
-      }
-    };
+  auto check_size = [&](const std::vector<double> & v, const std::string & what)
+  {
+    if (!v.empty() && v.size() != names.size())
+    {
+      throw std::runtime_error(
+        fmt::format("{}: {} has {} values for {} joints", ctx.name, what, v.size(), names.size()));
+    }
+  };
   check_size(kp, "stiffness");
   check_size(kd, "damping");
   check_joint_names(ctx, "fault_damping", names);
@@ -92,32 +103,41 @@ void PdEffortExecutor::configure(
   joints_.clear();
   interfaces_.clear();
   feedback_.clear();
-  for (size_t i = 0; i < names.size(); ++i) {
+  for (size_t i = 0; i < names.size(); ++i)
+  {
     const auto & j = names[i];
     const auto ref_pos = commands.find(j + "/position");
-    if (!ref_pos) {
+    if (!ref_pos)
+    {
       throw std::runtime_error(fmt::format("{}: no command entry {}/position", ctx.name, j));
     }
-    Joint joint{*ref_pos, state.add(j + "/position"), state.add(j + "/velocity"),
-      commands.find(j + "/velocity"), commands.find(j + "/stiffness"),
+    Joint joint{
+      *ref_pos,
+      state.add(j + "/position"),
+      state.add(j + "/velocity"),
+      commands.find(j + "/velocity"),
+      commands.find(j + "/stiffness"),
       commands.find(j + "/damping")};
-    if ((!joint.kp_entry && kp.empty()) || (!joint.kd_entry && kd.empty())) {
+    if ((!joint.kp_entry && kp.empty()) || (!joint.kd_entry && kd.empty()))
+    {
       throw std::runtime_error(
-              fmt::format(
-                "{}: no gains for {} (neither stiffness/damping command entries nor parameters)",
-                ctx.name, j));
+        fmt::format(
+          "{}: no gains for {} (neither stiffness/damping command entries nor parameters)",
+          ctx.name, j));
     }
     joint.has_kp = !kp.empty();
     joint.has_kd = !kd.empty();
     joint.kp = joint.has_kp ? kp[i] : 0.0;
     joint.kd = joint.has_kd ? kd[i] : 0.0;
-    auto non_negative = [&](const std::string & key) {
-        const double v = get_parameter<double>(ctx, key + "." + j, 0.0);
-        if (v < 0.0) {
-          throw std::runtime_error(fmt::format("{}: {}.{} is {}, below zero", ctx.name, key, j, v));
-        }
-        return v;
-      };
+    auto non_negative = [&](const std::string & key)
+    {
+      const double v = get_parameter<double>(ctx, key + "." + j, 0.0);
+      if (v < 0.0)
+      {
+        throw std::runtime_error(fmt::format("{}: {}.{} is {}, below zero", ctx.name, key, j, v));
+      }
+      return v;
+    };
     joint.limit = non_negative("effort_limits");
     joint.fault_kd = non_negative("fault_damping");
     joints_.push_back(joint);
@@ -132,15 +152,17 @@ double PdEffortExecutor::effort(
   const DataStore & commands, const DataStore & state)
 {
   // Gains: the command entry once the policy wrote it, else the parameter if there is one.
-  auto gain = [&](const std::optional<size_t> & entry, bool has_param, double param) {
-      auto g = entry ? valid(commands, *entry) : std::nullopt;
-      return g || !has_param ? g : std::optional<double>(param);
-    };
+  auto gain = [&](const std::optional<size_t> & entry, bool has_param, double param)
+  {
+    auto g = entry ? valid(commands, *entry) : std::nullopt;
+    return g || !has_param ? g : std::optional<double>(param);
+  };
   const auto q = valid(state, j.q);
   const auto dq = valid(state, j.dq);
   const auto kp = gain(j.kp_entry, j.has_kp, j.kp);
   const auto kd = gain(j.kd_entry, j.has_kd, j.kd);
-  if (!ref || !q || !dq || !ref_vel || !kp || !kd) {
+  if (!ref || !q || !dq || !ref_vel || !kp || !kd)
+  {
     return std::numeric_limits<double>::quiet_NaN();
   }
   const double u = *kp * (*ref - *q) + *kd * (*ref_vel - *dq);
@@ -150,7 +172,8 @@ double PdEffortExecutor::effort(
 void PdEffortExecutor::write(
   const DataStore & commands, const DataStore & state, std::vector<double> & values)
 {
-  for (size_t i = 0; i < joints_.size(); ++i) {
+  for (size_t i = 0; i < joints_.size(); ++i)
+  {
     const auto & j = joints_[i];
     values[i] = effort(
       j, valid(commands, j.ref_pos),
@@ -161,35 +184,49 @@ void PdEffortExecutor::write(
 void PdEffortExecutor::write_initial(
   const DataStore & commands, const DataStore & state, std::vector<double> & values, bool start)
 {
-  for (size_t i = 0; i < joints_.size(); ++i) {
+  for (size_t i = 0; i < joints_.size(); ++i)
+  {
     auto & j = joints_[i];
-    if (start || !j.hold_q) {j.hold_q = valid(state, j.q);}
+    if (start || !j.hold_q)
+    {
+      j.hold_q = valid(state, j.q);
+    }
     values[i] = effort(j, j.hold_q, 0.0, commands, state);
   }
 }
 
 bool PdEffortExecutor::supports_fault_reaction(FaultReaction reaction) const
 {
-  if (reaction != FaultReaction::DAMP) {return true;}
-  return !joints_.empty() && std::all_of(
-    joints_.begin(), joints_.end(), [](const Joint & j) {return j.fault_kd > 0.0;});
+  if (reaction != FaultReaction::DAMP)
+  {
+    return true;
+  }
+  return !joints_.empty() &&
+         std::all_of(
+           joints_.begin(), joints_.end(), [](const Joint & j) { return j.fault_kd > 0.0; });
 }
 
 void PdEffortExecutor::fault(
   const DataStore & commands, const DataStore & state, std::vector<double> & values,
   FaultReaction reaction, bool start)
 {
-  switch (reaction) {
+  switch (reaction)
+  {
     case FaultReaction::HOLD:
       write_initial(commands, state, values, start);
-      // write_initial() leaves a joint it cannot compute unchanged; after a fault that would keep the
-      // last effort of the policy applied.
-      for (auto & v : values) {
-        if (std::isnan(v)) {v = 0.0;}
+      // write_initial() leaves a joint it cannot compute unchanged; after a fault that would keep
+      // the last effort of the policy applied.
+      for (auto & v : values)
+      {
+        if (std::isnan(v))
+        {
+          v = 0.0;
+        }
       }
       return;
     case FaultReaction::DAMP:
-      for (size_t i = 0; i < joints_.size(); ++i) {
+      for (size_t i = 0; i < joints_.size(); ++i)
+      {
         const auto & j = joints_[i];
         const auto dq = valid(state, j.dq);
         const double u = dq ? -j.fault_kd * *dq : 0.0;
@@ -213,29 +250,36 @@ void ReferenceInterfaceExecutor::configure(
   const auto & kinds = params.interfaces;
   entries_.clear();
   interfaces_.clear();
-  for (size_t i = 0; i < commands.size(); ++i) {
+  for (size_t i = 0; i < commands.size(); ++i)
+  {
     const auto & name = commands.names()[i];
     const bool selected = std::any_of(
-      kinds.begin(), kinds.end(), [&](const std::string & k) {return strip_suffix(name, "/" + k).has_value();});
-    if (!selected) {continue;}
+      kinds.begin(), kinds.end(),
+      [&](const std::string & k) { return strip_suffix(name, "/" + k).has_value(); });
+    if (!selected)
+    {
+      continue;
+    }
     entries_.push_back(i);
     interfaces_.push_back(prefix.empty() ? name : prefix + "/" + name);
   }
   // E.g. a typo in `interfaces`: the executor would claim and write nothing.
-  if (entries_.empty()) {
+  if (entries_.empty())
+  {
     throw std::runtime_error(
-            fmt::format(
-              "{}: no command entry <joint>/<interface> for interfaces [{}]", ctx.name,
-              fmt::join(kinds, ", ")));
+      fmt::format(
+        "{}: no command entry <joint>/<interface> for interfaces [{}]", ctx.name,
+        fmt::join(kinds, ", ")));
   }
 }
 
 void ReferenceInterfaceExecutor::write(
   const DataStore & commands, const DataStore &, std::vector<double> & values)
 {
-  for (size_t i = 0; i < entries_.size(); ++i) {
-    values[i] = commands.received(entries_[i]) ? commands.get(entries_[i]) :
-      std::numeric_limits<double>::quiet_NaN();
+  for (size_t i = 0; i < entries_.size(); ++i)
+  {
+    values[i] = commands.received(entries_[i]) ? commands.get(entries_[i])
+                                               : std::numeric_limits<double>::quiet_NaN();
   }
 }
 

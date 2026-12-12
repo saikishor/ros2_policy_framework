@@ -29,11 +29,11 @@ namespace policy_framework
 void ConstantSource::configure(const PluginContext & ctx)
 {
   const auto params = constant_source::ParamListener(ctx.node, ctx.name).get_params();
-  if (params.values.size() != params.entries.size()) {
+  if (params.values.size() != params.entries.size())
+  {
     throw std::runtime_error(
-            fmt::format(
-              "{}: {} values for {} entries", ctx.name, params.values.size(),
-              params.entries.size()));
+      fmt::format(
+        "{}: {} values for {} entries", ctx.name, params.values.size(), params.entries.size()));
   }
   entries_ = params.entries;
   values_ = params.values;
@@ -49,14 +49,22 @@ bool ConstantSource::provides(const std::string & name) const
 
 void ConstantSource::read(DataStore & state, double now)
 {
-  if (!resolved_) {
+  if (!resolved_)
+  {
     // Once: every entry is registered before the first cycle.
     indices_.clear();
-    for (const auto & e : entries_) {indices_.push_back(state.find(e));}
+    for (const auto & e : entries_)
+    {
+      indices_.push_back(state.find(e));
+    }
     resolved_ = true;
   }
-  for (size_t i = 0; i < entries_.size(); ++i) {
-    if (indices_[i]) {state.set(*indices_[i], values_[i], now);}
+  for (size_t i = 0; i < entries_.size(); ++i)
+  {
+    if (indices_[i])
+    {
+      state.set(*indices_[i], values_[i], now);
+    }
   }
   last_read_ = now;
 }

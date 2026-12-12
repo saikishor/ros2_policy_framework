@@ -20,8 +20,8 @@
 #include <stdexcept>
 #include <string>
 
-#include "realtime_tools/realtime_buffer.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "realtime_tools/realtime_buffer.hpp"
 #include "rosidl_runtime_cpp/traits.hpp"
 
 namespace policy_framework
@@ -50,7 +50,7 @@ public:
   virtual void latch() = 0;
 };
 
-template<typename MsgT>
+template <typename MsgT>
 class LatestMessage : public LatchedTopic
 {
 public:
@@ -69,23 +69,22 @@ public:
   {
     clock_ = node->get_clock();
     sub_ = node->template create_subscription<MsgT>(
-      topic, rclcpp::SystemDefaultsQoS(), [this](const std::shared_ptr<const MsgT> msg) {
-        buffer_.writeFromNonRT(Received{msg, clock_->now().seconds()});
-      });
+      topic, rclcpp::SystemDefaultsQoS(), [this](const std::shared_ptr<const MsgT> msg)
+      { buffer_.writeFromNonRT(Received{msg, clock_->now().seconds()}); });
   }
 
   /// @return The latest message and when it arrived. Real-time safe.
-  Received get() {return *buffer_.readFromRT();}
+  Received get() { return *buffer_.readFromRT(); }
 
   /// @return Current time of the node clock (the receive_time clock), seconds.
-  double now() const {return clock_->now().seconds();}
+  double now() const { return clock_->now().seconds(); }
 
   /// Take the latest message as the one latched() returns. Real-time safe; call from the
   /// thread that reads latched().
-  void latch() override {latched_ = get();}
+  void latch() override { latched_ = get(); }
 
   /// @return The message taken by the last latch() (null before any). Real-time safe.
-  const Received & latched() const {return latched_;}
+  const Received & latched() const { return latched_; }
 
 private:
   rclcpp::Clock::SharedPtr clock_;
@@ -111,13 +110,14 @@ public:
    * @param topic Resolved against @p node, so `~/x` and its full name are the same topic.
    * @throws std::runtime_error when @p topic is already read with another message type.
    */
-  template<typename MsgT>
+  template <typename MsgT>
   std::shared_ptr<LatestMessage<MsgT>> subscribe(
     const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic)
   {
     const auto name = node->get_node_topics_interface()->resolve_topic_name(topic);
     auto & entry = entries_[name];
-    if (!entry) {
+    if (!entry)
+    {
       auto latest = std::make_shared<LatestMessage<MsgT>>();
       latest->subscribe(node, name);
       entry = latest;
@@ -125,10 +125,11 @@ public:
     }
     // Null when the topic was first read with another message type.
     auto latest = std::dynamic_pointer_cast<LatestMessage<MsgT>>(entry);
-    if (!latest) {
+    if (!latest)
+    {
       throw std::runtime_error(
-              "topic " + name + " is already read with another message type than " +
-              rosidl_generator_traits::name<MsgT>());
+        "topic " + name + " is already read with another message type than " +
+        rosidl_generator_traits::name<MsgT>());
     }
     return latest;
   }
@@ -136,7 +137,10 @@ public:
   /// Latch every topic (LatestMessage::latch()). Real-time safe.
   void latch()
   {
-    for (auto & [name, topic] : entries_) {topic->latch();}
+    for (auto & [name, topic] : entries_)
+    {
+      topic->latch();
+    }
   }
 
 private:

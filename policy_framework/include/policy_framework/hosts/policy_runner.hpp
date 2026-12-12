@@ -25,16 +25,16 @@
 #include <vector>
 
 #include "pluginlib/class_loader.hpp"
-#include "realtime_tools/realtime_publisher.hpp"
 #include "policy_framework/core/data_store.hpp"
 #include "policy_framework/core/kinematics.hpp"
-#include "policy_framework/plugin_interfaces.hpp"
 #include "policy_framework/core/policy_pipeline.hpp"
 #include "policy_framework/core/safety_monitor.hpp"
+#include "policy_framework/plugin_interfaces.hpp"
 #include "policy_framework_msgs/msg/active_policies.hpp"
 #include "policy_framework_msgs/msg/safety_status_array.hpp"
 #include "policy_framework_msgs/srv/list_policies.hpp"
 #include "policy_framework_msgs/srv/switch_policy.hpp"
+#include "realtime_tools/realtime_publisher.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
 namespace policy_runner
@@ -67,7 +67,8 @@ namespace policy_framework
  *   - `<policy>.preprocessor` (plugin class, required)
  *   - `<policy>.inference` (plugin class, default `policy_framework/OnnxInference`)
  *   - `<policy>.postprocessor` (plugin class, required)
- *   - `<policy>.max_steps` (int, default 0): > 0 returns to the policy that was running before it after N steps.
+ *   - `<policy>.max_steps` (int, default 0): > 0 returns to the policy that was running before it
+ * after N steps.
  *   - `<policy>.interruptible` (bool, default true)
  *   plus the parameters of each of its plugins, also under `<policy>.`.
  * - `safety_entry` (string, default empty): state entry that is 0 while user commands must be
@@ -134,7 +135,7 @@ public:
    * @brief Hosts call it when they are deactivated, or fail to activate after restart():
    *        `~/switch_policy` is refused until the next restart().
    */
-  void deactivate() {pipeline_->hold(kHostInactive);}
+  void deactivate() { pipeline_->hold(kHostInactive); }
 
   /**
    * @brief Apply a reset of the safety requested on `~/reset_safety` (std_srvs/Trigger), if
@@ -213,7 +214,7 @@ public:
     std::vector<std::string> inputs;
   };
   /// @return The inputs of every policy, in the order they were configured.
-  const std::vector<PolicyInputs> & policy_inputs() const {return policy_inputs_;}
+  const std::vector<PolicyInputs> & policy_inputs() const { return policy_inputs_; }
 
   /// @return Every reaction the configuration can lead to, for hosts to check their support.
   std::vector<FaultReaction> fault_reactions() const;
@@ -232,7 +233,7 @@ public:
    *        reaction is active. Writes kNeutralCommandsEntry in state(); real-time safe.
    * @param now Stamp of the entry, in seconds.
    */
-  void set_neutral_commands(bool on, double now) {state_.set(neutral_idx_, on ? 1.0 : 0.0, now);}
+  void set_neutral_commands(bool on, double now) { state_.set(neutral_idx_, on ? 1.0 : 0.0, now); }
 
   /// Copy the latest data of every input source into state(). @p now in seconds.
   void read_sources(double now);
@@ -248,7 +249,7 @@ public:
    * @brief Run one step of the active policy, and publish `~/active_policies` when it changed.
    *        Never throws; exceptions are reported as ERROR.
    */
-  PolicyPipeline::Status step() {return step(state_, commands_);}
+  PolicyPipeline::Status step() { return step(state_, commands_); }
   /**
    * @brief The same on other stores with the layout of state() and commands() (copies of
    *        them), e.g. owned by an inference thread. Call from one thread at a time.
@@ -265,13 +266,13 @@ public:
   }
 
   /// @return The kinematics of the latest state(), null unless `kinematics.enabled`.
-  const std::shared_ptr<Kinematics> & kinematics() const {return kinematics_.model;}
+  const std::shared_ptr<Kinematics> & kinematics() const { return kinematics_.model; }
   /// @return The kinematics of the state of the current policy step, given to the plugins.
-  const std::shared_ptr<Kinematics> & policy_kinematics() const {return policy_kinematics_.model;}
+  const std::shared_ptr<Kinematics> & policy_kinematics() const { return policy_kinematics_.model; }
 
-  DataStore & state() {return state_;}
-  DataStore & commands() {return commands_;}
-  PolicyPipeline & pipeline() {return *pipeline_;}
+  DataStore & state() { return state_; }
+  DataStore & commands() { return commands_; }
+  PolicyPipeline & pipeline() { return *pipeline_; }
 
 private:
   /// The input-age check of finish_step() after a successful step.
@@ -285,8 +286,8 @@ private:
   };
   /// Create the kinematics and register their state entries when `kinematics.enabled`.
   void configure_kinematics(
-    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node,
-    const std::string & robot_description, bool step_in_other_thread);
+    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & robot_description,
+    bool step_in_other_thread);
   /// Update @p feed from the joint positions and velocities of @p state, once all were received.
   void update_kinematics(KinematicsFeed & feed, const DataStore & state) const;
 
@@ -320,7 +321,7 @@ private:
   /// Response of `~/list_policies`, built at configure.
   std::vector<policy_framework_msgs::msg::PolicyInfo> policy_infos_;
   std::unique_ptr<realtime_tools::RealtimePublisher<policy_framework_msgs::msg::ActivePolicies>>
-  active_pub_;
+    active_pub_;
   policy_framework_msgs::msg::ActivePolicies active_msg_;
   /// active_msg_ is not published yet: try_publish() fails while the previous one is pending.
   bool active_pending_ = false;
@@ -391,20 +392,20 @@ private:
   std::vector<PolicyInputs> policy_inputs_;
   /// Why `~/switch_policy` is refused while the host is inactive (PolicyPipeline::hold()).
   static constexpr const char * kHostInactive = "the host is not active";
-  std::optional<FaultReaction> latched_;   ///< Latched reaction, until restart() or a reset.
+  std::optional<FaultReaction> latched_;  ///< Latched reaction, until restart() or a reset.
   /// Set by `~/reset_safety`, applied by apply_safety_reset() in the control thread.
   std::atomic<bool> reset_requested_{false};
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_service_;
   std::optional<FaultReaction> reported_;  ///< Reaction in effect when last logged.
-  std::string check_reason_;  ///< Written by a failing check.
+  std::string check_reason_;               ///< Written by a failing check.
 
   /// A possible cause of a fault, a `~/safety_status` entry while it fails.
   struct FaultSlot
   {
     std::string name;
     std::optional<FaultReaction> reaction;  ///< Failing with it; nothing: passing.
-    std::string reason;  ///< Of when the reaction or the items last changed.
-    std::vector<size_t> items;  ///< Entries named by the reason, see set_fault().
+    std::string reason;                     ///< Of when the reaction or the items last changed.
+    std::vector<size_t> items;              ///< Entries named by the reason, see set_fault().
   };
   // In the order of the message: the monitor checks (one per SafetyMonitor::Check), then
   // source_ages_, checks_, the stale input of the policy and the policy failure.
@@ -419,9 +420,8 @@ private:
   std::vector<size_t> stale_;     ///< The stale inputs of the last check_input_ages().
   std::optional<FaultReaction> published_reaction_;
   rclcpp::Clock::SharedPtr clock_;
-  std::unique_ptr<
-    realtime_tools::RealtimePublisher<policy_framework_msgs::msg::SafetyStatusArray>>
-  status_pub_;
+  std::unique_ptr<realtime_tools::RealtimePublisher<policy_framework_msgs::msg::SafetyStatusArray>>
+    status_pub_;
   policy_framework_msgs::msg::SafetyStatusArray status_msg_;
   bool status_pending_ = false;  ///< status_msg_ is not published yet.
 

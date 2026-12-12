@@ -40,7 +40,7 @@ namespace policy_framework
 {
 
 /// Subscription + real-time safe hand-over of the latest message to the control cycle.
-template<typename MsgT>
+template <typename MsgT>
 class TopicSource : public InputSource
 {
 public:
@@ -51,7 +51,7 @@ public:
     topic_.subscribe(ctx.node, topic);
   }
 
-  double receive_time() override {return topic_.get().receive_time;}
+  double receive_time() override { return topic_.get().receive_time; }
 
 protected:
   using Received = typename LatestMessage<MsgT>::Received;
@@ -60,7 +60,7 @@ protected:
   virtual void configure_source(const PluginContext &) {}
 
   /// @return The latest message (may be null) and when it arrived. Real-time safe.
-  Received latest() {return topic_.get();}
+  Received latest() { return topic_.get(); }
 
 private:
   LatestMessage<MsgT> topic_;
@@ -115,7 +115,7 @@ private:
 class ImuSource : public TopicSource<sensor_msgs::msg::Imu>
 {
 public:
-  bool provides(const std::string & name) const override {return fields_.has(name);}
+  bool provides(const std::string & name) const override { return fields_.has(name); }
   void read(DataStore & state, double now) override;
 
 private:
@@ -136,7 +136,7 @@ private:
 class TwistSource : public TopicSource<geometry_msgs::msg::Twist>
 {
 public:
-  bool provides(const std::string & name) const override {return fields_.has(name);}
+  bool provides(const std::string & name) const override { return fields_.has(name); }
   void read(DataStore & state, double now) override;
 
 private:
@@ -156,7 +156,7 @@ private:
 class OdometrySource : public TopicSource<nav_msgs::msg::Odometry>
 {
 public:
-  bool provides(const std::string & name) const override {return fields_.has(name);}
+  bool provides(const std::string & name) const override { return fields_.has(name); }
   void read(DataStore & state, double now) override;
 
 private:

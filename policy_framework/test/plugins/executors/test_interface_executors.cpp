@@ -37,18 +37,19 @@ PluginContext make_context(const std::vector<rclcpp::Parameter> & params)
 {
   rclcpp::NodeOptions opts;
   opts.parameter_overrides(params);
-  return {std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_interface_executors", opts),
-    "pd"};
+  return {
+    std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_interface_executors", opts), "pd"};
 }
 
-void set(DataStore & s, const std::string & name, double v) {s.set(s.index(name), v, 1.0);}
+void set(DataStore & s, const std::string & name, double v) { s.set(s.index(name), v, 1.0); }
 
 class PdEffortExecutorTest : public ::testing::Test
 {
 protected:
   void SetUp() override
   {
-    for (const auto * n : {"a/position", "a/velocity", "b/position", "b/velocity"}) {
+    for (const auto * n : {"a/position", "a/velocity", "b/position", "b/velocity"})
+    {
       commands.add(n);
     }
   }
@@ -84,7 +85,8 @@ TEST_F(PdEffortExecutorTest, ClaimsEffortOfEveryPositionCommandAndReadsJointStat
 {
   configure({{"pd.stiffness", Doubles{10.0, 20.0}}, {"pd.damping", Doubles{1.0, 2.0}}});
   EXPECT_EQ(pd.command_interfaces(), (StringArray{"a/effort", "b/effort"}));
-  for (const auto * n : {"a/position", "a/velocity", "b/position", "b/velocity"}) {
+  for (const auto * n : {"a/position", "a/velocity", "b/position", "b/velocity"})
+  {
     EXPECT_TRUE(state.find(n).has_value()) << n;
   }
 }
@@ -100,7 +102,8 @@ TEST_F(PdEffortExecutorTest, ComputesPdEffortWithParameterGains)
 
 TEST_F(PdEffortExecutorTest, GainsWrittenByThePolicyOverrideTheParameters)
 {
-  for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"}) {
+  for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"})
+  {
     commands.add(n);
   }
   configure({});  // no parameter gains needed when the policy writes them
@@ -116,8 +119,11 @@ TEST_F(PdEffortExecutorTest, GainsWrittenByThePolicyOverrideTheParameters)
 
 TEST_F(PdEffortExecutorTest, ClampsToTheEffortLimits)
 {
-  configure({{"pd.stiffness", Doubles{100.0, 100.0}}, {"pd.damping", Doubles{0.0, 0.0}},
-      {"pd.effort_limits.a", 10.0}, {"pd.effort_limits.b", 30.0}});
+  configure(
+    {{"pd.stiffness", Doubles{100.0, 100.0}},
+     {"pd.damping", Doubles{0.0, 0.0}},
+     {"pd.effort_limits.a", 10.0},
+     {"pd.effort_limits.b", 30.0}});
   set_robot_and_references();
   pd.write(commands, state, values);
   EXPECT_DOUBLE_EQ(values[0], 10.0);   // 50 clamped
@@ -168,7 +174,8 @@ TEST_F(PdEffortExecutorTest, HoldWithoutAStartKeepsThePositionOfTheFirstCall)
 
 TEST_F(PdEffortExecutorTest, HoldUsesTheGainsWrittenByThePolicyAndNothingWithoutGains)
 {
-  for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"}) {
+  for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"})
+  {
     commands.add(n);
   }
   configure({});
@@ -194,9 +201,12 @@ TEST_F(PdEffortExecutorTest, SafeValuesAreZeroEffort)
 
 TEST_F(PdEffortExecutorTest, FaultDampIsTheFaultDampingAgainstTheVelocityWithinTheLimits)
 {
-  configure({
-    {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 2.0}, {"pd.effort_limits.a", 1.0}});
+  configure(
+    {{"pd.stiffness", Doubles{10.0, 10.0}},
+     {"pd.damping", Doubles{1.0, 1.0}},
+     {"pd.fault_damping.a", 4.0},
+     {"pd.fault_damping.b", 2.0},
+     {"pd.effort_limits.a", 1.0}});
   set_robot_and_references();
   pd.fault(commands, state, values, FaultReaction::DAMP, true);
   EXPECT_DOUBLE_EQ(values[0], -1.0);  // -4 * 0.5, clamped
@@ -220,13 +230,15 @@ TEST_F(PdEffortExecutorTest, FaultHoldKeepsThePoseOfTheFault)
 
 TEST_F(PdEffortExecutorTest, FaultHoldIsZeroEffortForAJointWithoutGains)
 {
-  for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"}) {
+  for (const auto * n : {"a/stiffness", "a/damping", "b/stiffness", "b/damping"})
+  {
     commands.add(n);
   }
   configure({});
   set_robot_and_references();
   pd.fault(commands, state, values, FaultReaction::HOLD, true);
-  // Not left unchanged like write_initial() would: the last effort of the policy must not stay applied.
+  // Not left unchanged like write_initial() would: the last effort of the policy must not stay
+  // applied.
   EXPECT_EQ(values, (Doubles{0.0, 0.0}));
 }
 
@@ -247,18 +259,23 @@ TEST_F(PdEffortExecutorTest, SupportsDampOnlyWithAFaultDampingAboveZeroOnEveryJo
   EXPECT_TRUE(pd.supports_fault_reaction(FaultReaction::HOLD));
   EXPECT_TRUE(pd.supports_fault_reaction(FaultReaction::SAFE));
   EXPECT_TRUE(pd.supports_fault_reaction(FaultReaction::ERROR));
-  configure({
-    {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 0.0}});
+  configure(
+    {{"pd.stiffness", Doubles{10.0, 10.0}},
+     {"pd.damping", Doubles{1.0, 1.0}},
+     {"pd.fault_damping.a", 4.0},
+     {"pd.fault_damping.b", 0.0}});
   EXPECT_FALSE(pd.supports_fault_reaction(FaultReaction::DAMP));
-  configure({
-    {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.b", 2.0}});
+  configure(
+    {{"pd.stiffness", Doubles{10.0, 10.0}},
+     {"pd.damping", Doubles{1.0, 1.0}},
+     {"pd.fault_damping.a", 4.0},
+     {"pd.fault_damping.b", 2.0}});
   EXPECT_TRUE(pd.supports_fault_reaction(FaultReaction::DAMP));
   // A joint missing from the map has no damping.
-  configure({
-    {"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-    {"pd.fault_damping.a", 4.0}});
+  configure(
+    {{"pd.stiffness", Doubles{10.0, 10.0}},
+     {"pd.damping", Doubles{1.0, 1.0}},
+     {"pd.fault_damping.a", 4.0}});
   EXPECT_FALSE(pd.supports_fault_reaction(FaultReaction::DAMP));
 }
 
@@ -266,11 +283,18 @@ TEST_F(PdEffortExecutorTest, RejectsAFaultDampingForAnUnknownJointOrBelowZero)
 {
   // A typo in a joint name must not leave the real joint undamped unnoticed.
   EXPECT_THROW(
-    configure({{"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-        {"pd.fault_damping.a", 4.0}, {"pd.fault_damping.c", 2.0}}), std::runtime_error);
+    configure(
+      {{"pd.stiffness", Doubles{10.0, 10.0}},
+       {"pd.damping", Doubles{1.0, 1.0}},
+       {"pd.fault_damping.a", 4.0},
+       {"pd.fault_damping.c", 2.0}}),
+    std::runtime_error);
   EXPECT_THROW(
-    configure({{"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-        {"pd.fault_damping.a", -1.0}}), std::runtime_error);
+    configure(
+      {{"pd.stiffness", Doubles{10.0, 10.0}},
+       {"pd.damping", Doubles{1.0, 1.0}},
+       {"pd.fault_damping.a", -1.0}}),
+    std::runtime_error);
 }
 
 TEST_F(PdEffortExecutorTest, RejectsNegativeGainsAndLimits)
@@ -278,18 +302,24 @@ TEST_F(PdEffortExecutorTest, RejectsNegativeGainsAndLimits)
   EXPECT_ANY_THROW(
     configure({{"pd.stiffness", Doubles{10.0, -1.0}}, {"pd.damping", Doubles{1.0, 1.0}}}));
   PdEffortExecutor other;
-  EXPECT_ANY_THROW(
-    other.configure(
-      make_context({{"pd.stiffness", Doubles{1.0, 1.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-        {"pd.effort_limits.a", -5.0}}), commands, state));
+  EXPECT_ANY_THROW(other.configure(
+    make_context(
+      {{"pd.stiffness", Doubles{1.0, 1.0}},
+       {"pd.damping", Doubles{1.0, 1.0}},
+       {"pd.effort_limits.a", -5.0}}),
+    commands, state));
 }
 
 TEST_F(PdEffortExecutorTest, RejectsAnEffortLimitForAnUnknownJoint)
 {
   // A typo in a joint name must not leave the real joint unclamped unnoticed.
   EXPECT_THROW(
-    configure({{"pd.stiffness", Doubles{10.0, 10.0}}, {"pd.damping", Doubles{1.0, 1.0}},
-        {"pd.effort_limits.a", 4.0}, {"pd.effort_limits.c", 2.0}}), std::runtime_error);
+    configure(
+      {{"pd.stiffness", Doubles{10.0, 10.0}},
+       {"pd.damping", Doubles{1.0, 1.0}},
+       {"pd.effort_limits.a", 4.0},
+       {"pd.effort_limits.c", 2.0}}),
+    std::runtime_error);
 }
 
 TEST(PdEffortExecutor, RejectsCommandsWithoutAPositionEntry)
@@ -310,15 +340,17 @@ TEST_F(PdEffortExecutorTest, RejectsMissingGainsAndSizeMismatch)
   PdEffortExecutor other;
   EXPECT_THROW(
     other.configure(
-      make_context({{"pd.stiffness", Doubles{1.0}}, {"pd.damping", Doubles{1.0, 1.0}}}),
-      commands, state), std::runtime_error);
+      make_context({{"pd.stiffness", Doubles{1.0}}, {"pd.damping", Doubles{1.0, 1.0}}}), commands,
+      state),
+    std::runtime_error);
 }
 
 TEST(ReferenceInterfaceExecutor, WritesReceivedCommandsToPrefixedInterfaces)
 {
   DataStore commands;
   DataStore state;
-  for (const auto * n : {"a/position", "a/velocity", "a/stiffness", "b/position"}) {
+  for (const auto * n : {"a/position", "a/velocity", "a/stiffness", "b/position"})
+  {
     commands.add(n);
   }
   policy_framework::ReferenceInterfaceExecutor ref;
@@ -364,7 +396,10 @@ TEST(ReferenceInterfaceExecutor, SupportsNeutralCommandsSafeAndErrorFaultReactio
   EXPECT_FALSE(ref.supports_fault_reaction(FaultReaction::DAMP));
   Doubles values(2, 1.0);
   ref.fault(commands, state, values, FaultReaction::SAFE, true);
-  for (const double v : values) {EXPECT_TRUE(std::isnan(v));}  // the safe values
+  for (const double v : values)
+  {
+    EXPECT_TRUE(std::isnan(v));
+  }  // the safe values
 }
 
 int main(int argc, char ** argv)
