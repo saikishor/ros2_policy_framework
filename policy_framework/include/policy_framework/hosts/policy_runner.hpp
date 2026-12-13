@@ -270,9 +270,23 @@ public:
   /// @return The kinematics of the state of the current policy step, given to the plugins.
   const std::shared_ptr<Kinematics> & policy_kinematics() const { return policy_kinematics_.model; }
 
+  /**
+   * @brief Ask to switch to the policy @p name at the next step(), as `~/switch_policy` does
+   *        (see PolicyPipeline::request_switch()). Thread-safe.
+   * @param[out] message Human readable outcome.
+   * @return false when the switch is refused (unknown policy, non-interruptible active policy,
+   *         inactive host, latched stop, or a switch already pending).
+   */
+  bool request_switch(const std::string & name, std::string & message)
+  {
+    return pipeline_->request_switch(name, message);
+  }
+
   DataStore & state() { return state_; }
   DataStore & commands() { return commands_; }
-  PolicyPipeline & pipeline() { return *pipeline_; }
+  /// @return The policies, read-only: the runner alone restarts or holds them, in step with
+  ///         its safety (switch with request_switch()).
+  const PolicyPipeline & pipeline() const { return *pipeline_; }
 
 private:
   /// The input-age check of finish_step() after a successful step.

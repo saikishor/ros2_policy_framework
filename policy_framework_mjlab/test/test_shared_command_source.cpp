@@ -96,7 +96,7 @@ TEST(SharedCommandSource, PoliciesShareOneVelocityCommandSubscription)
   EXPECT_DOUBLE_EQ(runner.commands().get(a), 0.4F);  // walk
 
   std::string message;
-  ASSERT_TRUE(runner.pipeline().request_switch("run", message)) << message;
+  ASSERT_TRUE(runner.request_switch("run", message)) << message;
   runner.read_sources(node->now().seconds());
   ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
   EXPECT_DOUBLE_EQ(runner.commands().get(a), 0.4F);  // run, from the same subscription

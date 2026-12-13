@@ -24,6 +24,8 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "policy_framework/hosts/policy_runner.hpp"
@@ -169,6 +171,14 @@ TEST_F(PolicyRunnerTest, RunsPolicyFedByTopicSourceAndSwitchesViaService)
   EXPECT_EQ(runner.pipeline().active_policy(), "walk");
 }
 
+TEST(PolicyRunnerApi, HostsGetAReadOnlyPipeline)
+{
+  // A mutable pipeline would let a host restart() or hold() it behind the runner's back,
+  // bypassing its latched safety reactions; switches go through request_switch().
+  using Pipeline = decltype(std::declval<PolicyRunner &>().pipeline());
+  static_assert(std::is_const_v<std::remove_reference_t<Pipeline>>, "pipeline() must be const");
+}
+
 TEST_F(PolicyRunnerTest, RefusesASwitchWhileTheHostIsInactive)
 {
   // An accepted switch would be dropped by the restart() of the next activation.
@@ -243,7 +253,7 @@ TEST_P(ActivePoliciesTest, PublishesTheActivePolicyWhenItChanges)
   EXPECT_EQ(next(), StringArray{"walk"});
 
   std::string message;
-  ASSERT_TRUE(runner.pipeline().request_switch("jump", message)) << message;
+  ASSERT_TRUE(runner.request_switch("jump", message)) << message;
   runner.step();
   EXPECT_EQ(next(), StringArray{"jump"});
   runner.step();  // unchanged: nothing published
@@ -1022,7 +1032,7 @@ protected:
   void step_into(const std::string & policy)
   {
     std::string msg;
-    ASSERT_TRUE(runner.pipeline().request_switch(policy, msg)) << msg;
+    ASSERT_TRUE(runner.request_switch(policy, msg)) << msg;
     ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
     ASSERT_EQ(runner.pipeline().active_policy(), policy);
   }
@@ -1079,7 +1089,7 @@ TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultRefusesASw
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);
   // A policy disabling the check cannot be switched into to escape the latched fault.
   std::string msg;
-  EXPECT_FALSE(runner.pipeline().request_switch("jump", msg));
+  EXPECT_FALSE(runner.request_switch("jump", msg));
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);  // latched
 }
 

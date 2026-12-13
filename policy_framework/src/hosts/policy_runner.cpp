@@ -156,7 +156,7 @@ void PolicyRunner::configure(
       const std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Request> req,
       std::shared_ptr<policy_framework_msgs::srv::SwitchPolicy::Response> res)
     {
-      res->success = pipeline_->request_switch(req->policy_name, res->message);
+      res->success = request_switch(req->policy_name, res->message);
       RCLCPP_INFO(logger_, "switch_policy: %s", res->message.c_str());
     });
   list_service_ = node->create_service<policy_framework_msgs::srv::ListPolicies>(
