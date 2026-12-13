@@ -128,8 +128,8 @@ private:
 };
 
 /**
- * @brief Every model input other than those a preprocessor fills itself (the observation),
- *        each filled by an ExtraInput.
+ * @brief Every model input other than those a preprocessor fills itself (e.g. the observation,
+ *        a camera image), each filled by an ExtraInput.
  *
  * The ExtraInput of input `<input>`: the plugin `<policy>.extra_inputs.<input>.type` when set,
  * otherwise the built-in one of that name:
@@ -141,13 +141,14 @@ class ExtraInputs
 {
 public:
   /**
-   * @param observation_input The model input filled by the caller, skipped here.
+   * @param filled_inputs The model inputs filled by the caller (e.g. the observation), skipped
+   *        here.
    * @param ignore_unknown Leave an input with no ExtraInput at zero instead of throwing.
    * @throws std::exception on an unsupported input or a configuration error of an input.
    */
   void configure(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo & model,
-    policy_framework::DataStore & state, const std::string & observation_input,
+    policy_framework::DataStore & state, const std::vector<std::string> & filled_inputs,
     bool ignore_unknown);
   /// @return true when every input is ready(). Control cycle.
   bool ready(const policy_framework::DataStore & state) const;

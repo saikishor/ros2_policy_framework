@@ -138,9 +138,9 @@ this.
 Extra inputs
 ------------
 
-Every model input other than the observation (``observation_input``) is filled by an
-``ExtraInput`` plugin: ``<policy>.extra_inputs.<input>.type`` when set, else the built-in one of
-that name. An input with neither fails the configuration, unless
+Every model input other than the observation (``observation_input``) and those of the input
+terms (see below) is filled by an ``ExtraInput`` plugin: ``<policy>.extra_inputs.<input>.type``
+when set, else the built-in one of that name. An input with neither fails the configuration, unless
 ``<policy>.unknown_extra_inputs`` is ``ignore`` (it then stays at zero).
 
 .. list-table::
@@ -181,6 +181,34 @@ active, so a running motion keeps it and a change at runtime applies to the next
 .. code-block:: bash
 
    ros2 param set /policy_node imitation_v30.extra_inputs.<input>.value 0.45
+
+Camera images: input terms
+--------------------------
+
+An image is not part of the flat observation: it has a model input of its own (e.g.
+``image [1, 3, H, W]``). Such a term is an *input term*: listed in ``input_terms`` rather than in
+``observation_names``, with ``terms.<name>.input`` naming its model input (default: the term
+name). The input holds as many frames of the term as fit, oldest first, with the same
+back-filling as the observation history. ``policy_framework/ImageTerm`` writes a color or
+depth image channels first:
+
+.. code-block:: yaml
+
+   nav:
+     input_terms: [front_camera]
+     terms:
+       front_camera:
+         type: policy_framework/ImageTerm
+         input: image
+         topic: /head_front_camera/color/image_resized
+         encoding: rgb8
+         width: 64
+         height: 64
+         max_age: 0.2
+
+The image must already have the model's resolution (resize it with ``image_proc``), and its
+conversion runs in the policy step: use ``policy_node`` or ``async_inference``. See the README
+for every parameter.
 
 pal_mjlab exports
 -----------------

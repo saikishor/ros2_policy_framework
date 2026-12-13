@@ -334,24 +334,13 @@ void MjlabPreprocessor::configure(
     return nullptr;
   };
 
-  const auto names = split(require(md, "observation_names"));
-  reject_unknown(ctx, "terms", names);
-  Names extra_inputs;
-  for (const auto & kv : model.inputs)
-  {
-    if (kv.first != obs_input_)
-    {
-      extra_inputs.push_back(kv.first);
-    }
-  }
-  reject_unknown(ctx, "extra_inputs", extra_inputs);
   terms_.clear();
   stamps_.clear();
-  size_t single_dim = 0;
-  for (const auto & name : names)
+  // Appends the term @p name: the plugin of `terms.<name>.type` (not generated parameters: the
+  // names come from the model metadata or input_terms), else the built-in one.
+  auto add_term = [&](const std::string & name, bool allow_builtin)
   {
     Term t;
-    // Not a generated parameter: the term names come from the model metadata.
     const auto plugin = get_parameter<std::string>(ctx, "terms." + name + ".type", "");
     if (!plugin.empty())
     {
@@ -362,13 +351,16 @@ void MjlabPreprocessor::configure(
       }
       t.term = term_loader_->createSharedInstance(plugin);
     }
-    else
+    else if (allow_builtin)
     {
       t.term = builtin(name);
     }
     if (!t.term)
     {
-      throw std::runtime_error(fmt::format("Unsupported mjlab observation term '{}'", name));
+      throw std::runtime_error(
+        allow_builtin
+          ? fmt::format("Unsupported mjlab observation term '{}'", name)
+          : fmt::format("Input term '{}' needs terms.{}.type (a term plugin)", name, name));
     }
     auto term_ctx = ctx;
     term_ctx.name = ctx.name + ".terms." + name;
@@ -377,11 +369,21 @@ void MjlabPreprocessor::configure(
     {
       throw std::runtime_error(fmt::format("Observation term '{}' has size 0", name));
     }
-    single_dim += t.dim;
     terms_.push_back(std::move(t));
     const auto & term = *terms_.back().term;
     stamps_.push_back(
       {name, 0.0, false, term.user_command(), 0.0, term.max_age(), term.max_age_on_fault()});
+  };
+
+  const auto names = split(require(md, "observation_names"));
+  Names all_terms = names;
+  all_terms.insert(all_terms.end(), params.input_terms.begin(), params.input_terms.end());
+  reject_unknown(ctx, "terms", all_terms);
+  size_t single_dim = 0;
+  for (const auto & name : names)
+  {
+    add_term(name, true);
+    single_dim += terms_.back().dim;
   }
 
   const auto in = model.inputs.find(obs_input_);
@@ -441,10 +443,55 @@ void MjlabPreprocessor::configure(
         "The observation terms add up to {} values, but the '{}' input has {}", total, obs_input_,
         obs_dim));
   }
-  extra_inputs_.configure(ctx, model, state, obs_input_, params.unknown_extra_inputs == "ignore");
+  // Input terms (e.g. a camera image): each in a model input of its own, as many frames of
+  // history as fit in it. Kept out of the flat observation so that its layout (e.g. frames of
+  // [C, H, W]) is the model's, whatever the observation terms are.
+  Names filled_inputs{obs_input_};
+  for (const auto & name : params.input_terms)
+  {
+    add_term(name, false);
+    auto & t = terms_.back();
+    t.input = get_parameter<std::string>(ctx, "terms." + name + ".input", name);
+    const auto it = model.inputs.find(t.input);
+    // time_step has its built-in ExtraInput.
+    if (it == model.inputs.end() || t.input == obs_input_ || t.input == "time_step")
+    {
+      throw std::runtime_error(
+        fmt::format("Input term '{}': '{}' is not a free model input", name, t.input));
+    }
+    if (std::find(filled_inputs.begin(), filled_inputs.end(), t.input) != filled_inputs.end())
+    {
+      throw std::runtime_error(fmt::format("Two input terms fill the '{}' input", t.input));
+    }
+    const auto size = it->second.data.size();
+    if (size % t.dim != 0)
+    {
+      throw std::runtime_error(
+        fmt::format(
+          "Input term '{}' has size {}, the '{}' input {}: not a whole number of frames", name,
+          t.dim, t.input, size));
+    }
+    t.history.assign(size, 0.0F);
+    history_length_ = std::max(history_length_, size / t.dim);
+    filled_inputs.push_back(t.input);
+  }
+  // Every other model input is an extra input.
+  Names extra_inputs;
+  for (const auto & kv : model.inputs)
+  {
+    if (std::find(filled_inputs.begin(), filled_inputs.end(), kv.first) == filled_inputs.end())
+    {
+      extra_inputs.push_back(kv.first);
+    }
+  }
+  reject_unknown(ctx, "extra_inputs", extra_inputs);
+  extra_inputs_.configure(
+    ctx, model, state, filled_inputs, params.unknown_extra_inputs == "ignore");
   RCLCPP_INFO(
-    ctx.node->get_logger(), "[%s] mjlab observation: %zu terms, single size %zu, history %zu%s",
-    ctx.name.c_str(), terms_.size(), single_dim, history_length_, motion ? ", motion command" : "");
+    ctx.node->get_logger(),
+    "[%s] mjlab observation: %zu terms, single size %zu, history %zu, %zu input terms%s",
+    ctx.name.c_str(), names.size(), single_dim, history_length_, params.input_terms.size(),
+    motion ? ", motion command" : "");
 }
 
 void MjlabPreprocessor::clear()
@@ -544,6 +591,11 @@ bool MjlabPreprocessor::compute(
   size_t offset = 0;
   for (const auto & t : terms_)
   {
+    if (!t.input.empty())
+    {
+      std::copy(t.history.begin(), t.history.end(), inputs.at(t.input).data.begin());
+      continue;
+    }
     std::copy(
       t.history.begin(), t.history.end(), obs.begin() + static_cast<std::ptrdiff_t>(offset));
     offset += t.history.size();

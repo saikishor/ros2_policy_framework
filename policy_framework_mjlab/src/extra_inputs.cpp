@@ -142,13 +142,13 @@ void DoubleParameterInput::compute(const DataStore &, const TensorMap &, float *
 
 void ExtraInputs::configure(
   const PluginContext & ctx, const ModelInfo & model, DataStore & state,
-  const std::string & observation_input, bool ignore_unknown)
+  const std::vector<std::string> & filled_inputs, bool ignore_unknown)
 {
   inputs_.clear();
   for (const auto & kv : model.inputs)
   {
     const auto & name = kv.first;
-    if (name == observation_input)
+    if (std::find(filled_inputs.begin(), filled_inputs.end(), name) != filled_inputs.end())
     {
       continue;
     }

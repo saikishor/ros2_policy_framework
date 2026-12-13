@@ -140,12 +140,12 @@ public:
     shared_ = ctx.topics != nullptr;
     if (shared_)
     {
-      topic_ = ctx.topics->subscribe<MsgT>(ctx.node, topic);
+      topic_ = ctx.topics->subscribe<MsgT>(ctx.node, topic, qos());
     }
     else
     {
       topic_ = std::make_shared<LatestMessage<MsgT>>();
-      topic_->subscribe(ctx.node, topic);
+      topic_->subscribe(ctx.node, topic, qos());
     }
     return dim;
   }
@@ -161,6 +161,10 @@ protected:
    * @return Number of floats of the term.
    */
   virtual size_t configure_term(const PluginContext & ctx, const ModelInfo & model) = 0;
+
+  /// @return QoS of the subscription; e.g. rclcpp::SensorDataQoS() for a best effort sensor.
+  /// With the host's TopicCache, the first term subscribing to a topic sets it.
+  virtual rclcpp::QoS qos() const { return rclcpp::SystemDefaultsQoS(); }
 
   /**
    * @return The latest message (null until the first one) and when it arrived; with the host's

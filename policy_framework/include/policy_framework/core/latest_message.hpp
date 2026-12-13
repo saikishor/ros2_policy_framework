@@ -64,12 +64,14 @@ public:
   LatestMessage(const LatestMessage &) = delete;
   LatestMessage & operator=(const LatestMessage &) = delete;
 
-  /// Subscribe to @p topic on @p node (replacing any previous subscription).
-  void subscribe(const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic)
+  /// Subscribe to @p topic on @p node with @p qos (replacing any previous subscription).
+  void subscribe(
+    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
+    const rclcpp::QoS & qos = rclcpp::SystemDefaultsQoS())
   {
     clock_ = node->get_clock();
     sub_ = node->template create_subscription<MsgT>(
-      topic, rclcpp::SystemDefaultsQoS(), [this](const std::shared_ptr<const MsgT> msg)
+      topic, qos, [this](const std::shared_ptr<const MsgT> msg)
       { buffer_.writeFromNonRT(Received{msg, clock_->now().seconds()}); });
   }
 
@@ -108,18 +110,20 @@ public:
   /**
    * @brief The shared LatestMessage of @p topic, subscribed on @p node on first use.
    * @param topic Resolved against @p node, so `~/x` and its full name are the same topic.
+   * @param qos QoS of the subscription, set by the first reader of the topic.
    * @throws std::runtime_error when @p topic is already read with another message type.
    */
   template <typename MsgT>
   std::shared_ptr<LatestMessage<MsgT>> subscribe(
-    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic)
+    const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & topic,
+    const rclcpp::QoS & qos = rclcpp::SystemDefaultsQoS())
   {
     const auto name = node->get_node_topics_interface()->resolve_topic_name(topic);
     auto & entry = entries_[name];
     if (!entry)
     {
       auto latest = std::make_shared<LatestMessage<MsgT>>();
-      latest->subscribe(node, name);
+      latest->subscribe(node, name, qos);
       entry = latest;
       return latest;
     }

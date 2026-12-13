@@ -152,6 +152,10 @@ Easy to extend
 - **Observation terms**: replace or add a single term of an mjlab observation without writing
   a preprocessor. ``TopicTerm`` shares one subscription per topic, latched once per step, and ``CommandTerm`` handles the gate,
   the timeout and the stamps of a user command so that a term cannot forget them.
+- **Camera images and array sensors** (``MjlabPreprocessor``): an *input term* fills a model input of its own (e.g.
+  ``image [1, 3, H, W]``) with its own frame history, next to the flat observation.
+  ``ImageTerm`` reads color (``rgb8``, ``bgr8``, ``mono8``) and depth (``16UC1``, ``32FC1``)
+  images, channels first, with ``max_age`` when the camera stops.
 - **Validated parameters**: the parameters are declared with generate_parameter_library, and
   an invalid value fails configuration with the parameter name. The observation term
   parameters (``terms.<term>.*``) are declared when the term is configured and checked by its
@@ -162,6 +166,5 @@ See :doc:`extending`.
 Current limitations
 -------------------
 
-- Camera images are not supported as model inputs yet.
 - The kinematics has no base position or linear velocity in the world (that needs a state
   estimator).

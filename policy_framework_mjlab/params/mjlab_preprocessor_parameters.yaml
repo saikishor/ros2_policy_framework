@@ -35,7 +35,14 @@ mjlab_preprocessor:
   unknown_extra_inputs:
     type: string
     default_value: "error"
-    description: "What to do with a model input other than the observation that has neither a built-in filler (time_step) nor an extra_inputs.<input>.type plugin: 'error' fails the configuration, 'ignore' leaves it at zero."
+    description: "What to do with a model input other than the observation and those of input_terms that has neither a built-in filler (time_step) nor an extra_inputs.<input>.type plugin: 'error' fails the configuration, 'ignore' leaves it at zero."
     read_only: true
     validation:
       one_of<>: [["error", "ignore"]]
+  input_terms:
+    type: string_array
+    default_value: []
+    description: "Observation term plugins outside observation_names that fill a model input of their own (terms.<name>.input), e.g. a camera image. History: the input size divided by the term size, in frames, oldest first."
+    read_only: true
+    validation:
+      unique<>: null
