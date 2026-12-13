@@ -26,8 +26,9 @@
 #include <string>
 #include <vector>
 
+#include "pluginlib/class_loader.hpp"
 #include "policy_framework/core/policy_pipeline.hpp"
-#include "policy_framework/plugins/inference/onnx_inference.hpp"
+#include "policy_framework/interfaces/inference.hpp"
 #include "policy_framework_mjlab/metadata.hpp"
 #include "policy_framework_mjlab/mjlab_postprocessor.hpp"
 #include "policy_framework_mjlab/mjlab_preprocessor.hpp"
@@ -52,6 +53,9 @@ TEST(ShippedModels, EveryModelRunsThroughTheMjlabStages)
     {"loco_v639_mjlab", 3},
     {"loco_v700_mjlab", 3}};
 
+  // As the hosts load it: the OnnxInference class is internal to policy_framework.
+  pluginlib::ClassLoader<policy_framework::Inference> loader(
+    "policy_framework", "policy_framework::Inference");
   size_t tested = 0;
   for (const auto & entry : fs::recursive_directory_iterator(dir))
   {
@@ -78,7 +82,7 @@ TEST(ShippedModels, EveryModelRunsThroughTheMjlabStages)
       std::make_shared<rclcpp_lifecycle::LifecycleNode>("shipped_" + std::to_string(tested), opts),
       "p"};
 
-    auto inference = std::make_shared<policy_framework::OnnxInference>();
+    auto inference = loader.createSharedInstance("policy_framework/OnnxInference");
     inference->configure(ctx);
     DataStore state, commands;
     auto pre = std::make_shared<policy_framework_mjlab::MjlabPreprocessor>();
