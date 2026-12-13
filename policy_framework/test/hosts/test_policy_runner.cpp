@@ -243,7 +243,7 @@ TEST_P(ActivePoliciesTest, PublishesTheActivePolicyWhenItChanges)
   EXPECT_EQ(next(), StringArray{"walk"});
 
   std::string message;
-  ASSERT_TRUE(runner.pipeline().request_switch("jump", message)) << message;
+  ASSERT_TRUE(runner.request_switch("jump", message)) << message;
   runner.step();
   EXPECT_EQ(next(), StringArray{"jump"});
   runner.step();  // unchanged: nothing published
@@ -1022,7 +1022,7 @@ protected:
   void step_into(const std::string & policy)
   {
     std::string msg;
-    ASSERT_TRUE(runner.pipeline().request_switch(policy, msg)) << msg;
+    ASSERT_TRUE(runner.request_switch(policy, msg)) << msg;
     ASSERT_EQ(runner.step(), PolicyPipeline::Status::OK);
     ASSERT_EQ(runner.pipeline().active_policy(), policy);
   }
@@ -1079,7 +1079,7 @@ TEST_F(PerPolicySafetyTest, AMonitorCheckCanBeDisabledAndALatchedFaultRefusesASw
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);
   // A policy disabling the check cannot be switched into to escape the latched fault.
   std::string msg;
-  EXPECT_FALSE(runner.pipeline().request_switch("jump", msg));
+  EXPECT_FALSE(runner.request_switch("jump", msg));
   EXPECT_EQ(runner.update_safety(0.0, 1.0), FaultReaction::HOLD);  // latched
 }
 
