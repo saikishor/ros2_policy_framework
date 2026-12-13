@@ -218,6 +218,14 @@ PolicyController::CallbackReturn PolicyController::on_configure(const rclcpp_lif
     }
     check_shared_state_interfaces(params.allowed_shared_state_interfaces);
     // Refused now rather than discovered during a fall.
+    for (const auto r : runner_->fault_reactions())
+    {
+      if (r == FaultReaction::RECOVER)
+      {
+        throw std::runtime_error(
+          "The fault reaction 'recover' is not supported by PolicyController yet");
+      }
+    }
     for (size_t k = 0; k < executors_.size(); ++k)
     {
       for (const auto r : runner_->fault_reactions())

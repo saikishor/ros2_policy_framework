@@ -126,7 +126,7 @@ public:
       fault_reaction_from_string(get_parameter<std::string>(ctx, "max_age_on_fault", "error"));
     if (!reaction || !is_stop(*reaction))
     {
-      // Log and neutral commands keep the policy running: on the stale data.
+      // Log, neutral commands and the recovery policy keep a policy running: on the stale data.
       throw std::runtime_error(ctx.name + ".max_age_on_fault must be hold, damp, safe or error");
     }
     this->max_age_on_fault_ = *reaction;

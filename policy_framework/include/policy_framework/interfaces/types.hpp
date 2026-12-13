@@ -54,10 +54,10 @@ struct ModelInfo
  *
  * Ordered from the most control kept to the least: a host only ever escalates to a later
  * reaction. LOG and NEUTRAL_COMMANDS lift as soon as no fault asks for them any more; every
- * other reaction (is_stop()) is latched until the host is reactivated or its safety is reset
+ * other reaction (is_latched()) is latched until the host is reactivated or its safety is reset
  * (`~/reset_safety`, PolicyRunner::apply_safety_reset()). PolicyRunner::update_safety() applies
- * them; policy_node stops its commands on a latched one, PolicyController makes its executors
- * apply it (InterfaceExecutor::fault()) or returns an error.
+ * them; on a latched stop (is_stop()) policy_node stops its commands and PolicyController makes
+ * its executors apply it (InterfaceExecutor::fault()) or returns an error.
  */
 enum class FaultReaction
 {
@@ -68,6 +68,10 @@ enum class FaultReaction
   /// The policy keeps running, with neutral user commands (e.g. zero velocity, see
   /// CommandGate): the executors keep following it.
   NEUTRAL_COMMANDS,
+  /// Latched: the host switches to the configured `recovery_policy` and keeps it running, with
+  /// neutral user commands, until reactivated or reset. Not a stop: the executors keep following
+  /// the policy.
+  RECOVER,
   HOLD,  ///< Keep the pose of the fault, e.g. a PD law around it.
   DAMP,  ///< Let the robot down gently, e.g. a pure joint damping.
   SAFE,  ///< The safe values, e.g. zero effort.
@@ -75,14 +79,24 @@ enum class FaultReaction
 };
 
 /**
- * @return true when @p reaction stops following the policy (HOLD and above): it is latched
- *         until the host is reactivated or its safety is reset. LOG and NEUTRAL_COMMANDS keep
- *         the policy running and last only while a fault asks for them.
+ * @return true when @p reaction is latched (RECOVER and above): it lasts until the host is
+ *         reactivated or its safety is reset. LOG and NEUTRAL_COMMANDS last only while a fault
+ *         asks for them.
  */
-inline bool is_stop(FaultReaction reaction) { return reaction > FaultReaction::NEUTRAL_COMMANDS; }
+inline bool is_latched(FaultReaction reaction)
+{
+  return reaction > FaultReaction::NEUTRAL_COMMANDS;
+}
 
 /**
- * @return The reaction named @p name in a configuration (`log`, `neutral_commands`, `hold`,
+ * @return true when @p reaction stops following the policy (HOLD and above): hosts stop their
+ *         commands or apply the executors' fault(). LOG, NEUTRAL_COMMANDS and RECOVER keep a
+ *         policy stepping.
+ */
+inline bool is_stop(FaultReaction reaction) { return reaction > FaultReaction::RECOVER; }
+
+/**
+ * @return The reaction named @p name in a configuration (`log`, `neutral_commands`, `recover`,
  *         `damp`, `safe`, `error`), or nothing for any other name.
  */
 inline std::optional<FaultReaction> fault_reaction_from_string(const std::string & name)
@@ -94,6 +108,10 @@ inline std::optional<FaultReaction> fault_reaction_from_string(const std::string
   if (name == "neutral_commands")
   {
     return FaultReaction::NEUTRAL_COMMANDS;
+  }
+  if (name == "recover")
+  {
+    return FaultReaction::RECOVER;
   }
   if (name == "hold")
   {
@@ -123,6 +141,8 @@ inline const char * to_string(FaultReaction reaction)
       return "log";
     case FaultReaction::NEUTRAL_COMMANDS:
       return "neutral_commands";
+    case FaultReaction::RECOVER:
+      return "recover";
     case FaultReaction::HOLD:
       return "hold";
     case FaultReaction::DAMP:

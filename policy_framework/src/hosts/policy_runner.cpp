@@ -357,6 +357,38 @@ void PolicyRunner::configure_safety(
     }
     policy_safety_.push_back(std::move(p));
   }
+  // The recovery policy is checked whether or not a reaction uses it, so that a typo does not
+  // wait for a fault to show.
+  recovery_index_.reset();
+  if (!params.recovery_policy.empty())
+  {
+    const auto it =
+      std::find(params.policies.begin(), params.policies.end(), params.recovery_policy);
+    if (it == params.policies.end())
+    {
+      throw std::runtime_error(
+        fmt::format("recovery_policy: unknown policy '{}'", params.recovery_policy));
+    }
+    const auto & recovery = params.policies_map.at(params.recovery_policy);
+    // max_steps would bring the operator's policy back by itself, and an interruptible policy
+    // would let the operator leave the recovery.
+    if (recovery.interruptible || recovery.max_steps > 0)
+    {
+      throw std::runtime_error(
+        fmt::format(
+          "recovery_policy '{}' must have interruptible false and no max_steps",
+          params.recovery_policy));
+    }
+    recovery_index_ = static_cast<size_t>(it - params.policies.begin());
+  }
+  if (!recovery_index_)
+  {
+    const auto all = fault_reactions();
+    if (std::find(all.begin(), all.end(), FaultReaction::RECOVER) != all.end())
+    {
+      throw std::runtime_error("A fault reaction is recover, but recovery_policy is not set");
+    }
+  }
   // Reserved now, so that a failing check does not allocate for its reason in most cases.
   check_reason_.reserve(256);
 
@@ -429,7 +461,7 @@ bool PolicyRunner::apply_safety_reset()
   {
     return false;
   }
-  // Only stops are latched; neutral commands are re-evaluated on every cycle.
+  // Stops and the recovery are latched; neutral commands are re-evaluated on every cycle.
   const bool stopped = latched_.has_value();
   // Not write_initial_commands() (outside the control cycle only): the executors
   // write_initial() with the commands the store already has until the first step.
@@ -561,11 +593,27 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
     }
     keep_worst(r);
   }
-  if (worst && is_stop(*worst))
+  if (worst && is_latched(*worst))
   {
+    const auto before = latched_;
     escalate(*worst);
+    if (latched_ == FaultReaction::RECOVER && before != FaultReaction::RECOVER)
+    {
+      // Once, when it latches: the switch bypasses interruptible, and the policy goes on from
+      // the next step with the operator ignored.
+      if (recovery_index_)
+      {
+        pipeline_->force_switch(*recovery_index_);
+      }
+      else
+      {
+        escalate(FaultReaction::ERROR);  // not reachable: configure() refuses it
+      }
+    }
   }
-  set_neutral_commands(!latched_ && worst == FaultReaction::NEUTRAL_COMMANDS, now);
+  // A latched recovery ignores the operator until reset, like a persisting neutral fault.
+  set_neutral_commands(
+    latched_ ? *latched_ == FaultReaction::RECOVER : worst == FaultReaction::NEUTRAL_COMMANDS, now);
   const auto effective = latched_ ? latched_ : worst;
   report(effective);
   publish_status();
@@ -633,7 +681,8 @@ std::optional<FaultReaction> PolicyRunner::check_input_ages(double now)
     report(latched_);
   }
   publish_status();
-  return latched_;
+  // The recovery is no stop: the host goes on with its policy.
+  return latched_ && is_stop(*latched_) ? latched_ : std::nullopt;
 }
 
 std::optional<FaultReaction> PolicyRunner::finish_step(PolicyPipeline::Status status, double now)
@@ -668,7 +717,7 @@ void PolicyRunner::escalate(FaultReaction reaction)
   // The safety reset restarts the pipeline, which would drop a switch accepted meanwhile.
   if (!latched_)
   {
-    pipeline_->hold("a safety stop is latched, call ~/reset_safety first");
+    pipeline_->hold("a safety reaction is latched, call ~/reset_safety first");
   }
   if (!latched_ || reaction > *latched_)
   {
@@ -682,7 +731,8 @@ void PolicyRunner::log_fault(size_t slot) const
   // report(); not real-time safe.
   // Every fault, also one milder than the reaction in effect: report() names only that one.
   const auto & f = fault_slots_[slot];
-  const bool stop = is_stop(*f.reaction);
+  // A latched reaction (a stop or the recovery) is an error, one that lifts by itself a warning.
+  const bool stop = is_latched(*f.reaction);
   RCLCPP_ERROR_EXPRESSION(
     logger_, stop, "Safety fault: %s, its reaction: %s", f.reason.c_str(), to_string(*f.reaction));
   RCLCPP_WARN_EXPRESSION(
@@ -697,7 +747,7 @@ void PolicyRunner::report(std::optional<FaultReaction> effective)
   {
     return;
   }
-  if (effective && is_stop(*effective))
+  if (effective && is_latched(*effective))
   {
     RCLCPP_ERROR(logger_, "Safety: reaction in effect: %s", to_string(*effective));
   }
@@ -719,8 +769,8 @@ bool PolicyRunner::set_fault(
   size_t slot, std::optional<FaultReaction> reaction, const std::vector<size_t> & items)
 {
   auto & f = fault_slots_[slot];
-  const bool stop = f.reaction && is_stop(*f.reaction);
-  // A milder reaction (or passing) does not replace a stop: its reason stays too.
+  const bool stop = f.reaction && is_latched(*f.reaction);
+  // A milder reaction (or passing) does not replace a latched one: its reason stays too.
   if (stop && (!reaction || *reaction < *f.reaction))
   {
     return false;

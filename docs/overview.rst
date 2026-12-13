@@ -224,8 +224,9 @@ These words are used with one meaning throughout the code and the documentation.
        or not, why, and optionally which reaction.
    * - Fault reaction
      - What a failing check makes the host do: ``log`` (nothing, only flagged),
-       ``neutral_commands``, ``hold``, ``damp``, ``safe`` or ``error``. Every reaction but
-       ``log`` and ``neutral_commands`` is *latched*: it stays
+       ``neutral_commands``, ``recover`` (switch to the ``recovery_policy``), ``hold``,
+       ``damp``, ``safe`` or ``error``. Every reaction but ``log`` and ``neutral_commands`` is
+       *latched*: it stays
        until the host is reactivated or its safety is reset (``~/reset_safety``).
    * - Safety entry
      - A state entry that is 0 while user commands must be ignored, for example a dead-man

@@ -87,8 +87,9 @@ void PolicyNode::update()
   {
     observation_stamp_ = 0.0;
   }
-  // The node does not own the hardware: every latched reaction stops the commands, until
-  // reactivated or reset (~/reset_safety). Log and neutral commands keep the policy running.
+  // The node does not own the hardware: every latched stop stops the commands, until
+  // reactivated or reset (~/reset_safety). Log, neutral commands and the recovery policy keep a
+  // policy running.
   if (const auto r = runner_->update_safety(observation_stamp_, t); r && is_stop(*r))
   {
     return;

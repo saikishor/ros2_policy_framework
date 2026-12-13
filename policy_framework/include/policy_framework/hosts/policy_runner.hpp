@@ -80,6 +80,11 @@ namespace policy_framework
  * - `safety_checks` (string array): SafetyCheck plugin names; each needs `<check>.type`, has a
  *   reaction `<check>.on_fault` (default `error`), plus the parameters of the plugin under
  *   `<check>.`. There is no global default: every check states its reaction.
+ * - `recovery_policy` (string, default empty): the policy the `recover` fault reaction switches
+ *   to and keeps running, with neutral user commands, until reactivation or a safety reset. It
+ *   must have `interruptible: false` and no `max_steps`, and is required when a reaction is
+ *   `recover`. Refused for the reactions where the policy would run on inputs it cannot trust
+ *   (a policy failure, a source's or a term's `max_age`, `safety.input_age_on_fault`).
  * - `on_policy_failure` (string, default `error`): reaction to a failed policy step (hold, damp,
  *   safe or error).
  * - `executors` (string array): executor names; each needs `<executor>.type` (plugin class).
@@ -142,8 +147,9 @@ public:
    *        any, so that the robot can go on without reactivating the host.
    *
    * Every check is reset (SafetyCheck::reset()) and neutral commands are lifted. A latched
-   * HOLD, DAMP or SAFE (or, in policy_node, ERROR) is cleared and the policy restarts from the
-   * default one with every policy cleared, since it was not stepped while latched; neutral
+   * RECOVER, HOLD, DAMP or SAFE (or, in policy_node, ERROR) is cleared and the policy restarts
+   * from the default one with every policy cleared (after a stop they were not stepped; after
+   * RECOVER the recovery policy ran instead); neutral
    * commands kept it running on its inputs, so it goes on. The service only records the
    * request: hosts call this on every cycle in their control thread, right before
    * update_safety(), which latches again at once whatever still fails and publishes the
@@ -162,6 +168,8 @@ public:
    * when they apply again, so that they start afresh; a latched reaction stays latched.
    * NEUTRAL_COMMANDS lasts while a failing check asks for it (set_neutral_commands()); every
    * other reaction is latched until restart() or apply_safety_reset(), and only ever escalates.
+   * The first RECOVER switches to the `recovery_policy` (PolicyPipeline::force_switch()) and
+   * sets neutral commands for as long as it is latched: the hosts keep stepping the policy.
    * Changes are logged and published on `~/safety_status`, every failing check with its own
    * reaction.
    * Real-time safe while every check passes; a failing check builds its reason.
@@ -187,7 +195,8 @@ public:
    *        the next step starts).
    * @param status What step() returned.
    * @param now Current time in seconds, on the clock of the receive times.
-   * @return The reaction the host applies before using the commands, if any.
+   * @return The latched stop the host applies before using the commands (see is_stop()), if
+   *         any; never a latched RECOVER, with which the host goes on stepping the policy.
    */
   std::optional<FaultReaction> finish_step(PolicyPipeline::Status status, double now);
 
@@ -356,8 +365,8 @@ private:
   /**
    * @brief Record that the fault slot @p slot fails with @p reaction (nothing: it passes).
    *
-   * A slot failing with a stop (any reaction but LOG or NEUTRAL_COMMANDS) keeps it until
-   * restart() or apply_safety_reset(), like latched_, so that the cause of a stop stays on
+   * A slot failing with a latched reaction (is_latched()) keeps it until
+   * restart() or apply_safety_reset(), like latched_, so that the cause of a latch stays on
    * `~/safety_status`; it only escalates.
    * @param items The entries the reason names (e.g. the indices of the joints out of their
    *        limits), so that the reason is renewed when they change, not when only a value does.
@@ -376,6 +385,7 @@ private:
   FaultReaction policy_failure_reaction_ = FaultReaction::ERROR;
   /// Reaction of each monitor check, indexed by SafetyMonitor::bit().
   std::array<FaultReaction, 3> monitor_on_fault_{};
+  std::optional<size_t> recovery_index_;          ///< Index of `recovery_policy`, if set.
   std::vector<FaultReaction> monitor_reactions_;  ///< Of the enabled monitor checks.
   std::vector<Check> checks_;
   std::vector<PolicySafety> policy_safety_;  ///< Per policy, in the pipeline order.

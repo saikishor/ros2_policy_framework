@@ -108,6 +108,13 @@ public:
    */
   void hold(const char * reason) { held_.store(reason); }
 
+  /**
+   * @brief Activate policy @p index at the next step(), whether or not the active one is
+   *        interruptible, without clearing the others. Thread-safe. For a safety reaction
+   *        (PolicyRunner's `recover`), not for users: they go through request_switch().
+   */
+  void force_switch(size_t index) { requested_.store(static_cast<int>(index)); }
+
   /// Postprocessor::initial_commands() of the default (first) policy. Not for the control cycle.
   void write_initial_commands(DataStore & commands)
   {
