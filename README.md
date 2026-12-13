@@ -33,7 +33,13 @@ features are summarised in [`docs/features.rst`](docs/features.rst).
 | `interfaces/` | Plugin base classes, one header per kind (`Inference`, `Preprocessor`, `Postprocessor`, `InputSource`, `Executor`, `InterfaceExecutor`, `SafetyCheck`, observation terms) and their shared types (`types.hpp`, `plugin_context.hpp`) | `policy_framework/interfaces/preprocessor.hpp` |
 | `core/` | What the hosts are built on: `DataStore`, `PolicyPipeline`, `Kinematics`, `SafetyMonitor`, `LatestMessage` | `policy_framework/core/data_store.hpp` |
 | `hosts/` | `PolicyRunner`, `PolicyNode` (standalone), `PolicyController` (ros2_control) | `policy_framework/hosts/policy_controller.hpp` |
-| `plugins/<kind>/` | The generic plugins: `sources/`, `inference/`, `stages/`, `executors/`, `safety/` | `policy_framework/plugins/sources/topic_sources.hpp` |
+| `plugins/<kind>/` | The generic plugins: `sources/`, `inference/`, `stages/`, `executors/`, `safety/` | `policy_framework/plugins/executors/interface_executors.hpp` |
+
+The generic plugins are loaded by name through pluginlib, so their headers are internal
+(`src/plugins/<kind>/`) and not installed. The exception is a plugin that other packages build
+on: `interface_executors.hpp` (`PdEffortExecutor`, which other executors wrap) stays in
+`include/policy_framework/plugins/`. The same rule holds for `policy_framework_mjlab`, whose
+metadata parsing helpers (`src/metadata.hpp`) are internal.
 
 `policy_framework/plugin_interfaces.hpp` includes every interface except the observation terms.
 Test models and URDF are in `policy_framework/test/fixtures/`.

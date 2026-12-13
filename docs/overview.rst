@@ -120,13 +120,15 @@ shared ``topic`` parameter is in ``params/plugins/sources/topic_parameters.yaml`
        core/            what the hosts are built on
        hosts/           the programs that run the cycle
        plugins/
+         executors/     interface_executors.hpp, the only installed plugin header
+       plugin_interfaces.hpp
+     src/  test/  params/   same folders as above, with plugins/ holding every kind:
+       plugins/
          sources/       where the data comes from
          inference/     what runs the model
          stages/        generic preprocessors and postprocessors
          executors/     where the commands go
          safety/        SafetyCheck plugins
-       plugin_interfaces.hpp
-     src/  test/  params/   same folders as above
      test/fixtures/         test models and URDF
 
 .. list-table::
@@ -150,8 +152,10 @@ shared ``topic`` parameter is in ``params/plugins/sources/topic_parameters.yaml`
      - The runner and the two hosts: standalone node and ros2_control controller.
      - ``policy_framework/hosts/policy_controller.hpp``
    * - ``plugins/<kind>/``
-     - The generic plugins shipped with the framework, one folder per kind of plugin.
-     - ``policy_framework/plugins/sources/topic_sources.hpp``
+     - The generic plugins shipped with the framework, one folder per kind of plugin. They are
+       loaded by name through pluginlib, so their headers are internal, in ``src/plugins/``;
+       only a plugin other packages build on is installed (``PdEffortExecutor``).
+     - ``policy_framework/plugins/executors/interface_executors.hpp``
 
 ``policy_framework/plugin_interfaces.hpp`` includes every interface except the observation
 terms, for a plugin that needs several of them.
@@ -161,7 +165,10 @@ terms, for a plugin that needs several of them.
 configuration has one folder per robot (``config/kangaroo/``) next to the ``launch/`` files.
 
 A new file goes in the folder of its role. For example, a new input source plugin goes in
-``plugins/sources/`` in all four trees: header, source, test and parameters.
+``plugins/sources/`` of ``src/`` (header and source), ``test/`` and ``params/``; its header
+moves to ``include/policy_framework/plugins/sources/`` only once other packages build on the
+class. In ``policy_framework_mjlab``, ``src/metadata.hpp`` (the ONNX metadata parsing) is
+internal too.
 
 Vocabulary
 ----------
