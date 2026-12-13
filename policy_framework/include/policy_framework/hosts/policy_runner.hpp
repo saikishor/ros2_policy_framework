@@ -191,22 +191,6 @@ public:
    */
   std::optional<FaultReaction> finish_step(PolicyPipeline::Status status, double now);
 
-  /**
-   * @return The index in @p stamps of the stale input (received longer ago than its max_age)
-   *         with the most severe reaction; nothing when none is. An input that never received
-   *         anything, or without a max_age, is not checked.
-   * @param stale Set to the index of every stale input, in the order of @p stamps (keeps its
-   *        capacity: no allocation once it holds them all).
-   */
-  static std::optional<size_t> stale_inputs(
-    const InputStamps & stamps, double now, std::vector<size_t> & stale);
-
-  /// @return The reason of a fault for the inputs @p stale of @p stamps (see stale_inputs()),
-  ///         of the policy @p policy at @p now: every one of them with its age.
-  static std::string stale_inputs_reason(
-    const InputStamps & stamps, const std::vector<size_t> & stale, const std::string & policy,
-    double now);
-
   /// The input names of every policy (from its preprocessor's input_stamps()), by policy.
   struct PolicyInputs
   {
@@ -218,14 +202,6 @@ public:
 
   /// @return Every reaction the configuration can lead to, for hosts to check their support.
   std::vector<FaultReaction> fault_reactions() const;
-
-  /**
-   * @return The reaction of a failed @p verdict: the one it asks for when @p declared has it,
-   *         ERROR when it does not, @p configured when it asks for none.
-   */
-  static FaultReaction reaction_of(
-    const SafetyCheck::Verdict & verdict, FaultReaction configured,
-    const std::vector<FaultReaction> & declared);
 
   /**
    * @brief Make the user command plugins use their neutral command (@p on true) or accept the

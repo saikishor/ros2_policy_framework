@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "hosts/runner_faults.hpp"
 #include "policy_framework/core/latest_message.hpp"
 #include "policy_framework/kinematics_parameters.hpp"
 #include "policy_framework/policy_runner_parameters.hpp"
@@ -443,7 +444,7 @@ bool PolicyRunner::apply_safety_reset()
   return stopped;
 }
 
-FaultReaction PolicyRunner::reaction_of(
+FaultReaction reaction_of(
   const SafetyCheck::Verdict & verdict, FaultReaction configured,
   const std::vector<FaultReaction> & declared)
 {
@@ -572,7 +573,7 @@ std::optional<FaultReaction> PolicyRunner::update_safety(double observation_stam
   return effective;
 }
 
-std::optional<size_t> PolicyRunner::stale_inputs(
+std::optional<size_t> stale_inputs(
   const InputStamps & stamps, double now, std::vector<size_t> & stale)
 {
   std::optional<size_t> worst;
@@ -594,7 +595,7 @@ std::optional<size_t> PolicyRunner::stale_inputs(
   return worst;
 }
 
-std::string PolicyRunner::stale_inputs_reason(
+std::string stale_inputs_reason(
   const InputStamps & stamps, const std::vector<size_t> & stale, const std::string & policy,
   double now)
 {

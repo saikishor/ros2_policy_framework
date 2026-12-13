@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "hosts/runner_faults.hpp"
 #include "policy_framework/hosts/policy_runner.hpp"
 #include "policy_framework_msgs/msg/active_policies.hpp"
 #include "policy_framework_msgs/msg/mock_fault.hpp"
@@ -647,11 +648,11 @@ TEST(PolicyRunnerInputAges, ListsEveryInputOlderThanItsMaxAgeAndFindsTheMostSeve
     {"never", 0.0, false, false, 0.0, 0.1, FaultReaction::ERROR},  // nothing received yet
   };
   std::vector<size_t> stale;
-  EXPECT_FALSE(PolicyRunner::stale_inputs(stamps, 9.2, stale).has_value());
+  EXPECT_FALSE(policy_framework::stale_inputs(stamps, 9.2, stale).has_value());
   EXPECT_TRUE(stale.empty());
-  EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.6, stale), 1U);  // b is more severe
+  EXPECT_EQ(policy_framework::stale_inputs(stamps, 10.6, stale), 1U);  // b is more severe
   EXPECT_EQ(stale, (std::vector<size_t>{0, 1}));
-  const auto reason = PolicyRunner::stale_inputs_reason(stamps, stale, "walk", 10.6);
+  const auto reason = policy_framework::stale_inputs_reason(stamps, stale, "walk", 10.6);
   for (const auto * text : {"'a'", "'b'", "walk", "max_age"})
   {
     EXPECT_NE(reason.find(text), std::string::npos) << text << " in " << reason;
@@ -669,9 +670,9 @@ TEST(PolicyRunnerInputAges, FindsTheMostSevereInputOlderThanItsMaxAge)
     {"unlimited", 1.0, false, false, 1.0, 0.0, FaultReaction::ERROR},  // no max_age
   };
   std::vector<size_t> stale;
-  EXPECT_FALSE(PolicyRunner::stale_inputs(stamps, 9.2, stale).has_value());
-  EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.0, stale), 0U);  // a only
-  EXPECT_EQ(PolicyRunner::stale_inputs(stamps, 10.6, stale), 1U);  // a and b: b is more severe
+  EXPECT_FALSE(policy_framework::stale_inputs(stamps, 9.2, stale).has_value());
+  EXPECT_EQ(policy_framework::stale_inputs(stamps, 10.0, stale), 0U);  // a only
+  EXPECT_EQ(policy_framework::stale_inputs(stamps, 10.6, stale), 1U);  // a and b: b is more severe
 }
 
 TEST(PolicyRunnerReaction, AnUndeclaredReactionOfAVerdictIsAnError)
@@ -679,13 +680,13 @@ TEST(PolicyRunnerReaction, AnUndeclaredReactionOfAVerdictIsAnError)
   using policy_framework::SafetyCheck;
   const std::vector<FaultReaction> declared{FaultReaction::DAMP};
   EXPECT_EQ(
-    PolicyRunner::reaction_of({false, std::nullopt}, FaultReaction::HOLD, declared),
+    policy_framework::reaction_of({false, std::nullopt}, FaultReaction::HOLD, declared),
     FaultReaction::HOLD);
   EXPECT_EQ(
-    PolicyRunner::reaction_of({false, FaultReaction::DAMP}, FaultReaction::HOLD, declared),
+    policy_framework::reaction_of({false, FaultReaction::DAMP}, FaultReaction::HOLD, declared),
     FaultReaction::DAMP);
   EXPECT_EQ(
-    PolicyRunner::reaction_of({false, FaultReaction::SAFE}, FaultReaction::HOLD, declared),
+    policy_framework::reaction_of({false, FaultReaction::SAFE}, FaultReaction::HOLD, declared),
     FaultReaction::ERROR);
 }
 

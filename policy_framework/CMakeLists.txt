@@ -164,6 +164,8 @@ if(BUILD_TESTING)
       TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/urdf/test_robot.urdf"
       MIMIC_URDF="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/urdf/mimic_robot.urdf")
   endforeach()
+  # The runner's internal fault helpers (src/hosts/runner_faults.hpp) are tested directly.
+  target_include_directories(test_policy_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
