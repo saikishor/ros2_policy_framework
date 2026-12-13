@@ -102,7 +102,8 @@ CONFIG = os.path.join(os.path.dirname(__file__), "..", "config", "kangaroo")
 def host_parameters(name):
     with open(os.path.join(CONFIG, name)) as f:
         # The controller template has @KEY@ placeholders that are not valid YAML values.
-        return yaml.safe_load(f.read().replace("@ASYNC_INFERENCE@", "false"))
+        text = f.read().replace("@ASYNC_INFERENCE@", "false")
+        return yaml.safe_load(text.replace("@PUBLISH_STEPS@", "false"))
 
 
 @pytest.mark.parametrize(

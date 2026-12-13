@@ -28,6 +28,7 @@ generated from the parameter definitions and lists every declared parameter.
    hosts
    policies
    safety
+   observability
    kinematics
    mjlab
    extending

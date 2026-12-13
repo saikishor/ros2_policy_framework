@@ -160,7 +160,8 @@ first as ``observation_age_ms``, the age of each input of the active policy as
 ``input_age_ms.<policy>.<input>``, and the duration of each step as ``step_time_us`` (with
 its stages as ``preprocessor_time_us``, ``inference_time_us`` and ``postprocessor_time_us``)
 and of each item of the update (e.g. ``update_time_us``, ``executors_time_us``) on its own
-topics, ``/<controller>/introspection_data/{names,values,full}``.
+topics, ``/<controller>/introspection_data/{names,values,full}``. With ``publish_steps`` every
+step is also published with all its input stamps, see :doc:`observability`.
 
 Introspection
 -------------

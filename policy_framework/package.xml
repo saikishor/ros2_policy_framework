@@ -34,6 +34,7 @@
   <depend>urdfdom</depend>
   <depend>eigen</depend>
   <depend>fmt</depend>
+  <depend>rosbag2_cpp</depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
 

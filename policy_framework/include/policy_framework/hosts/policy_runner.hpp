@@ -29,6 +29,7 @@
 #include "policy_framework/core/kinematics.hpp"
 #include "policy_framework/core/policy_pipeline.hpp"
 #include "policy_framework/core/safety_monitor.hpp"
+#include "policy_framework/core/step_publisher.hpp"
 #include "policy_framework/plugin_interfaces.hpp"
 #include "policy_framework_msgs/msg/active_policies.hpp"
 #include "policy_framework_msgs/msg/safety_status_array.hpp"
@@ -83,6 +84,8 @@ namespace policy_framework
  * - `on_policy_failure` (string, default `error`): reaction to a failed policy step (hold, damp,
  *   safe or error).
  * - `executors` (string array): executor names; each needs `<executor>.type` (plugin class).
+ * - `publish_steps` (bool, default false): publish every policy step on `~/policy_step`, see
+ *   StepPublisher.
  * - `kinematics.enabled`, `kinematics.joints` / `kinematics.excluded_joints`,
  *   `kinematics.use_mimic`: optional whole-body Kinematics model, fed from the
  *   `<joint>/position` and `<joint>/velocity` state entries (registered here). The host
@@ -325,6 +328,7 @@ private:
   policy_framework_msgs::msg::ActivePolicies active_msg_;
   /// active_msg_ is not published yet: try_publish() fails while the previous one is pending.
   bool active_pending_ = false;
+  std::unique_ptr<StepPublisher> step_publisher_;  ///< Null unless `publish_steps`.
 
   /// A loaded `safety_checks` plugin.
   struct Check

@@ -41,6 +41,9 @@ settings (a path, or relative to config/kangaroo/):
     config:=examples/full_body_4dof_loco.yaml
 Each policy names its `model` as <task>/<version>, under <models_dir>/<robot_type>; see that
 example.
+
+record:=<directory> publishes every policy step (publish_steps) and records it with the user
+commands in an MCAP bag, to look at later or to run through a model with policy_replay.
 """
 
 import copy
@@ -49,10 +52,13 @@ import tempfile
 
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction, Shutdown
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction, Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 import yaml
+
+# Recorded with record:=<directory>, besides the policy steps of the host.
+RECORDED_TOPICS = ["/cmd_vel", "/joint_states"]
 
 # Robot types, each with its <robot_type>_impedance.yaml, and their default loco model in
 # pal_rl_policies (None: loco_models or config must be given). No imitation runs by default.
@@ -268,6 +274,20 @@ def launch_setup(context):
         )
     policies = write_parameters(policies)
     safety = safety_parameters(config, arg("use_sim_time") == "true")
+    host = "policy_node" if mode == "node" else "policy_controller"
+    record = arg("record")
+    recording = (
+        [
+            ExecuteProcess(
+                cmd=["ros2", "bag", "record", "--storage", "mcap", "--output", record]
+                + [f"/{host}/policy_step"]
+                + RECORDED_TOPICS,
+                output="screen",
+            ),
+        ]
+        if record
+        else []
+    )
     # Inactive: load and configure only, e.g. to be activated later by a supervisor.
     activation = (
         ["--unload-on-kill"] if arg("activate_impedance_controller") == "True" else ["--inactive"]
@@ -290,17 +310,23 @@ def launch_setup(context):
                 parameters=[
                     policies,
                     os.path.join(config, "policy_node.yaml"),
-                    {"use_sim_time": LaunchConfiguration("use_sim_time")},
+                    {
+                        "use_sim_time": LaunchConfiguration("use_sim_time"),
+                        "publish_steps": bool(record),
+                    },
                 ],
                 # Without its policy the robot must not keep a stale reference: stop the
                 # launch, which unloads the impedance controller (as pal_policy_deployer).
                 on_exit=Shutdown(reason="policy_node exited"),
             ),
-        ]
+        ] + recording
 
     controller = render(
         os.path.join(config, "policy_controller.yaml"),
-        {"ASYNC_INFERENCE": "true" if mode == "controller_async" else "false"},
+        {
+            "ASYNC_INFERENCE": "true" if mode == "controller_async" else "false",
+            "PUBLISH_STEPS": "true" if record else "false",
+        },
     )
     # Per robot type: PdEffortExecutor refuses a fault_damping for a joint it does not drive.
     fault_damping = os.path.join(config, f"{robot_type}_fault_damping.yaml")
@@ -321,7 +347,7 @@ def launch_setup(context):
             + [a for f in safety for a in ("--param-file", f)]
             + activation,
         ),
-    ]
+    ] + recording
 
 
 def generate_launch_description():
@@ -376,6 +402,12 @@ def generate_launch_description():
                 default_value="True",
                 choices=["True", "False"],
                 description="False: load and configure the controllers inactive",
+            ),
+            DeclareLaunchArgument(
+                "record",
+                default_value="",
+                description="Directory of an MCAP bag recording every policy step "
+                "and the user commands; empty: no recording",
             ),
             # The one simulation switch: the controllers use the manager time, but it leaves out the
             # real robot's safety checks, whose state interfaces the simulation lacks.
