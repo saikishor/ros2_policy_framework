@@ -717,6 +717,7 @@ controller_interface::return_type PolicyController::update_items(
   {
     policy_ready_ = true;
   }
+  runner_->blend_commands(status == PolicyPipeline::Status::OK, period.seconds());
   // Before the first commands since activation the command store may still hold the previous
   // activation's references: the executors hold the robot instead of following them.
   item_start = std::chrono::steady_clock::now();
@@ -724,7 +725,7 @@ controller_interface::return_type PolicyController::update_items(
   {
     if (policy_ready_)
     {
-      executors_[k]->write(runner_->commands(), state, values_[k]);
+      executors_[k]->write(runner_->executor_commands(), state, values_[k]);
     }
     else
     {

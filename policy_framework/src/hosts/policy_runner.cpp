@@ -131,9 +131,10 @@ void PolicyRunner::configure(
     info.max_steps = p.max_steps;
     info.interruptible = p.interruptible;
     policy_infos_.push_back(std::move(info));
+    p.transition_time = stages.transition_time;
     RCLCPP_INFO(
-      logger, "Policy '%s': max_steps=%d interruptible=%s", name.c_str(), p.max_steps,
-      p.interruptible ? "true" : "false");
+      logger, "Policy '%s': max_steps=%d interruptible=%s transition_time=%.3f", name.c_str(),
+      p.max_steps, p.interruptible ? "true" : "false", p.transition_time);
     pipeline_->add_policy(std::move(p));
   }
 
@@ -189,6 +190,7 @@ void PolicyRunner::configure(
   // Until the host activates: restart() lifts it.
   pipeline_->hold(kHostInactive);
   reported_.reset();
+  blender_.configure(commands_);
   last_status_ = PolicyPipeline::Status::OK;
   last_policy_.clear();
   RCLCPP_INFO(
@@ -405,6 +407,25 @@ void PolicyRunner::restart()
   pipeline_->write_initial_commands(commands_);
   clear_safety();
   reset_requested_.store(false);
+  blender_.reset();
+  blend_policy_ = -1;
+  // Here rather than in configure(): the controller's executors register their feedback
+  // entries (e.g. <joint>/position) after the runner was configured.
+  measured_positions_.clear();
+  const std::string suffix = "/position";
+  for (size_t c = 0; c < commands_.size(); ++c)
+  {
+    const auto & name = commands_.names()[c];
+    if (
+      name.size() > suffix.size() &&
+      name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
+    {
+      if (const auto s = state_.find(name))
+      {
+        measured_positions_.emplace_back(c, *s);
+      }
+    }
+  }
 }
 
 void PolicyRunner::clear_safety()
@@ -441,6 +462,28 @@ bool PolicyRunner::apply_safety_reset()
   // ponytail: logs from the control cycle, on an operator's request only, like report().
   RCLCPP_INFO(logger_, "Safety reset%s", stopped ? ": restarting the default policy" : "");
   return stopped;
+}
+
+void PolicyRunner::blend_commands(bool stepped, double dt)
+{
+  if (stepped)
+  {
+    const auto active = pipeline_->active_index();
+    if (static_cast<int>(active) != blend_policy_)
+    {
+      blender_.start(pipeline_->policy(active).transition_time);
+      // Nothing was commanded since the activation: start from where the joints are.
+      for (const auto & [c, s] : measured_positions_)
+      {
+        if (!blender_.has_start(c) && state_.received(s))
+        {
+          blender_.set_start(c, state_.get(s));
+        }
+      }
+      blend_policy_ = static_cast<int>(active);
+    }
+  }
+  blender_.update(commands_, dt);
 }
 
 FaultReaction PolicyRunner::reaction_of(
@@ -954,7 +997,7 @@ void PolicyRunner::write_executors()
 {
   for (const auto & e : executors_)
   {
-    e->write(commands_);
+    e->write(blender_.output());
   }
 }
 

@@ -105,6 +105,7 @@ void PolicyNode::update()
   }
   if (status == PolicyPipeline::Status::OK)
   {
+    runner_->blend_commands(true, 1.0 / update_rate_);
     runner_->write_executors();
   }
 }
