@@ -24,6 +24,8 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "policy_framework/hosts/policy_runner.hpp"
@@ -167,6 +169,14 @@ TEST_F(PolicyRunnerTest, RunsPolicyFedByTopicSourceAndSwitchesViaService)
   EXPECT_DOUBLE_EQ(command("j1/position"), 3.0 + 1.0 + 0.5);
   runner.step();  // max_steps reached on the previous step: back to the default
   EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+}
+
+TEST(PolicyRunnerApi, HostsGetAReadOnlyPipeline)
+{
+  // A mutable pipeline would let a host restart() or hold() it behind the runner's back,
+  // bypassing its latched safety reactions; switches go through request_switch().
+  using Pipeline = decltype(std::declval<PolicyRunner &>().pipeline());
+  static_assert(std::is_const_v<std::remove_reference_t<Pipeline>>, "pipeline() must be const");
 }
 
 TEST_F(PolicyRunnerTest, RefusesASwitchWhileTheHostIsInactive)

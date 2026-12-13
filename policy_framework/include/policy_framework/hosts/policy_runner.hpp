@@ -284,7 +284,9 @@ public:
 
   DataStore & state() { return state_; }
   DataStore & commands() { return commands_; }
-  PolicyPipeline & pipeline() { return *pipeline_; }
+  /// @return The policies, read-only: the runner alone restarts or holds them, in step with
+  ///         its safety (switch with request_switch()).
+  const PolicyPipeline & pipeline() const { return *pipeline_; }
 
 private:
   /// The input-age check of finish_step() after a successful step.
