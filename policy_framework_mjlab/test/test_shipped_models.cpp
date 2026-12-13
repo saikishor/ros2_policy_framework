@@ -26,10 +26,10 @@
 #include <string>
 #include <vector>
 
+#include "metadata.hpp"
 #include "pluginlib/class_loader.hpp"
 #include "policy_framework/core/policy_pipeline.hpp"
 #include "policy_framework/interfaces/inference.hpp"
-#include "policy_framework_mjlab/metadata.hpp"
 #include "policy_framework_mjlab/mjlab_postprocessor.hpp"
 #include "policy_framework_mjlab/mjlab_preprocessor.hpp"
 #include "rclcpp/rclcpp.hpp"

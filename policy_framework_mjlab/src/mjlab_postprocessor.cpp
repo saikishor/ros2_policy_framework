@@ -25,8 +25,8 @@
 #include <string>
 #include <vector>
 
+#include "metadata.hpp"
 #include "pluginlib/class_list_macros.hpp"
-#include "policy_framework_mjlab/metadata.hpp"
 #include "policy_framework_mjlab/mjlab_postprocessor_parameters.hpp"
 
 using policy_framework::DataStore;

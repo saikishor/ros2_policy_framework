@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK_MJLAB__METADATA_HPP_
-#define POLICY_FRAMEWORK_MJLAB__METADATA_HPP_
+#ifndef METADATA_HPP_
+#define METADATA_HPP_
 
 #include <fmt/format.h>
 #include <algorithm>
@@ -140,4 +140,4 @@ inline std::vector<size_t> parse_counts(
 
 }  // namespace policy_framework_mjlab
 
-#endif  // POLICY_FRAMEWORK_MJLAB__METADATA_HPP_
+#endif  // METADATA_HPP_

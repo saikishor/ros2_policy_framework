@@ -63,6 +63,7 @@ if(BUILD_TESTING)
     TEST_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/models/command.onnx")
   ament_add_gtest(test_shipped_models test/test_shipped_models.cpp TIMEOUT 300)
   target_link_libraries(test_shipped_models ${PROJECT_NAME})
+  target_include_directories(test_shipped_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   ament_add_pytest_test(test_kangaroo_launch test/test_kangaroo_launch.py)
 endif()
 

@@ -25,9 +25,9 @@
 #include <utility>
 #include <vector>
 
+#include "metadata.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "policy_framework_mjlab/base_from_imu.hpp"
-#include "policy_framework_mjlab/metadata.hpp"
 #include "policy_framework_mjlab/mjlab_preprocessor_parameters.hpp"
 
 using policy_framework::DataStore;
