@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK__PLUGINS__SOURCES__CONSTANT_SOURCE_HPP_
-#define POLICY_FRAMEWORK__PLUGINS__SOURCES__CONSTANT_SOURCE_HPP_
+#ifndef PLUGINS__SOURCES__CONSTANT_SOURCE_HPP_
+#define PLUGINS__SOURCES__CONSTANT_SOURCE_HPP_
 
 #include <optional>
 #include <string>
@@ -61,4 +61,4 @@ private:
 
 }  // namespace policy_framework
 
-#endif  // POLICY_FRAMEWORK__PLUGINS__SOURCES__CONSTANT_SOURCE_HPP_
+#endif  // PLUGINS__SOURCES__CONSTANT_SOURCE_HPP_

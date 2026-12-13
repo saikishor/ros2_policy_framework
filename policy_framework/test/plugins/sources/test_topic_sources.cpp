@@ -21,8 +21,8 @@
 #include <thread>
 #include <vector>
 
-#include "policy_framework/plugins/sources/constant_source.hpp"
-#include "policy_framework/plugins/sources/topic_sources.hpp"
+#include "plugins/sources/constant_source.hpp"
+#include "plugins/sources/topic_sources.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 using policy_framework::DataStore;

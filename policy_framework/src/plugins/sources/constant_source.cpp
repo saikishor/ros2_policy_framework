@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "policy_framework/plugins/sources/constant_source.hpp"
+#include "plugins/sources/constant_source.hpp"
 
 #include <fmt/format.h>
 

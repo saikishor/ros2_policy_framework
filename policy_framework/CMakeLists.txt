@@ -121,6 +121,8 @@ install(TARGETS policy_node DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
+  # The tests also cover the internal headers (src/), e.g. of the plugins, which are not installed.
+  include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
   set(TEST_MODELS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/models")
 
   ament_add_gtest(test_data_store test/core/test_data_store.cpp)
