@@ -159,8 +159,8 @@ or, chaining into a pid_controller that closes the loop:
     check applies its reaction; a failed policy step (including a non-finite model output,
     which never reaches the commands) applies `on_policy_failure`; the logged and published
     reason says which policy failed and why (e.g. `model output 'actions' is not finite`).
-    `log` changes nothing. While a reaction other than `log` or
-    `neutral_commands` is latched the policy is neither stepped nor followed: the executors
+    `log` changes nothing. While a reaction other than `log`, `neutral_commands` or `recover`
+    is latched the policy is neither stepped nor followed: the executors
     write `hold`, `damp` or `safe` on every update until the controller is reactivated or its
     safety is reset (see [Safety reset](#safety-reset)), or for `error` they write their safe
     values and `update()` returns `ERROR` (the controller manager deactivates the controller
@@ -253,7 +253,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin, or its position is not finite (default false, 0); refused when it covers no joint (no `<joint>/position` command of a joint with limits) |
 | `safety.max_input_age` | Fault when the observation of the last step is older than this, in s (default 0: off) |
 | `safety.tilt_on_fault`, `.joint_position_on_fault`, `.input_age_on_fault` | Reaction to each of these checks (default `error`): `log` (tilt and joint position limits only), `neutral_commands`, `recover` (not for `input_age_on_fault`), `hold`, `damp`, `safe`, `error`, see `docs/safety.rst` |
-| `recovery_policy` | Policy the `recover` reaction switches to and keeps running, with neutral user commands, until reactivation or a [safety reset](#safety-reset) (default empty). It must have `interruptible: false` and no `max_steps`; required when a reaction is `recover`. `policy_node` only: `PolicyController` refuses `recover` for now |
+| `recovery_policy` | Policy the `recover` reaction switches to and keeps running, with neutral user commands, until reactivation or a [safety reset](#safety-reset) (default empty). It must have `interruptible: false` and no `max_steps`; required when a reaction is `recover`. Until the recovery policy's first step is done, the controller's executors keep the last commands of the first one |
 | `safety_checks` | `SafetyCheck` plugin names; each needs `<check>.type` and has a reaction `<check>.on_fault` (default `error`; `log` to only flag it, see [Safety status](#safety-status)). There is no global default reaction: every check states its own |
 | `on_policy_failure` | Reaction to a failed policy step, including a non-finite model output (default `error`): `hold`, `damp`, `safe` or `error` (not `neutral_commands`: the policy itself failed) |
 | `policy_rate` | Controller: policy rate in Hz (default 0 = every update) |
