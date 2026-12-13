@@ -67,8 +67,9 @@ public:
 
   /**
    * @brief Add a configured policy. The first one added is the default, active at start.
-   * @throws std::invalid_argument on duplicate name, missing stage, or max_steps or
-   *         interruptible: false on the first (default) policy.
+   * @throws std::invalid_argument on duplicate name, missing stage, max_steps or
+   *         interruptible: false on the first (default) policy, or an input stamp of the
+   *         preprocessor with a max_age whose max_age_on_fault is not a stop (is_stop()).
    */
   void add_policy(Policy policy);
 

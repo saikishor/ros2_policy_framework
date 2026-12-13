@@ -53,6 +53,18 @@ void PolicyPipeline::add_policy(Policy policy)
       fmt::format(
         "Policy '{}' is the default one (the first): it must be interruptible", policy.name));
   }
+  for (const auto & s : policy.preprocessor->input_stamps())
+  {
+    // Only a stop takes the policy off the stale input; the reaction is unused without max_age.
+    if (s.max_age > 0.0 && !is_stop(s.max_age_on_fault))
+    {
+      throw std::invalid_argument(
+        fmt::format(
+          "Policy '{}': input '{}' has max_age_on_fault {}, which keeps the policy running "
+          "on the stale input: use hold, damp, safe or error",
+          policy.name, s.name, to_string(s.max_age_on_fault)));
+    }
+  }
   Entry entry;
   entry.inputs = policy.inference->model().inputs;
   entry.outputs = policy.inference->model().outputs;

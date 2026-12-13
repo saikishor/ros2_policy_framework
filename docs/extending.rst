@@ -360,7 +360,9 @@ optional, cover the situations described in the other pages:
        entry no source provides as a state interface; the node fails to configure instead.
    * - ``Preprocessor::input_stamps()``
      - After each step: one stamp per input. They make the observation stamp, the term
-       ``max_age`` checks and the ``input_age_ms.*`` introspection (:doc:`data_flow`).
+       ``max_age`` checks and the ``input_age_ms.*`` introspection (:doc:`data_flow`). A
+       stamp with a ``max_age`` needs a ``max_age_on_fault`` that stops the policy (``hold``,
+       ``damp``, ``safe`` or ``error``): the policy is refused otherwise.
    * - ``Preprocessor::clear()``
      - When the policy is activated for the first time, and for its first activation after
        the host is reactivated or its safety is reset after a latched stop: forget everything.
