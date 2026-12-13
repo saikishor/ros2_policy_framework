@@ -197,8 +197,8 @@ or, chaining into a pid_controller that closes the loop:
     as a state interface, that is 0 while user commands must be ignored. The policy keeps
     running (the robot keeps balancing) with neutral commands: zero velocity (`TwistSource`,
     `TwistCommandTerm`). Transitions are logged. The same
-    neutral commands are used while the runner's `set_neutral_commands()` is on (the
-    `NEUTRAL_COMMANDS` fault reaction; see `docs/safety.rst`).
+    neutral commands are used while the runner sets the `policy_framework/neutral_commands`
+    state entry (the `NEUTRAL_COMMANDS` fault reaction; see `docs/safety.rst`).
 - **Introspection**: the controller publishes its own pal_statistics topic,
   `/<controller>/introspection_data/{names,values,full}` (not the controller manager's
   shared `introspection_data`), on every update:
