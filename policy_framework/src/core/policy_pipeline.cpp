@@ -24,6 +24,25 @@
 namespace policy_framework
 {
 
+namespace
+{
+/// @return Why @p policy cannot be the one a restart starts, as the default one (nullptr: it can).
+const char * why_not_startable(const Policy & policy)
+{
+  if (policy.max_steps > 0)
+  {
+    // Its return would be to itself: a reactivation every max_steps steps.
+    return "it has nothing to return to after max_steps, set it to 0";
+  }
+  if (!policy.interruptible)
+  {
+    // No switch could ever leave it: the other policies would be unreachable.
+    return "it must be interruptible";
+  }
+  return nullptr;
+}
+}  // namespace
+
 void PolicyPipeline::add_policy(Policy policy)
 {
   if (!policy.preprocessor || !policy.inference || !policy.postprocessor)
@@ -37,27 +56,33 @@ void PolicyPipeline::add_policy(Policy policy)
       throw std::invalid_argument(fmt::format("Duplicate policy name '{}'", policy.name));
     }
   }
-  if (entries_.empty() && policy.max_steps > 0)
+  if (const char * why = why_not_startable(policy); entries_.empty() && why)
   {
-    // Its return would be to itself: a reactivation every max_steps steps.
     throw std::invalid_argument(
-      fmt::format(
-        "Policy '{}' is the default one (the first): it has nothing to return to after "
-        "max_steps, set it to 0",
-        policy.name));
-  }
-  if (entries_.empty() && !policy.interruptible)
-  {
-    // No switch could ever leave it: the other policies would be unreachable.
-    throw std::invalid_argument(
-      fmt::format(
-        "Policy '{}' is the default one (the first): it must be interruptible", policy.name));
+      fmt::format("Policy '{}' is the default one (the first): {}", policy.name, why));
   }
   Entry entry;
   entry.inputs = policy.inference->model().inputs;
   entry.outputs = policy.inference->model().outputs;
   entry.policy = std::move(policy);
   entries_.push_back(std::move(entry));
+}
+
+std::optional<size_t> PolicyPipeline::startable(const std::string & name, std::string & why) const
+{
+  const auto it = std::find_if(
+    entries_.begin(), entries_.end(), [&](const Entry & e) { return e.policy.name == name; });
+  if (it == entries_.end())
+  {
+    why = fmt::format("Unknown policy '{}'. Available: {}", name, fmt::join(policy_names(), " "));
+    return std::nullopt;
+  }
+  if (const char * reason = why_not_startable(it->policy))
+  {
+    why = fmt::format("Policy '{}' cannot start: {}", name, reason);
+    return std::nullopt;
+  }
+  return static_cast<size_t>(it - entries_.begin());
 }
 
 bool PolicyPipeline::request_switch(const std::string & name, std::string & message)
@@ -90,7 +115,9 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
     return refuse_pending(pending);
   }
   // The policy that runs next: the restarted one once a pending restart() applies.
-  const auto & active = entries_[restart_requested_.load() ? start_.load() : active_.load()].policy;
+  const int restart_to = restart_to_.load();
+  const auto & active =
+    entries_[restart_to >= 0 ? static_cast<size_t>(restart_to) : active_.load()].policy;
   // Already running: nothing to do, and activating it again would reset its state (history).
   if (&active == &it->policy)
   {
@@ -119,14 +146,15 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
     error_ = "no policy loaded";
     return Status::ERROR;
   }
-  const bool restart_applied = restart_requested_.exchange(false);
+  const int restart_to = restart_to_.exchange(-1);
+  const bool restart_applied = restart_to >= 0;
   if (restart_applied)
   {
     for (auto & entry : entries_)
     {
       entry.needs_clear = true;
     }
-    return_to_ = start_.load();
+    return_to_ = static_cast<size_t>(restart_to);
     active_.store(return_to_);
     needs_activate_ = true;
   }

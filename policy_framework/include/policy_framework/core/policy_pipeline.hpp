@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -89,19 +90,23 @@ public:
    *        next step(). Thread-safe.
    *
    * Bypasses the interruptible check; meant for the host's (re)activation and for a safety reset
-   * after a latched stop (PolicyRunner::apply_safety_reset()), not for users. @p start must be a
-   * valid index of a policy that could be the default one (no max_steps, interruptible): the
-   * caller checks it.
+   * after a latched stop (PolicyRunner::apply_safety_reset()), not for users.
+   * @param start Index of the policy to start: 0 (the default one) or one startable() returned.
    */
-  void restart(size_t start = 0)
+  void restart(size_t start)
   {
     // Not a pending request: one accepted right after it (the hold lifts last) applies at the
     // first step, after the restarted policy took over.
     requested_.store(-1);
-    start_.store(start);
-    restart_requested_.store(true);
+    restart_to_.store(static_cast<int>(start));
     held_.store(nullptr);
   }
+
+  /**
+   * @return Index of policy @p name if a restart() may start it, i.e. it could be the default
+   *         one (no max_steps, interruptible); else nothing, with the reason in @p why.
+   */
+  std::optional<size_t> startable(const std::string & name, std::string & why) const;
 
   /**
    * @brief Refuse switch requests until restart(), with @p reason in their message (e.g. the
@@ -111,13 +116,13 @@ public:
    */
   void hold(const char * reason) { held_.store(reason); }
 
-  /// Postprocessor::initial_commands() of the policy the last restart() started (the default
-  /// (first) one before any). Not for the control cycle.
-  void write_initial_commands(DataStore & commands)
+  /// Postprocessor::initial_commands() of the policy at @p start (see restart()). Not for the
+  /// control cycle.
+  void write_initial_commands(DataStore & commands, size_t start)
   {
     if (!entries_.empty())
     {
-      entries_.at(start_.load()).policy.postprocessor->initial_commands(commands);
+      entries_.at(start).policy.postprocessor->initial_commands(commands);
     }
   }
 
@@ -177,9 +182,9 @@ public:
    */
   size_t resumable_index() const
   {
-    if (restart_requested_.load())
+    if (const int restart_to = restart_to_.load(); restart_to >= 0)
     {
-      return start_.load();
+      return static_cast<size_t>(restart_to);
     }
     const size_t active = active_.load();
     return entries_.at(active).policy.max_steps > 0 ? return_to_ : active;
@@ -200,8 +205,8 @@ private:
   std::atomic<size_t> active_{0};
   /// Pending switch request (-1: none), written by any thread, consumed by step().
   std::atomic<int> requested_{-1};
-  std::atomic<bool> restart_requested_{false};
-  std::atomic<size_t> start_{0};  ///< Policy the last restart() starts.
+  /// Policy a pending restart() starts (-1: none), consumed by step().
+  std::atomic<int> restart_to_{-1};
   /// Why switch requests are refused (see hold()), nullptr while they are accepted.
   std::atomic<const char *> held_{nullptr};
   // Only touched from step().
