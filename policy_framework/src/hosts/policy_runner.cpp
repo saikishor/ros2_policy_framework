@@ -153,10 +153,30 @@ void PolicyRunner::configure(
   }
 
   if (
-    std::string why; !params.activation_policy.empty() && !startable(params.activation_policy, why))
+    std::string why;
+    !params.activation_policy.empty() && !pipeline_->startable(params.activation_policy, why))
   {
     throw std::invalid_argument(fmt::format("activation_policy: {}", why));
   }
+  // Checked against the policies when set: a generated validator cannot see them.
+  activation_policy_check_ = node->add_on_set_parameters_callback(
+    [this](const std::vector<rclcpp::Parameter> & parameters)
+    {
+      rcl_interfaces::msg::SetParametersResult result;
+      result.successful = true;
+      for (const auto & p : parameters)
+      {
+        if (
+          std::string why; p.get_name() == "activation_policy" &&
+                           p.get_type() == rclcpp::ParameterType::PARAMETER_STRING &&
+                           !p.as_string().empty() && !pipeline_->startable(p.as_string(), why))
+        {
+          result.successful = false;
+          result.reason = why;
+        }
+      }
+      return result;
+    });
 
   configure_safety(node, params, robot_description);
 
@@ -409,24 +429,6 @@ void PolicyRunner::configure_safety(
   status_pending_ = !status_pub_->try_publish(status_msg_);
 }
 
-std::optional<size_t> PolicyRunner::startable(const std::string & name, std::string & why) const
-{
-  const auto it = std::find_if(
-    policy_infos_.begin(), policy_infos_.end(), [&](const auto & p) { return p.name == name; });
-  if (it == policy_infos_.end())
-  {
-    why = fmt::format("unknown policy '{}'", name);
-    return std::nullopt;
-  }
-  // The rules of the default policy (PolicyPipeline::add_policy()), for the same reasons.
-  if (it->max_steps > 0 || !it->interruptible)
-  {
-    why = fmt::format("policy '{}' has max_steps or is not interruptible", name);
-    return std::nullopt;
-  }
-  return static_cast<size_t>(it - policy_infos_.begin());
-}
-
 void PolicyRunner::restart()
 {
   const auto params = params_->get_params();
@@ -437,20 +439,12 @@ void PolicyRunner::restart()
   }
   else if (std::string why; !params.activation_policy.empty())
   {
-    if (const auto index = startable(params.activation_policy, why))
-    {
-      start = *index;
-    }
-    else
-    {
-      RCLCPP_ERROR(
-        logger_, "activation_policy: %s, starting the default policy '%s'", why.c_str(),
-        policy_infos_.front().name.c_str());
-    }
+    // Checked when set: always startable.
+    start = pipeline_->startable(params.activation_policy, why).value_or(0);
   }
   activated_ = true;
   pipeline_->restart(start);
-  pipeline_->write_initial_commands(commands_);
+  pipeline_->write_initial_commands(commands_, start);
   clear_safety();
   reset_requested_.store(false);
 }
@@ -483,7 +477,7 @@ bool PolicyRunner::apply_safety_reset()
   // write_initial() with the commands the store already has until the first step.
   if (stopped)
   {
-    pipeline_->restart();
+    pipeline_->restart(0);
   }
   clear_safety();
   // ponytail: logs from the control cycle, on an operator's request only, like report().
