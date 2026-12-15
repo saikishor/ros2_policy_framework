@@ -136,9 +136,11 @@ preprocessor's ``velocity_command_name`` (default ``cmd_vel``). The Kangaroo con
 this.
 
 ``policy_framework_mjlab/ScalarTerm`` writes one value set by the operator: its ``value``
-parameter (default 0) or, when ``topic`` is set, a ``std_msgs/Float64`` topic; the latest of
-the two is used from the next cycle on, with no timeout. A non-finite value is refused. E.g.
-a ``payload_mass`` term (kg carried by the robot) that is 0 until the operator sets it:
+parameter or, when ``topic`` is set, a ``std_msgs/Float64`` topic; the latest of the two is used
+from the next cycle on, with no timeout. ``value`` is NaN (unset) by default: the term is not
+ready, so the policy does not step and reports it missing, until a finite value is set by
+either. Once set, a non-finite value is refused, so it cannot be unset. E.g. a ``payload_mass``
+term (kg carried by the robot), here starting with no payload:
 
 .. code-block:: yaml
 
