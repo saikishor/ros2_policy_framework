@@ -13,6 +13,6 @@
   </class>
   <class name="policy_framework_mjlab/ScalarTerm"
     type="policy_framework_mjlab::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>One-value observation term set by a parameter or a std_msgs/Float64 topic (default 0).</description>
+    <description>One-value observation term set by a parameter or a std_msgs/Float64 topic; not ready until set.</description>
   </class>
 </library>

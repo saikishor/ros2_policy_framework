@@ -15,6 +15,7 @@
 #include "policy_framework_mjlab/scalar_term.hpp"
 
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -29,10 +30,12 @@ size_t ScalarTerm::configure(
   policy_framework::DataStore &)
 {
   const auto full = ctx.name + ".value";
-  const double value = policy_framework::get_parameter<double>(ctx, "value", 0.0);
-  if (!std::isfinite(value))
+  // NaN: unset, the term is not ready until the operator sets a value (no silent default).
+  const double value =
+    policy_framework::get_parameter<double>(ctx, "value", std::numeric_limits<double>::quiet_NaN());
+  if (std::isinf(value))
   {
-    throw std::runtime_error(full + " must be finite");
+    throw std::runtime_error(full + " must be finite or NaN (unset)");
   }
   value_ = value;
   clock_ = ctx.node->get_clock();
@@ -80,6 +83,8 @@ size_t ScalarTerm::configure(
     topic.empty() ? "" : (", also set by " + topic).c_str());
   return 1;
 }
+
+bool ScalarTerm::ready(const policy_framework::DataStore &) { return std::isfinite(value_.load()); }
 
 double ScalarTerm::compute(
   const policy_framework::DataStore &, const policy_framework::TensorMap &, float * out)

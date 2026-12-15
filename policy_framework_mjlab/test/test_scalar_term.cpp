@@ -51,14 +51,31 @@ float value_of(ScalarTerm & term)
 
 }  // namespace
 
-TEST(ScalarTerm, IsZeroByDefaultAndAlwaysReady)
+TEST(ScalarTerm, IsNotReadyUntilAValueIsSet)
+{
+  auto node = make_node("test_scalar_default");
+  DataStore state;
+  ScalarTerm term;
+  // Unset (NaN) by default: configures, but holds the policy until the operator sets a value.
+  ASSERT_EQ(term.configure({node, "p.terms.mass"}, ModelInfo{}, state), 1U);
+  EXPECT_FALSE(term.ready(state));
+
+  EXPECT_TRUE(node->set_parameter({"p.terms.mass.value", 0.0}).successful);
+  EXPECT_TRUE(term.ready(state));
+  EXPECT_FLOAT_EQ(value_of(term), 0.0F);
+}
+
+TEST(ScalarTerm, AnExplicitNanValueIsUnset)
 {
   DataStore state;
   ScalarTerm term;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
   ASSERT_EQ(
-    term.configure({make_node("test_scalar_default"), "p.terms.mass"}, ModelInfo{}, state), 1U);
-  EXPECT_TRUE(term.ready(state));
-  EXPECT_FLOAT_EQ(value_of(term), 0.0F);
+    term.configure(
+      {make_node("test_scalar_nan", {{"p.terms.mass.value", nan}}), "p.terms.mass"}, ModelInfo{},
+      state),
+    1U);
+  EXPECT_FALSE(term.ready(state));
 }
 
 TEST(ScalarTerm, ParameterSetsTheValueAtRuntimeWithoutReactivation)
@@ -67,14 +84,16 @@ TEST(ScalarTerm, ParameterSetsTheValueAtRuntimeWithoutReactivation)
   DataStore state;
   ScalarTerm term;
   term.configure({node, "p.terms.mass"}, ModelInfo{}, state);
+  EXPECT_TRUE(term.ready(state));
   EXPECT_FLOAT_EQ(value_of(term), 1.5F);
 
   EXPECT_TRUE(node->set_parameter({"p.terms.mass.value", 3.0}).successful);
   EXPECT_FLOAT_EQ(value_of(term), 3.0F);
 
-  // A non-finite value would make the policy output non-finite.
+  // A non-finite value would make the policy output non-finite, and a set term cannot be unset.
   const double nan = std::numeric_limits<double>::quiet_NaN();
   EXPECT_FALSE(node->set_parameter({"p.terms.mass.value", nan}).successful);
+  EXPECT_TRUE(term.ready(state));
   EXPECT_FLOAT_EQ(value_of(term), 3.0F);
 }
 
@@ -96,7 +115,7 @@ TEST(ScalarTerm, TopicSetsTheValueAndNonFiniteMessagesAreIgnored)
   DataStore state;
   ScalarTerm term;
   term.configure({node, "p.terms.mass"}, ModelInfo{}, state);
-  EXPECT_FLOAT_EQ(value_of(term), 0.0F);  // the parameter until a message arrives
+  EXPECT_FALSE(term.ready(state));  // no parameter: unset until a message arrives
 
   auto pub_node = std::make_shared<rclcpp::Node>("test_scalar_topic_pub");
   auto pub = pub_node->create_publisher<std_msgs::msg::Float64>("/test_scalar_topic", 10);
@@ -107,7 +126,8 @@ TEST(ScalarTerm, TopicSetsTheValueAndNonFiniteMessagesAreIgnored)
   {
     std_msgs::msg::Float64 msg;
     msg.data = v;
-    for (int i = 0; i < cycles && std::abs(value_of(term) - expected) > 1e-6F; ++i)
+    // Negated: an unset (NaN) value is never close to @p expected.
+    for (int i = 0; i < cycles && !(std::abs(value_of(term) - expected) <= 1e-6F); ++i)
     {
       pub->publish(msg);
       exec.spin_some();
@@ -115,6 +135,7 @@ TEST(ScalarTerm, TopicSetsTheValueAndNonFiniteMessagesAreIgnored)
     }
   };
   publish_until(2.0, 2.0F, 300);
+  EXPECT_TRUE(term.ready(state));
   EXPECT_FLOAT_EQ(value_of(term), 2.0F);
 
   // Ignored: the last valid value is kept (spin a while to let it arrive).
