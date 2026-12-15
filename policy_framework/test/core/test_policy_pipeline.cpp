@@ -166,6 +166,18 @@ TEST_F(PolicyPipelineTest, InitialCommandsComeFromTheDefaultPolicy)
   EXPECT_DOUBLE_EQ(cmd(), 3.0);
 }
 
+TEST_F(PolicyPipelineTest, InitialCommandsComeFromThePolicyARestartStarts)
+{
+  Fakes a(1.0F), b(10.0F);
+  a.post->initial = 3.0;
+  b.post->initial = 5.0;
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.restart(1);
+  pipeline.write_initial_commands(commands);
+  EXPECT_DOUBLE_EQ(cmd(), 5.0);
+}
+
 TEST_F(PolicyPipelineTest, InactivePoliciesObserveEveryStep)
 {
   Fakes a(1.0F), b(10.0F);
@@ -496,4 +508,43 @@ TEST_F(PolicyPipelineTest, RestartActivatesDefaultPolicyFromScratchEvenWhenNotIn
   EXPECT_DOUBLE_EQ(cmd(), 1.0);  // outputs cleared
   EXPECT_EQ(a.pre->clears, 2);
   EXPECT_EQ(jump.pre->clears, 1);  // every policy starts from scratch after a restart
+}
+
+TEST_F(PolicyPipelineTest, RestartCanStartAnotherPolicyThanTheDefault)
+{
+  Fakes a(1.0F), b(10.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.step(state, commands);
+  pipeline.restart(1);
+  // Checked against the policy the restart starts, before it applies.
+  std::string msg;
+  EXPECT_TRUE(pipeline.request_switch("b", msg));
+  EXPECT_NE(msg.find("already active"), std::string::npos) << msg;
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.active_policy(), "b");
+  EXPECT_DOUBLE_EQ(cmd(), 10.0);  // from scratch
+  EXPECT_EQ(b.pre->activations, 1);
+}
+
+TEST_F(PolicyPipelineTest, ResumablePolicyIsTheActiveOneOrWhatAnExcursionReturnsTo)
+{
+  Fakes a(1.0F), b(2.0F), motion(10.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.add_policy(motion.policy("motion", 2, false));
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.resumable_index(), 0u);
+  std::string msg;
+  ASSERT_TRUE(pipeline.request_switch("b", msg));
+  pipeline.step(state, commands);
+  EXPECT_EQ(pipeline.resumable_index(), 1u);
+  // Resuming a motion half-way through would replay its end: resume where it returns to.
+  ASSERT_TRUE(pipeline.request_switch("motion", msg));
+  pipeline.step(state, commands);
+  ASSERT_EQ(pipeline.active_policy(), "motion");
+  EXPECT_EQ(pipeline.resumable_index(), 1u);
+  // A pending restart: the policy it starts.
+  pipeline.restart(0);
+  EXPECT_EQ(pipeline.resumable_index(), 0u);
 }
