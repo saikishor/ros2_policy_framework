@@ -267,6 +267,92 @@ TEST_P(ActivePoliciesTest, PublishesTheActivePolicyWhenItChanges)
 
 INSTANTIATE_TEST_SUITE_P(StepThread, ActivePoliciesTest, ::testing::Bool());
 
+/// runner_params() plus a third, ordinary policy 'run' and @p extra.
+std::vector<rclcpp::Parameter> three_policies(
+  const std::string & topic, const std::vector<rclcpp::Parameter> & extra)
+{
+  auto params = runner_params(topic);
+  params.erase(
+    std::find_if(
+      params.begin(), params.end(), [](const auto & p) { return p.get_name() == "policies"; }));
+  params.insert(
+    params.end(), {
+                    {"policies", StringArray{"walk", "jump", "run"}},
+                    {"run.preprocessor", "policy_framework/ConcatPreprocessor"},
+                    {"run.input_entries", StringArray{"j1/position", "j2/position", "j3/position"}},
+                    {"run.model_path", kModel},
+                    {"run.postprocessor", "policy_framework/SplitPostprocessor"},
+                    {"run.output_entries", StringArray{"j1/position", "j2/position"}},
+                  });
+  params.insert(params.end(), extra.begin(), extra.end());
+  return params;
+}
+
+TEST_F(PolicyRunnerTest, ActivationStartsTheActivationPolicySetAtRuntime)
+{
+  configure(three_policies("/runner_js_activation", {{"activation_policy", "run"}}));
+  runner.restart();  // as the host does when activated
+  runner.step();
+  EXPECT_EQ(runner.pipeline().active_policy(), "run");
+
+  node->set_parameter({"activation_policy", "walk"});
+  runner.deactivate();
+  runner.restart();
+  runner.step();
+  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+
+  // Not known: the default policy, with an error (a parameter cannot name another one's values).
+  node->set_parameter({"activation_policy", "nope"});
+  runner.restart();
+  runner.step();
+  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+}
+
+TEST_F(PolicyRunnerTest, ActivationResumesTheLastPolicyWhenAsked)
+{
+  configure(three_policies(
+    "/runner_js_resume", {{"activation_policy", "run"}, {"resume_last_policy", true}}));
+  runner.restart();  // first activation: nothing to resume yet
+  runner.step();
+  ASSERT_EQ(runner.pipeline().active_policy(), "run");
+  std::string message;
+  ASSERT_TRUE(runner.request_switch("walk", message)) << message;
+  runner.step();
+  runner.deactivate();
+  runner.restart();
+  runner.step();
+  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+
+  // Deactivated during a max_steps motion: back to the policy it returns to, not the motion.
+  ASSERT_TRUE(runner.request_switch("jump", message)) << message;
+  runner.step();
+  ASSERT_EQ(runner.pipeline().active_policy(), "jump");
+  runner.deactivate();
+  runner.restart();
+  runner.step();
+  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+
+  node->set_parameter({"resume_last_policy", false});
+  runner.deactivate();
+  runner.restart();
+  runner.step();
+  EXPECT_EQ(runner.pipeline().active_policy(), "run");
+}
+
+TEST_F(PolicyRunnerTest, RejectsAnActivationPolicyThatCannotStart)
+{
+  // Unknown, or a max_steps / non-interruptible motion the default policy could not be either.
+  rclcpp::NodeOptions opts;
+  for (const auto * name : {"nope", "jump"})
+  {
+    PolicyRunner r;
+    opts.parameter_overrides(
+      three_policies("/runner_js_bad_activation", {{"activation_policy", name}}));
+    auto n = std::make_shared<rclcpp_lifecycle::LifecycleNode>("bad_activation", opts);
+    EXPECT_THROW(r.configure(n), std::exception) << name;
+  }
+}
+
 TEST_F(PolicyRunnerTest, ReportsStateEntriesNoSourceProvides)
 {
   auto params = runner_params("/runner_js2");

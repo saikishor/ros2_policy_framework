@@ -29,11 +29,19 @@ policy_runner:
         one_of<>: [["neutral_commands", "hold", "damp", "safe", "error"]]
   policies:
     type: string_array
-    description: "Policy names; the first one is active at start."
+    description: "Policy names; the first one is the default, active at start unless activation_policy or resume_last_policy say otherwise."
     read_only: true
     validation:
       not_empty<>: null
       unique<>: null
+  activation_policy:
+    type: string
+    default_value: ""
+    description: "Policy started when the host is activated; empty: the default (first) one. Not a max_steps or non-interruptible policy. Read at each activation; an unknown or such policy is refused at configuration, and starts the default one with an error when set at runtime."
+  resume_last_policy:
+    type: bool
+    default_value: false
+    description: "On a reactivation, start the policy that was active at the deactivation (the one it returns to for a max_steps policy) instead of activation_policy, which still applies to the first activation. Read at each activation."
   __map_policies:
     preprocessor:
       type: string
