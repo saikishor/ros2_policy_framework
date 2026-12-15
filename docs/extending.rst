@@ -49,7 +49,7 @@ Which plugin to write
      - ``MjlabPreprocessor``, ``ConcatPreprocessor``
    * - ``ObservationTerm``
      - state entries (or a topic) into one block of the observation
-     - ``TwistCommandTerm``
+     - ``TwistCommandTerm``, ``ScalarTerm``
    * - ``Inference``
      - input tensors into output tensors
      - ``OnnxInference``

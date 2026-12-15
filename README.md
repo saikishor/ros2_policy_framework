@@ -21,7 +21,7 @@ features are summarised in [`docs/features.rst`](docs/features.rst).
 |---------|---------|
 | `policy_framework` | Core: plugin base classes (incl. `ObservationTerm`, `TopicTerm`, `CommandTerm`), `DataStore`, `PolicyPipeline`, `PolicyRunner`, `Kinematics`, `PolicyNode` (standalone), `PolicyController` (ros2_control), generic plugins (ONNX inference, topic sources, MultiDOFCommand executor, PD effort and reference interface executors, concat/split stages, `StateBoundsCheck`, `JumpCheck`, `EncoderMismatchCheck`, `StateValueCheck` and `MockSafetyCheck` safety checks), `SafetyCheck` plugin interface, `SafetyMonitor` (built-in state checks)|
 | `policy_framework_msgs` | Interfaces: the `SwitchPolicy` and `ListPolicies` services, the `ActivePolicies`, `PolicyInfo`, `SafetyStatus` and `SafetyStatusArray` messages and the `MockFault` message |
-| `policy_framework_mjlab` | Pre/postprocessor plugins for mjlab and pal_mjlab policies (observation terms with history, action scaling, per-policy gains), the `TwistCommandTerm` observation term and the Kangaroo deployment config/launch |
+| `policy_framework_mjlab` | Pre/postprocessor plugins for mjlab and pal_mjlab policies (observation terms with history, action scaling, per-policy gains), the `TwistCommandTerm` and `ScalarTerm` observation terms and the Kangaroo deployment config/launch |
 
 ### Repository layout
 
@@ -450,6 +450,7 @@ being driven blind.
 | `policy_framework_mjlab/MjlabPreprocessor` | Preprocessor | `imu_name` (`imu`), `imu_frame` (URDF link of the IMU, for the base terms of pal_mjlab exports), `velocity_command_name` (`cmd_vel`), `odometry_name` (`odom`), `observation_input` (`obs`), `terms.<term>.type` |
 | `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (non-excluded joints given no commands and no gains, with or without an action, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
 | `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time), `components` (Twist components in order, default `[linear.x, linear.y, angular.z]`), `range.<component>` (`[min, max]` the component is clamped to; default none; one for a component not in `components` is refused) → the components, stamped with its receive time; zero (stamped now) when absent, stale, gated or a written component is not finite; a user command |
+| `policy_framework_mjlab/ScalarTerm` | ObservationTerm | `value` (0.0; `ros2 param set` applies it on the next cycle), `topic` (empty: none; `std_msgs/Float64`) → one value, the latest of the parameter and the topic, stamped now; a non-finite value is refused (parameter) or ignored (message); always ready, no timeout. E.g. a `payload_mass` term (`terms.payload_mass.type: policy_framework_mjlab/ScalarTerm`) |
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
 

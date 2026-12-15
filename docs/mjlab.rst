@@ -135,6 +135,25 @@ command in the state store instead, use one ``TwistSource`` on the host (``sourc
 preprocessor's ``velocity_command_name`` (default ``cmd_vel``). The Kangaroo configuration does
 this.
 
+``policy_framework_mjlab/ScalarTerm`` writes one value set by the operator: its ``value``
+parameter (default 0) or, when ``topic`` is set, a ``std_msgs/Float64`` topic; the latest of
+the two is used from the next cycle on, with no timeout. A non-finite value is refused. E.g.
+a ``payload_mass`` term (kg carried by the robot) that is 0 until the operator sets it:
+
+.. code-block:: yaml
+
+   loco_payload:
+     terms:
+       payload_mass:
+         type: policy_framework_mjlab/ScalarTerm
+         value: 0.0
+         topic: /payload_mass
+
+.. code-block:: bash
+
+   ros2 param set <node> loco_payload.terms.payload_mass.value 2.0
+   ros2 topic pub --once /payload_mass std_msgs/msg/Float64 "{data: 2.0}"
+
 Extra inputs
 ------------
 
