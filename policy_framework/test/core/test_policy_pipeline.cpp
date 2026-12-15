@@ -162,7 +162,7 @@ TEST_F(PolicyPipelineTest, InitialCommandsComeFromTheDefaultPolicy)
   b.post->initial = 5.0;
   pipeline.add_policy(a.policy("a"));
   pipeline.add_policy(b.policy("b"));
-  pipeline.write_initial_commands(commands);
+  pipeline.write_initial_commands(commands, 0);
   EXPECT_DOUBLE_EQ(cmd(), 3.0);
 }
 
@@ -173,9 +173,25 @@ TEST_F(PolicyPipelineTest, InitialCommandsComeFromThePolicyARestartStarts)
   b.post->initial = 5.0;
   pipeline.add_policy(a.policy("a"));
   pipeline.add_policy(b.policy("b"));
-  pipeline.restart(1);
-  pipeline.write_initial_commands(commands);
+  pipeline.write_initial_commands(commands, 1);
   EXPECT_DOUBLE_EQ(cmd(), 5.0);
+}
+
+TEST_F(PolicyPipelineTest, OnlyAPolicyThatCouldBeTheDefaultCanStart)
+{
+  Fakes a(1.0F), b(2.0F), motion(10.0F), stuck(20.0F);
+  pipeline.add_policy(a.policy("a"));
+  pipeline.add_policy(b.policy("b"));
+  pipeline.add_policy(motion.policy("motion", 2));
+  pipeline.add_policy(stuck.policy("stuck", 0, false));
+  std::string why;
+  EXPECT_EQ(pipeline.startable("b", why), 1u);
+  EXPECT_FALSE(pipeline.startable("motion", why));
+  EXPECT_NE(why.find("max_steps"), std::string::npos) << why;
+  EXPECT_FALSE(pipeline.startable("stuck", why));
+  EXPECT_NE(why.find("interruptible"), std::string::npos) << why;
+  EXPECT_FALSE(pipeline.startable("nope", why));
+  EXPECT_NE(why.find("Unknown"), std::string::npos) << why;
 }
 
 TEST_F(PolicyPipelineTest, InactivePoliciesObserveEveryStep)
@@ -330,13 +346,13 @@ TEST_F(PolicyPipelineTest, RefusesSwitchesWhileHeldUntilARestart)
   std::string msg;
   EXPECT_FALSE(pipeline.request_switch("b", msg));
   EXPECT_NE(msg.find("the host is not active"), std::string::npos) << msg;
-  pipeline.restart();
+  pipeline.restart(0);
   EXPECT_TRUE(pipeline.request_switch("b", msg)) << msg;
   pipeline.step(state, commands);  // the restart, then the switch accepted after it
   EXPECT_EQ(pipeline.active_policy(), "b");
 
   // Until a restart applies, the default policy is the one that runs next.
-  pipeline.restart();
+  pipeline.restart(0);
   EXPECT_TRUE(pipeline.request_switch("a", msg));
   EXPECT_NE(msg.find("already active"), std::string::npos) << msg;
   EXPECT_TRUE(pipeline.request_switch("b", msg)) << msg;  // b is no longer the active one
@@ -455,7 +471,7 @@ TEST_F(PolicyPipelineTest, MaxStepsPolicyReturnsToThePolicyRunningBeforeIt)
   // A restart goes back to the default and forgets 'b'.
   ASSERT_TRUE(pipeline.request_switch("motion", msg));
   pipeline.step(state, commands);
-  pipeline.restart();
+  pipeline.restart(0);
   pipeline.step(state, commands);
   ASSERT_EQ(pipeline.active_policy(), "a");
   ASSERT_TRUE(pipeline.request_switch("motion", msg));
@@ -502,7 +518,7 @@ TEST_F(PolicyPipelineTest, RestartActivatesDefaultPolicyFromScratchEvenWhenNotIn
   pipeline.step(state, commands);
   ASSERT_EQ(pipeline.active_policy(), "jump");
 
-  pipeline.restart();
+  pipeline.restart(0);
   pipeline.step(state, commands);
   EXPECT_EQ(pipeline.active_policy(), "a");
   EXPECT_DOUBLE_EQ(cmd(), 1.0);  // outputs cleared
