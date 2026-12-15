@@ -22,6 +22,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/mjlab_preprocessor.cpp
   src/mjlab_postprocessor.cpp
   src/twist_command_term.cpp
+  src/scalar_term.cpp
   src/extra_inputs.cpp
 )
 # Not linked by ament_auto (fmt exports only CMake targets); its headers use it too.
@@ -53,6 +54,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_mjlab_postprocessor ${PROJECT_NAME})
   ament_add_gtest(test_twist_command_term test/test_twist_command_term.cpp)
   target_link_libraries(test_twist_command_term ${PROJECT_NAME})
+  ament_add_gtest(test_scalar_term test/test_scalar_term.cpp)
+  target_link_libraries(test_scalar_term ${PROJECT_NAME})
   ament_add_gtest(test_term_max_age test/test_term_max_age.cpp)
   target_link_libraries(test_term_max_age ${PROJECT_NAME})
   target_compile_definitions(test_term_max_age PRIVATE
