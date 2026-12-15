@@ -132,9 +132,9 @@ public:
    *
    * The policy started is, after a first restart() when `resume_last_policy` is true, the one
    * to resume (PolicyPipeline::resumable_index()); else `activation_policy`, or the default
-   * (first) one when that is empty, or with an error when it cannot start (it changed at
-   * runtime to an unknown, max_steps or non-interruptible policy). Drops a pending `~/reset_safety`
-   * request, and accepts `~/switch_policy` requests until deactivate().
+   * (first) one when that is empty. An `activation_policy` that cannot start
+   * (PolicyPipeline::startable()) is refused at configure() and when set. Drops a pending
+   * `~/reset_safety` request, and accepts `~/switch_policy` requests until deactivate().
    *
    * Clears the faults, and the `~/safety_status` entries at the next update_safety().
    */
@@ -323,9 +323,8 @@ private:
   /// The parameters, kept for those restart() reads at every activation (they can change).
   std::shared_ptr<policy_runner::ParamListener> params_;
   bool activated_ = false;  ///< restart() ran since configure(): there is a policy to resume.
-  /// @return Index of policy @p name if it may start after a restart (as the default one could),
-  ///         else nothing, with the reason in @p why.
-  std::optional<size_t> startable(const std::string & name, std::string & why) const;
+  /// Refuses an `activation_policy` that cannot start (PolicyPipeline::startable()).
+  rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr activation_policy_check_;
   std::unique_ptr<realtime_tools::RealtimePublisher<policy_framework_msgs::msg::ActivePolicies>>
     active_pub_;
   policy_framework_msgs::msg::ActivePolicies active_msg_;

@@ -37,7 +37,7 @@ policy_runner:
   activation_policy:
     type: string
     default_value: ""
-    description: "Policy started when the host is activated; empty: the default (first) one. Not a max_steps or non-interruptible policy. Read at each activation; an unknown or such policy is refused at configuration, and starts the default one with an error when set at runtime."
+    description: "Policy started when the host is activated; empty: the default (first) one. Not a max_steps or non-interruptible policy. Read at each activation; an unknown or such policy is refused at configuration and when set."
   resume_last_policy:
     type: bool
     default_value: false

@@ -301,11 +301,10 @@ TEST_F(PolicyRunnerTest, ActivationStartsTheActivationPolicySetAtRuntime)
   runner.step();
   EXPECT_EQ(runner.pipeline().active_policy(), "walk");
 
-  // Not known: the default policy, with an error (a parameter cannot name another one's values).
-  node->set_parameter({"activation_policy", "nope"});
-  runner.restart();
-  runner.step();
-  EXPECT_EQ(runner.pipeline().active_policy(), "walk");
+  // Refused when set, so that it never takes effect at an activation.
+  EXPECT_FALSE(node->set_parameter({"activation_policy", "nope"}).successful);
+  EXPECT_FALSE(node->set_parameter({"activation_policy", "jump"}).successful);
+  EXPECT_EQ(node->get_parameter("activation_policy").as_string(), "walk");
 }
 
 TEST_F(PolicyRunnerTest, ActivationResumesTheLastPolicyWhenAsked)

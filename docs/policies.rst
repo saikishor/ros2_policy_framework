@@ -78,8 +78,7 @@ both changeable at runtime (``ros2 param set``) and read at each activation, cho
 
 - ``activation_policy``: the policy to start (empty, the default: the first one). It must
   be a policy that could be the default: no ``max_steps``, interruptible. Such a policy, or
-  an unknown one, is refused at configuration; set at runtime, it starts the default policy
-  with an error.
+  an unknown one, is refused at configuration and by ``ros2 param set``.
 - ``resume_last_policy`` (default ``false``): on a reactivation, start the policy that was
   active at the deactivation, or the one it returns to when it was a ``max_steps`` motion
   (resuming a motion half-way would replay its end). The first activation still starts
