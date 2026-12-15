@@ -71,7 +71,10 @@ void PolicyRunner::configure(
   safety_check_loader_ = make_loader<SafetyCheck>("SafetyCheck");
 
   // Declares and validates sources, policies, executors and their per-name parameters.
-  const auto params = policy_runner::ParamListener(node).get_params();
+  // Kept: restart() reads the parameters that can change at runtime.
+  params_ = std::make_shared<policy_runner::ParamListener>(node);
+  const auto params = params_->get_params();
+  activated_ = false;
   executor_types_.clear();
   for (const auto & name : params.executors)
   {
@@ -147,6 +150,12 @@ void PolicyRunner::configure(
       executors_.push_back(executor);
       RCLCPP_INFO(logger, "Executor '%s' (%s)", name.c_str(), type.c_str());
     }
+  }
+
+  if (
+    std::string why; !params.activation_policy.empty() && !startable(params.activation_policy, why))
+  {
+    throw std::invalid_argument(fmt::format("activation_policy: {}", why));
   }
 
   configure_safety(node, params, robot_description);
@@ -400,9 +409,47 @@ void PolicyRunner::configure_safety(
   status_pending_ = !status_pub_->try_publish(status_msg_);
 }
 
+std::optional<size_t> PolicyRunner::startable(const std::string & name, std::string & why) const
+{
+  const auto it = std::find_if(
+    policy_infos_.begin(), policy_infos_.end(), [&](const auto & p) { return p.name == name; });
+  if (it == policy_infos_.end())
+  {
+    why = fmt::format("unknown policy '{}'", name);
+    return std::nullopt;
+  }
+  // The rules of the default policy (PolicyPipeline::add_policy()), for the same reasons.
+  if (it->max_steps > 0 || !it->interruptible)
+  {
+    why = fmt::format("policy '{}' has max_steps or is not interruptible", name);
+    return std::nullopt;
+  }
+  return static_cast<size_t>(it - policy_infos_.begin());
+}
+
 void PolicyRunner::restart()
 {
-  pipeline_->restart();
+  const auto params = params_->get_params();
+  size_t start = 0;
+  if (params.resume_last_policy && activated_)
+  {
+    start = pipeline_->resumable_index();
+  }
+  else if (std::string why; !params.activation_policy.empty())
+  {
+    if (const auto index = startable(params.activation_policy, why))
+    {
+      start = *index;
+    }
+    else
+    {
+      RCLCPP_ERROR(
+        logger_, "activation_policy: %s, starting the default policy '%s'", why.c_str(),
+        policy_infos_.front().name.c_str());
+    }
+  }
+  activated_ = true;
+  pipeline_->restart(start);
   pipeline_->write_initial_commands(commands_);
   clear_safety();
   reset_requested_.store(false);

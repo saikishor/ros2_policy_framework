@@ -40,6 +40,7 @@
 namespace policy_runner
 {
 struct Params;  // generated from the parameters, kept out of this header
+class ParamListener;
 }  // namespace policy_runner
 
 namespace policy_framework
@@ -62,7 +63,9 @@ namespace policy_framework
  * - `sources` (string array): input source names; each needs `<source>.type` (plugin class),
  *   and may have `<source>.max_age` (seconds, default 0: off): a fault, with the reaction
  *   `<source>.max_age_on_fault` (default `error`), when its latest message arrived longer ago.
- * - `policies` (string array, required): policy names; the first one is active at start.
+ * - `policies` (string array, required): policy names; the first one is the default.
+ * - `activation_policy` (string, default empty: the default policy) and `resume_last_policy`
+ *   (bool, default false): the policy restart() starts, see there. Not read-only.
  *   Per policy:
  *   - `<policy>.preprocessor` (plugin class, required)
  *   - `<policy>.inference` (plugin class, default `policy_framework/OnnxInference`)
@@ -122,10 +125,16 @@ public:
   std::vector<std::string> unprovided_state() const;
 
   /**
-   * @brief Start over from the default policy with every policy cleared (at the next step()),
-   *        and write its initial commands, with every safety check reset and nothing latched.
-   *        Hosts call it when they are activated. Drops a pending `~/reset_safety` request,
-   *        and accepts `~/switch_policy` requests until deactivate().
+   * @brief Start over with every policy cleared (at the next step()), and write the initial
+   *        commands of the policy started, with every safety check reset and nothing latched.
+   *        Hosts call it when they are activated, outside the control cycle: it reads the
+   *        parameters.
+   *
+   * The policy started is, after a first restart() when `resume_last_policy` is true, the one
+   * to resume (PolicyPipeline::resumable_index()); else `activation_policy`, or the default
+   * (first) one when that is empty, or with an error when it cannot start (it changed at
+   * runtime to an unknown, max_steps or non-interruptible policy). Drops a pending `~/reset_safety`
+   * request, and accepts `~/switch_policy` requests until deactivate().
    *
    * Clears the faults, and the `~/safety_status` entries at the next update_safety().
    */
@@ -311,6 +320,12 @@ private:
   rclcpp::Service<policy_framework_msgs::srv::ListPolicies>::SharedPtr list_service_;
   /// Response of `~/list_policies`, built at configure.
   std::vector<policy_framework_msgs::msg::PolicyInfo> policy_infos_;
+  /// The parameters, kept for those restart() reads at every activation (they can change).
+  std::shared_ptr<policy_runner::ParamListener> params_;
+  bool activated_ = false;  ///< restart() ran since configure(): there is a policy to resume.
+  /// @return Index of policy @p name if it may start after a restart (as the default one could),
+  ///         else nothing, with the reason in @p why.
+  std::optional<size_t> startable(const std::string & name, std::string & why) const;
   std::unique_ptr<realtime_tools::RealtimePublisher<policy_framework_msgs::msg::ActivePolicies>>
     active_pub_;
   policy_framework_msgs::msg::ActivePolicies active_msg_;
