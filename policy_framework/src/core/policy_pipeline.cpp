@@ -89,8 +89,8 @@ bool PolicyPipeline::request_switch(const std::string & name, std::string & mess
   {
     return refuse_pending(pending);
   }
-  // The policy that runs next: the default one once a pending restart() applies.
-  const auto & active = entries_[restart_requested_.load() ? 0 : active_.load()].policy;
+  // The policy that runs next: the restarted one once a pending restart() applies.
+  const auto & active = entries_[restart_requested_.load() ? start_.load() : active_.load()].policy;
   // Already running: nothing to do, and activating it again would reset its state (history).
   if (&active == &it->policy)
   {
@@ -126,8 +126,8 @@ PolicyPipeline::Status PolicyPipeline::step(const DataStore & state, DataStore &
     {
       entry.needs_clear = true;
     }
-    return_to_ = 0;
-    active_.store(0);
+    return_to_ = start_.load();
+    active_.store(return_to_);
     needs_activate_ = true;
   }
   if (const int req = requested_.exchange(-1); req >= 0)
