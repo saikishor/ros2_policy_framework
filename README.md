@@ -246,6 +246,8 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 |-----------|-------------|
 | `sources` | Input source names; each needs `<source>.type`, may have `<source>.max_age` (s, default 0: off; a fault when its latest message arrived longer ago, on the receive time) with the reaction `<source>.max_age_on_fault` (default `error`); not for a command source, whose timeout handles a stopped operator. Covers input sources only: state interfaces are fresh by construction, and an observation term with its own subscription has its own `max_age` (see [Writing plugins](#writing-plugins)) |
 | `policies` | Policy names (required); the first one is the default |
+| `activation_policy` | Policy started at each activation of the node/controller (default empty: the first one); not a `max_steps` or non-interruptible policy. Changeable at runtime, see [Policy switching](#policy-switching) |
+| `resume_last_policy` | On a reactivation, start the policy active at the deactivation (for a `max_steps` motion, the one it returns to) instead of `activation_policy` (default `false`). Changeable at runtime |
 | `<policy>.preprocessor` / `.postprocessor` | Plugin classes (required) |
 | `<policy>.inference` | Plugin class, default `policy_framework/OnnxInference` |
 | `<policy>.max_steps`, `.interruptible` | Switching, see below |
@@ -280,15 +282,25 @@ ros2 service call /<node or controller>/switch_policy policy_framework_msgs/srv/
 A switch applies at the start of the next step and calls `activate()` on the activated policy's
 stages; requesting the active policy succeeds and changes nothing. A switch is refused while
 the node/controller is inactive or a safety stop is latched (call `~/reset_safety` first):
-the policy does not step then, and the next activation or reset starts over from the first
-policy. A policy keeps its memory (history, previous
+the policy does not step then, and the next activation or reset starts over (a reset from the
+first policy, an activation as below). A policy keeps its memory (history, previous
 outputs) when switched away and back, as `pal_policy_deployer` does, and while it is not active
 its preprocessor still `observe()`s every step, so its observation history follows the robot
 and it resumes from the real recent past. The memory is cleared only before its first
 activation and on every (re)activation of the node/controller, which also restarts the first
-policy; a [safety reset](#safety-reset) after a latched `hold`, `damp` or `safe` does the
+policy (or the one chosen below); a [safety reset](#safety-reset) after a latched `hold`, `damp` or `safe` does the
 same. Per policy, `max_steps` (default 0 = unlimited) returns to the policy that was
 running before it after N steps (e.g. a jump motion; the first policy after a restart), unless a switch accepted meanwhile is still pending (refused on the first policy, which has nothing to return to), and `interruptible: false` rejects switches while it runs (refused on the first policy, which no switch could then leave).
+Each activation starts the first policy unless `activation_policy` names another, or
+`resume_last_policy: true` resumes the one active at the deactivation (on a reactivation;
+for a `max_steps` motion, the one it returns to). Both are read at each activation and can
+change at runtime:
+
+```bash
+ros2 param set /<node or controller> activation_policy run
+ros2 param set /<node or controller> resume_last_policy true
+```
+
 A request while another switch (or that return) is pending is refused until it applies, one
 policy period later, so an accepted switch always runs.
 All models are loaded at configuration: switching never loads a model; the only work on a
