@@ -30,8 +30,8 @@ applied, one policy period later): an accepted switch always runs.
 
 A request is refused while the host is inactive, or while a safety stop (``hold``,
 ``damp``, ``safe``, or ``error`` in the node) is latched: the policy does not step then, and
-the next activation or ``~/reset_safety`` starts over from the default policy anyway, so
-an accepted switch would be lost. ``neutral_commands`` and ``log`` do not refuse it, since
+the next activation (see `Policy on activation`_) or ``~/reset_safety`` (the default
+policy) starts over anyway, so an accepted switch would be lost. ``neutral_commands`` and ``log`` do not refuse it, since
 the policy keeps running. Requesting the policy that is already active succeeds and changes
 nothing.
 
@@ -56,7 +56,7 @@ Two per-policy parameters shape this:
 
 ``max_steps``
    After this many steps the pipeline returns by itself to the policy it interrupted (the
-   default, first, policy after an activation or a safety reset); switching from one such
+   policy started by an activation or a safety reset); switching from one such
    motion to another keeps the original one to return to. A switch accepted during the last
    step wins over this return; once the return is pending, a request is refused until it is
    applied. It is refused on the first (default) policy, which has nothing to return to. Use it
@@ -69,6 +69,29 @@ Two per-policy parameters shape this:
 
 A third one, ``disabled_safety_checks``, skips some safety checks while the policy is active,
 for instance a joint velocity bound during a jump; see :ref:`checks-per-policy`.
+
+Policy on activation
+--------------------
+
+By default every activation of the host starts the default (first) policy. Two parameters,
+both changeable at runtime (``ros2 param set``) and read at each activation, choose another:
+
+- ``activation_policy``: the policy to start (empty, the default: the first one). It must
+  be a policy that could be the default: no ``max_steps``, interruptible. Such a policy, or
+  an unknown one, is refused at configuration; set at runtime, it starts the default policy
+  with an error.
+- ``resume_last_policy`` (default ``false``): on a reactivation, start the policy that was
+  active at the deactivation, or the one it returns to when it was a ``max_steps`` motion
+  (resuming a motion half-way would replay its end). The first activation still starts
+  ``activation_policy``.
+
+.. code-block:: bash
+
+   ros2 param set /<node or controller> activation_policy imitation_loco
+   ros2 param set /<node or controller> resume_last_policy true
+
+Every policy is still cleared on activation. A ``~/reset_safety`` after a latched stop always
+restarts the default policy.
 
 What is loaded and what runs
 ----------------------------
@@ -106,7 +129,8 @@ past it never saw in training.
    * - Event
      - Effect on the policy's memory
    * - The host is activated, or its safety is reset after a latched stop
-     - Every policy is marked to be **cleared**, and the default policy becomes active. Each
+     - Every policy is marked to be **cleared**, and the default policy becomes active (on an
+       activation: the one of `Policy on activation`_). Each
        policy is cleared when it next becomes active: previous outputs set to zero, history
        forgotten. The first step after a clear fills the whole history with the current
        values, as training does after an environment reset.
