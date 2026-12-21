@@ -86,7 +86,7 @@ The packages
 ``policy_framework``
    The core. It knows nothing about any training framework: the stores, the pipeline that
    runs and switches policies, the two hosts (node and controller), the kinematics model, and
-   generic plugins (ONNX inference, topic sources, executors), and the safety layer: the
+   generic plugins (ONNX inference, input sources, the concat/split stages, executors), and the safety layer: the
    built-in monitor checks, the ``SafetyCheck`` plugins and the fault reactions.
 
 ``policy_framework_mjlab``
@@ -203,7 +203,7 @@ These words are used with one meaning throughout the code and the documentation.
    * - Entry
      - One named number in a store, with the time it was produced.
    * - Input source
-     - A plugin that copies a topic into the state store.
+     - A plugin that copies a topic (or fixed values) into the state store.
    * - Executor
      - A plugin that sends the command store to the robot.
    * - Host

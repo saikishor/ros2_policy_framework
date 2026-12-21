@@ -18,6 +18,7 @@ Which plugin to write
      source [label="InputSource"];
      term [label="ObservationTerm\n(or TopicTerm)"];
      command [label="CommandTerm"];
+     extra [label="ExtraInput\n(policy_framework_mjlab)"];
      pre [label="Preprocessor\n+ Postprocessor"];
      inf [label="Inference"];
      exec [label="Executor\n(node)"];
@@ -26,6 +27,7 @@ Which plugin to write
      q1 -> source [label="A sensor topic as\nnamed state entries"];
      q1 -> term [label="A new observation\nterm for mjlab policies"];
      q1 -> command [label="A user command\nfor mjlab policies"];
+     q1 -> extra [label="Another model input\nfor mjlab policies"];
      q1 -> pre [label="Policies from another\ntraining framework"];
      q1 -> inf [label="Another model format\nor runtime"];
      q1 -> exec [label="Commands on\nanother topic type"];
@@ -50,6 +52,10 @@ Which plugin to write
    * - ``ObservationTerm``
      - state entries (or a topic) into one block of the observation
      - ``TwistCommandTerm``, ``ScalarTerm``
+   * - ``ExtraInput`` (``policy_framework_mjlab``)
+     - state entries (or parameters) into a model input other than the observation, with no
+       history (:doc:`mjlab`)
+     - ``TimeStepInput``, ``DoubleParameterInput``
    * - ``Inference``
      - input tensors into output tensors
      - ``OnnxInference``
@@ -68,7 +74,10 @@ Which plugin to write
      - ``StateBoundsCheck``, ``JumpCheck``, ``EncoderMismatchCheck``, ``StateValueCheck``,
        ``MockSafetyCheck``
 
-Both hosts run the ``SafetyCheck`` plugins (:doc:`safety`).
+Both hosts run the ``SafetyCheck`` plugins (:doc:`safety`). ``ExtraInput`` plugins are listed
+under the base class package ``policy_framework_mjlab``
+(``pluginlib_export_plugin_description_file(policy_framework_mjlab plugins.xml)``), the others
+under ``policy_framework``.
 
 The base classes are in ``policy_framework/interfaces/``, one header per kind of plugin (for
 example ``interfaces/preprocessor.hpp`` or ``interfaces/observation_term.hpp``), each method
@@ -108,8 +117,9 @@ Context and parameters
 ~~~~~~~~~~~~~~~~~~~~~~
 
 A plugin receives a ``PluginContext``: the node, its own name, the kinematics if enabled,
-and the name of the safety entry (executors get only the node and their name; input sources
-no kinematics). The kinematics is given to the policy stages and their
+the name of the safety entry, and the host's shared topic subscriptions (``topics``, the
+``TopicCache`` used by ``TopicTerm``). Executors get only the node and their name; input
+sources no kinematics and no ``topics``. The kinematics is given to the policy stages and their
 observation terms (the model of the state the step reads) and to the safety checks (the
 host's model), not to input sources or executors (:doc:`kinematics`). Its parameters live
 under its name, so two policies can use the same plugin class with different settings:
@@ -371,8 +381,12 @@ optional, cover the situations described in the other pages:
      - Every step while another policy is active: keep a history current
        (:doc:`policies`).
    * - ``Postprocessor::initial_commands()``
-     - When the host starts, for the default (first) policy only: write what is known before
-       the first step, such as gains.
+     - On every activation of the host, for the policy that activation starts (the default
+       one, ``activation_policy`` or the resumed one, see :doc:`policies`): write what is known
+       before the first step, such as gains. Not called on a safety reset.
+   * - ``Preprocessor::missing_inputs()``
+     - While the policy waits for data, for its warning: the inputs still awaited (e.g. terms
+       not ``ready()``). May allocate: not called on every step.
    * - ``InterfaceExecutor::state_entries()``
      - While configuring: the state entries the executor reads (e.g. the feedback of a PD
        law). They must come from state interfaces: configuration fails if an input source

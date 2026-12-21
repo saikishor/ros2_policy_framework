@@ -71,7 +71,8 @@ Safety built in
 
 - **Hold until ready**: from activation until the policy's first commands, the executors hold
   the robot where it is.
-- **Neutral commands**: while ``safety_entry`` is 0, user commands are ignored and the policy
+- **Neutral commands**: while ``safety_entry`` is 0, or a fault with the ``neutral_commands``
+  reaction is active, user commands are ignored and the policy
   keeps balancing with neutral commands (for example zero velocity).
 - **Command timeouts**: a command that stops arriving falls back to the neutral command after
   its ``timeout``, which catches an operator who stopped sending.

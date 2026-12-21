@@ -44,20 +44,21 @@ nothing.
      start [shape=point];
      loco [label="loco\n(default policy)"];
      imitation [label="imitation\nmax_steps: 147\ninterruptible: false"];
-     start -> loco [label="host activated"];
+     start -> loco [label="host activated\n(activation_policy,\ndefault: the first)"];
      loco -> imitation [label="switch_policy(imitation)"];
      imitation -> loco [label="after 147 steps"];
      imitation -> imitation [label="switch_policy(...)\nrejected"];
      loco -> loco [label="switch_policy(loco)\nno change"];
-     imitation -> loco [label="host reactivated or safety\nreset after a stop\n(bypasses interruptible)", style=dashed];
+     imitation -> loco [label="safety reset after a stop,\nor host reactivated\n(bypasses interruptible)", style=dashed];
    }
 
 Two per-policy parameters shape this:
 
 ``max_steps``
-   After this many steps the pipeline returns by itself to the policy it interrupted (the
-   policy started by an activation or a safety reset); switching from one such
-   motion to another keeps the original one to return to. A switch accepted during the last
+   After this many steps the pipeline returns by itself to the policy that was running before
+   it (the policy just started, when an activation or a safety reset and the switch apply in
+   the same step); switching from one such motion to another keeps the original one to
+   return to. A switch accepted during the last
    step wins over this return; once the return is pending, a request is refused until it is
    applied. It is refused on the first (default) policy, which has nothing to return to. Use it
    for a motion of a known length.
@@ -81,12 +82,12 @@ both changeable at runtime (``ros2 param set``) and read at each activation, cho
   an unknown one, is refused at configuration and by ``ros2 param set``.
 - ``resume_last_policy`` (default ``false``): on a reactivation, start the policy that was
   active at the deactivation, or the one it returns to when it was a ``max_steps`` motion
-  (resuming a motion half-way would replay its end). The first activation still starts
-  ``activation_policy``.
+  (resuming a motion half-way would replay its end). The first activation after each
+  configuration still starts ``activation_policy``.
 
 .. code-block:: bash
 
-   ros2 param set /<node or controller> activation_policy imitation_loco
+   ros2 param set /<node or controller> activation_policy <policy>   # no max_steps, interruptible
    ros2 param set /<node or controller> resume_last_policy true
 
 Every policy is still cleared on activation. A ``~/reset_safety`` after a latched stop always
