@@ -97,7 +97,9 @@ Observation terms
      - The joint positions and velocities the policy itself predicted at the previous step;
        the measured joint state on the first step after it becomes active
 
-Any term can be replaced, and new ones added, without touching the preprocessor: set
+Any term of the model's ``observation_names`` can be replaced, and one with no built-in
+provided, without touching the preprocessor (a ``terms.<name>`` not in ``observation_names``
+fails the configuration, as a likely typo): set
 ``<policy>.terms.<name>.type`` to an ``ObservationTerm`` plugin, e.g. to read the velocity
 command straight from its topic:
 
@@ -139,7 +141,9 @@ this.
 parameter or, when ``topic`` is set, a ``std_msgs/Float64`` topic; the latest of the two is used
 from the next cycle on, with no timeout. ``value`` is NaN (unset) by default: the term is not
 ready, so the policy does not step and reports it missing, until a finite value is set by
-either. Once set, a non-finite value is refused, so it cannot be unset. E.g. a ``payload_mass``
+either. Once set, a non-finite value is refused, so it cannot be unset. It is not a
+``TopicTerm``: its topic is its own subscription, neither shared nor latched, and it has no
+``max_age``. E.g. a ``payload_mass``
 term (kg carried by the robot), here starting with no payload:
 
 .. code-block:: yaml
@@ -278,7 +282,7 @@ These are *references* for a joint PD loop. The gains of that loop are part of t
        pid [label="pid_controller\nin ros2_control", fillcolor="#e8f5e9"];
        params -> pid;
      }
-     post -> cmd [label="every step, and before the\nfirst one (initial_commands,\ndefault policy)"];
+     post -> cmd [label="every step, and before the\nfirst one (initial_commands,\npolicy started on activation)"];
      post -> params [label="when the policy\nbecomes active"];
    }
 
@@ -336,13 +340,19 @@ The Kangaroo example
 
 ``kangaroo_mjlab.launch.py`` runs walking policies (``loco_<version>``) and motion policies
 (``imitation_<version>``), one per version given in ``loco_models`` and ``imitation_models``.
-The first loco version is the default policy, active at start. After its
-``imitation_frames``, an imitation returns to the policy it interrupted (the loco version that
-was running), or to the first loco version after a restart.
+The first loco version is the default policy, active at start unless ``activation_policy`` or
+``resume_last_policy`` choose another (:doc:`policies`). After its ``imitation_frames``, an
+imitation returns to the policy it interrupted (the loco version that was running).
 The policies can be listed in a YAML file passed as ``config`` instead, each naming its
 ``model`` as ``<task>/<version>``, with any policy name and per-policy settings on top of
 ``config/kangaroo/policies.yaml``; see ``config/kangaroo/examples``. The models are looked up
-in ``models_dir``, by default ``models/simple`` of ``pal_rl_policies``.
+as ``<models_dir>/<robot_type>/<task>/<task>_<version>_mjlab``, ``models_dir`` being by default
+``models/simple`` of ``pal_rl_policies``. ``robot_type`` (``full_body_4dof``, the default, or
+``lower_body``) also selects the impedance configuration
+(``config/kangaroo/<robot_type>_impedance.yaml``); without ``loco_models``, ``full_body_4dof``
+runs ``loco_v1741`` alone and ``lower_body`` has no default. With
+``activate_impedance_controller:=False`` the controllers are loaded and configured, but left
+inactive.
 
 It runs in three modes:
 
@@ -363,8 +373,9 @@ It runs in three modes:
 
 The settings of each kind of policy are written once, in ``config/kangaroo/policies.yaml``, and
 shared by the three modes; the launch copies them into one policy per version. Apart from
-the host-specific file, the controller modes differ in two ways: the launch sets
-``gains_controller`` to empty and ``gains_as_commands`` to true on every policy, and loads
+the host-specific file, the controller modes differ in three ways: the launch sets
+``gains_controller`` to empty and ``gains_as_commands`` to true on every policy, loads the
+``damp`` fault damping (``config/kangaroo/<robot_type>_fault_damping.yaml``), and loads
 the real robot's safety checks (``config/kangaroo/safety.yaml``) unless
 ``use_sim_time:=true``. Node mode has no safety checks yet. The README
 has the commands.
