@@ -41,8 +41,9 @@ Standalone node
      execs -> joint_ctrl [label="references\n(topic)"];
    }
 
-- Every input must come from a topic. Configuration fails, listing the missing entries, if a
-  policy needs something no input source provides.
+- Every input must come from an input source: a topic source, or ``ConstantSource`` for fixed
+  values. Configuration fails, listing the missing entries, if a policy needs something no
+  input source provides.
 - A timer runs one policy step per tick, at ``update_rate`` (the policy rate, typically
   50 Hz).
 - Commands leave as topics. The node sends *references*; something else closes the joint
@@ -102,8 +103,9 @@ in the control loop.
 - **Inputs.** Every entry that no input source provides is claimed as the state interface of
   the same name. Inputs can therefore all be state interfaces, all be topics, or a mix (for
   example joints and IMU from interfaces, the velocity command from a topic). Activation fails
-  while a state interface reads NaN (its driver does not write it; ``check_on_activation``,
-  default on); after that, a NaN goes through and fails the step. ``state_interface_remap``
+  while a state interface reads NaN (its driver does not write it), or while a safety check
+  whose reaction stops the policy already fails (``check_on_activation``, default on,
+  :doc:`safety`); after that, a NaN goes through and fails the step. ``state_interface_remap``
   reads an entry from another interface: with
   ``state_interface_remap: ["leg_left_1_joint/position:=leg_left_1_joint/absolute_position"]``
   every reader of
@@ -119,7 +121,7 @@ in the control loop.
   interfaces of a chained controller. An executor that matches no command entry (for example a
   typo in its ``interfaces``) is refused at configuration rather than writing nothing.
 - **Two rates in one loop.** The state interfaces, the kinematics, the safety checks and the
-  executors run on every update; the policy and the topic sources only every
+  executors run on every update; the policy and the input sources only every
   ``update_rate / policy_rate`` updates.
 - **Hold until ready.** From activation, or a ``~/reset_safety`` that clears a stop, until the first step
   returns commands, the

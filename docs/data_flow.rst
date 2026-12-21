@@ -42,8 +42,9 @@ Entries are created once, while the plugins configure themselves: every plugin *
 the entries it reads or writes and keeps their index. During the control cycle the plugins
 only use those indices. Nothing is looked up by name and nothing is allocated, which keeps
 the cycle fast and predictable. The exceptions are rare events: a log line and the
-``~/active_policies`` message when the active policy changes, and the reason text of a failing
-check.
+``~/active_policies`` message when the active policy changes, the reason text of a failing
+check and the ``~/safety_status`` message when the faults change, and the waiting-for-data
+warning (``missing_inputs()``).
 
 The tensors
 -----------
@@ -64,12 +65,12 @@ One policy step
      edge [fontname="Helvetica", fontsize=10];
 
      sensors [label="Sensors and user commands", shape=plaintext, fillcolor=none];
-     read [label="1. Read inputs\ntopic sources\n(+ state interfaces, controller)"];
+     read [label="1. Read inputs\ninput sources\n(+ state interfaces, controller)"];
      state [label="State store", shape=cylinder, fillcolor="#fff6d9"];
      kin [label="2. Kinematics\n(if enabled)"];
      safety [label="3. Safety checks\nmonitor, source max_age,\nSafetyCheck plugins", fillcolor="#fff6d9"];
      fault [label="Fault reaction\n(see Safety)", fillcolor="#fde8e8"];
-     start [label="Start of the step\napply a pending switch, clear / activate\nthe active policy, other policies observe()", fillcolor="#f2f2f2"];
+     start [label="Start of the step\napply a pending restart or switch,\nother policies observe(),\nclear / activate the active policy", fillcolor="#f2f2f2"];
      pre [label="4. Preprocessor\nobservation terms + history"];
      wait [label="Waiting for data:\nnothing sent this step", shape=plaintext, fillcolor=none];
      inf [label="5. Inference\nmodel(obs) = actions"];
@@ -92,7 +93,8 @@ One policy step
      inf -> pre [label="previous outputs\n(next step)", style=dashed, constraint=false];
    }
 
-#. **Read inputs.** Topic sources copy their latest message into the state store. In the
+#. **Read inputs.** Input sources copy their latest message (or their fixed values) into the
+   state store. In the
    controller, the state interfaces are copied too.
 #. **Kinematics.** When enabled, the robot model is updated from the joint entries
    (:doc:`kinematics`).
@@ -101,9 +103,9 @@ One policy step
    applies its reaction (:doc:`safety`). While a reaction other than neutral commands is
    latched, the policy is not stepped: the node sends nothing, the controller's executors
    apply the reaction.
-#. **Preprocessor.** First, a pending policy switch is applied, the active policy is cleared
-   or activated if needed, and every other policy *observes* the state to keep its history
-   current (:doc:`policies`). Then the active preprocessor reads the state store and fills the
+#. **Preprocessor.** First, a pending restart (activation, safety reset) or policy switch
+   is applied, every other policy *observes* the state to keep its history current, and the
+   active policy is cleared or activated if needed (:doc:`policies`). Then the active preprocessor reads the state store and fills the
    model's input tensors. This is where
    the observation is built: each observation term computes its current value, and the
    history of past values is kept. If an input has never been received, the preprocessor
@@ -117,7 +119,7 @@ One policy step
    one stopped receiving, the step's commands are not applied and its reaction is latched.
 #. **Executors.** Send the command store to the robot.
 
-In the controller only the topic sources and steps 4 to 7 wait for a policy tick; the state
+In the controller only the input sources and steps 4 to 7 wait for a policy tick; the state
 interfaces, the kinematics, the safety checks and the executors run on every update
 (:doc:`hosts`). With ``async_inference``, steps 4 to 6 run in the inference thread, and
 step 7 runs in the update that collects their result.
