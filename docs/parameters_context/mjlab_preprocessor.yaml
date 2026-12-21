@@ -6,8 +6,9 @@
   Unset: the built-in term of that name. Declared when the policy is configured. A
   terms.<term>.* parameter of a term not in observation_names is refused (a typo).
 "terms.<term>.topic (string)": |
-  TopicTerm: topic it subscribes to.
-  Default:  set by the term
+  TopicTerm: topic it subscribes to. ScalarTerm (not a TopicTerm, so no max_age): a
+  std_msgs/Float64 topic that also sets its value, non-finite values ignored; empty: none.
+  Default:  set by the term (TwistCommandTerm: cmd_vel; ScalarTerm: empty)
 "terms.<term>.max_age (double)": |
   TopicTerm: fault when its latest message arrived longer ago than this, in s, on the receive
   time, checked after each step of its policy. Refused by a CommandTerm (it has its timeout).
@@ -18,8 +19,21 @@
   Constraints: one of [hold, damp, safe, error]
 "terms.<term>.timeout (double)": |
   CommandTerm: time without a usable command after which the term writes its neutral command, in s.
-  Default:  set by the term
+  Default:  set by the term (TwistCommandTerm: 1.0)
   Constraints: greater than 0.0
+"terms.<term>.components (string_array)": |
+  TwistCommandTerm: Twist components the term writes, in this order, among linear.x/y/z and
+  angular.x/y/z.
+  Default:  [linear.x, linear.y, angular.z]
+"terms.<term>.range.<component> (double_array)": |
+  TwistCommandTerm: [min, max] the component is clamped to, min <= max. A range of a component
+  not in components is refused (a typo).
+  Default:  unset (no clamping)
+"terms.<term>.value (double)": |
+  ScalarTerm: value of the term. Can be changed at runtime (ros2 param set), applied from the
+  next cycle on; a non-finite value is then refused.
+  Default:  unset (.nan): the term is not ready, so the policy does not step, until a finite
+  value is set here or on its topic
 "extra_inputs.<input>.type (string)": |
   ExtraInput plugin class filling the model input <input>, e.g.
   policy_framework_mjlab/DoubleParameterInput. Unset: the built-in filler of that name
