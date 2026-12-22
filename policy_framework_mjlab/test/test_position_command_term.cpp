@@ -134,6 +134,33 @@ TEST(PositionCommandTerm, RefusesAMissingTargetFrame)
     Fixture(kPlugin, "test_position_no_target", {0.0, 0.0, 0.0}, ""), std::runtime_error);
 }
 
+TEST(PositionCommandTerm, WritesTheCommandAndTheNeutralInTheOrderOfTheComponents)
+{
+  Fixture f(
+    kPlugin, "test_position_components", {0.1, 0.2, 0.3}, "base_link", true, {"z", "x", "y"});
+  EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));  // given in that order already
+  f.send(message(1.0, 2.0, 3.0));
+  EXPECT_EQ(f.values(), (Values{3.0F, 1.0F, 2.0F}));
+  // The transform is made before: (1, 2, 3) of imu_link is (-1, 1, 4) in base_link.
+  f.move_j1(0.0);
+  f.send(message(1.0, 2.0, 3.0, 0, "imu_link"));
+  const auto p = f.values();
+  EXPECT_NEAR(p[0], 4.0, 1e-6);
+  EXPECT_NEAR(p[1], -1.0, 1e-6);
+  EXPECT_NEAR(p[2], 1.0, 1e-6);
+}
+
+TEST(PositionCommandTerm, RefusesComponentsThatAreNotEachOfThemOnce)
+{
+  using Names = std::vector<std::string>;
+  for (const auto & names : {Names{"x", "y"}, Names{"x", "y", "y"}, Names{"x", "y", "w"}})
+  {
+    EXPECT_THROW(
+      Fixture(kPlugin, "test_position_bad_order", {0.0, 0.0, 0.0}, "base_link", true, names),
+      std::runtime_error);
+  }
+}
+
 int main(int argc, char ** argv)
 {
   testing::InitGoogleTest(&argc, argv);
