@@ -15,14 +15,18 @@
 #ifndef STAMPED_COMMAND_TERM_FIXTURE_HPP_
 #define STAMPED_COMMAND_TERM_FIXTURE_HPP_
 
+#include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "pluginlib/class_loader.hpp"
+#include "policy_framework/core/kinematics.hpp"
 #include "policy_framework/interfaces/observation_term.hpp"
 #include "rclcpp/rclcpp.hpp"
 
@@ -34,16 +38,25 @@ template <typename MsgT>
 class StampedCommandTermFixture
 {
 public:
-  /// @param name Of the node and the topic, unique per test.
-  /// @param neutral The `neutral` parameter of the term.
+  /**
+   * @param name Of the node and the topic, unique per test.
+   * @param neutral The `neutral` parameter of the term.
+   * @param target_frame The `target_frame` parameter of the term.
+   * @param with_kinematics false: as with `kinematics.enabled` false.
+   */
   StampedCommandTermFixture(
-    const std::string & plugin, const std::string & name, const std::vector<double> & neutral)
+    const std::string & plugin, const std::string & name, const std::vector<double> & neutral,
+    const std::string & target_frame = "base_link", bool with_kinematics = true)
   : node_(
       std::make_shared<rclcpp_lifecycle::LifecycleNode>(
         name, rclcpp::NodeOptions().parameter_overrides(
-                {{"p.terms.goal.topic", "/" + name}, {"p.terms.goal.neutral", neutral}}))),
+                {{"p.terms.goal.topic", "/" + name},
+                 {"p.terms.goal.neutral", neutral},
+                 {"p.terms.goal.target_frame", target_frame}}))),
+    kinematics_(with_kinematics ? make_kinematics() : nullptr),
     term_(loader_.createSharedInstance(plugin)),
-    dim_(term_->configure({node_, "p.terms.goal"}, policy_framework::ModelInfo{}, state_)),
+    dim_(term_->configure(
+      {node_, "p.terms.goal", kinematics_}, policy_framework::ModelInfo{}, state_)),
     pub_node_(std::make_shared<rclcpp::Node>(name + "_pub")),
     pub_(pub_node_->create_publisher<MsgT>("/" + name, 10))
   {
@@ -55,6 +68,15 @@ public:
   bool user_command() const { return term_->user_command(); }
   double now() { return node_->now().seconds(); }
   double receive_time() { return term_->receive_time(); }
+
+  /// Update the kinematics with the joint j1 at @p j1 (rad) and the others at zero.
+  void move_j1(double j1)
+  {
+    const auto & names = kinematics_->joint_names();
+    Eigen::VectorXd q = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(names.size()));
+    q[std::find(names.begin(), names.end(), "j1") - names.begin()] = j1;
+    kinematics_->update(q, Eigen::VectorXd::Zero(q.size()), 1.0);
+  }
 
   /// Publish @p msg once and wait until the term received it, valid or not.
   void send(const MsgT & msg)
@@ -82,6 +104,14 @@ public:
   double stamp = -1.0;
 
 private:
+  static std::shared_ptr<policy_framework::Kinematics> make_kinematics()
+  {
+    std::ifstream f(TEST_URDF);
+    std::stringstream urdf;
+    urdf << f.rdbuf();
+    return std::make_shared<policy_framework::Kinematics>(urdf.str());
+  }
+
   /// Spin the term's node until @p done().
   /// @throws std::runtime_error after 5 s.
   template <typename Done>
@@ -103,6 +133,7 @@ private:
   pluginlib::ClassLoader<policy_framework::ObservationTerm> loader_{
     "policy_framework", "policy_framework::ObservationTerm"};
   rclcpp_lifecycle::LifecycleNode::SharedPtr node_;
+  std::shared_ptr<policy_framework::Kinematics> kinematics_;
   policy_framework::DataStore state_;
   std::shared_ptr<policy_framework::ObservationTerm> term_;
   size_t dim_;
