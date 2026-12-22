@@ -45,17 +45,20 @@ public:
    * @param target_frame The `target_frame` parameter of the term.
    * @param with_kinematics false: as with `kinematics.enabled` false.
    * @param components The `components` parameter of the term, not set by default.
+   * @param controlled_frame The `controlled_frame` parameter of the term, "" as when not set.
    */
   StampedCommandTermFixture(
     const std::string & plugin, const std::string & name, const std::vector<double> & neutral,
     const std::string & target_frame = "base_link", bool with_kinematics = true,
-    const std::optional<std::vector<std::string>> & components = std::nullopt)
+    const std::optional<std::vector<std::string>> & components = std::nullopt,
+    const std::string & controlled_frame = "")
   : node_(
       std::make_shared<rclcpp_lifecycle::LifecycleNode>(
         name, options(
                 components, {{"p.terms.goal.topic", "/" + name},
                              {"p.terms.goal.neutral", neutral},
-                             {"p.terms.goal.target_frame", target_frame}}))),
+                             {"p.terms.goal.target_frame", target_frame},
+                             {"p.terms.goal.controlled_frame", controlled_frame}}))),
     kinematics_(with_kinematics ? make_kinematics() : nullptr),
     term_(loader_.createSharedInstance(plugin)),
     dim_(term_->configure(
@@ -67,6 +70,7 @@ public:
   }
 
   size_t dim() const { return dim_; }
+  void activate() { term_->activate(); }
   bool ready() { return term_->ready(state_); }
   bool user_command() const { return term_->user_command(); }
   double now() { return node_->now().seconds(); }

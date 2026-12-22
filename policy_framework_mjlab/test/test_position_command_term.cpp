@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -189,6 +190,69 @@ TEST(PositionCommandTerm, RefusesNoneRepeatedOrUnknownComponents)
       Fixture(kPlugin, "test_position_bad_components", neutral, "base_link", true, names),
       std::runtime_error);
   }
+}
+
+TEST(PositionCommandTerm, HoldsTheControlledFrameWhereItWasWithoutACommand)
+{
+  Fixture f(kPlugin, "test_position_controlled", {}, "base_link", true, std::nullopt, "imu_link");
+  EXPECT_FALSE(f.ready());  // where the link is comes with the first joint state
+  const auto expect_values = [&f](double x, double y, double z)
+  {
+    const auto p = f.values();
+    EXPECT_NEAR(p[0], x, 1e-6);
+    EXPECT_NEAR(p[1], y, 1e-6);
+    EXPECT_NEAR(p[2], z, 1e-6);
+  };
+
+  f.move_j1(0.0);
+  EXPECT_TRUE(f.ready());
+  expect_values(1.0, 0.0, 1.0);
+  f.move_j1(M_PI / 2);  // now at (0, 1, 1): following it would let the robot drift
+  expect_values(1.0, 0.0, 1.0);
+
+  f.send(message(1.0, 2.0, 3.0));
+  expect_values(1.0, 2.0, 3.0);
+  // Lost: held where the link is now, not where it was at first, nor at the last command.
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  f.send(message(nan, 2.0, 3.0));
+  expect_values(0.0, 1.0, 1.0);
+  f.move_j1(0.0);
+  expect_values(0.0, 1.0, 1.0);
+  f.send(message(nan, 2.0, 3.0));  // not a command either: nothing new was lost
+  expect_values(0.0, 1.0, 1.0);
+
+  f.activate();
+  expect_values(1.0, 0.0, 1.0);
+}
+
+TEST(PositionCommandTerm, HoldsOnlyTheComponentsOfTheControlledFrame)
+{
+  Fixture f(
+    kPlugin, "test_position_controlled_subset", {}, "base_link", true, Names{"z", "y"}, "imu_link");
+  f.move_j1(M_PI / 6);  // imu_link at (cos, sin, 1)
+  const auto p = f.values();
+  ASSERT_EQ(p.size(), 2U);
+  EXPECT_NEAR(p[0], 1.0, 1e-6);
+  EXPECT_NEAR(p[1], 0.5, 1e-6);
+}
+
+TEST(PositionCommandTerm, RefusesAControlledFrameThatCannotBeHeld)
+{
+  const auto configure = [](
+                           const std::vector<double> & neutral, const std::string & target,
+                           bool with_kinematics, const std::string & controlled)
+  {
+    Fixture(
+      kPlugin, "test_position_bad_controlled", neutral, target, with_kinematics, std::nullopt,
+      controlled);
+  };
+  EXPECT_NO_THROW(configure({}, "base_link", true, "imu_link"));
+  EXPECT_THROW(configure({0.0, 0.0, 0.0}, "base_link", true, "imu_link"), std::runtime_error);
+  EXPECT_THROW(configure({}, "base_link", false, "imu_link"), std::runtime_error);
+  EXPECT_THROW(configure({}, "base_link", true, "hand"), std::runtime_error);
+  EXPECT_THROW(configure({}, "odom", true, "imu_link"), std::runtime_error);
+  // Always at the origin of itself: it would follow the robot.
+  EXPECT_THROW(configure({}, "imu_link", true, "imu_link"), std::runtime_error);
 }
 
 int main(int argc, char ** argv)
