@@ -44,10 +44,17 @@ namespace policy_framework_mjlab
  * - `target_frame` (string, required): the frame the policy expects the command in.
  * - `components` (string array, default component_names()): the values the term writes, in this
  *   order, each at most once.
- * - `neutral` (double array of finite values, required): the neutral command, one value for each of
- *   `components`, in that order, and in `target_frame`. Required because no value is neutral for
- *   every goal: zeros keep a robot in place when the goal is relative to its base, but send it to
- *   the origin of a fixed frame.
+ * - `neutral` (double array of finite values): the neutral command, one value for each of
+ *   `components`, in that order, and in `target_frame`.
+ * - `controlled_frame` (string): the link the command moves, e.g. a hand. The neutral command is
+ *   then where it is in `target_frame` when it is first needed: at the start of the policy and each
+ *   time the command is lost. It is held from then on, since following the link would let it drift.
+ *   Needs the kinematic model with both links, and the term is not ready before the first joint
+ *   state.
+ *
+ * One of `neutral` and `controlled_frame` is required, not both. No value is neutral for every
+ * goal: zeros keep a robot in place when the goal is relative to its base, but send it to the
+ * origin of a fixed frame.
  *
  * A message whose `header.frame_id` is `target_frame` is written as received, whether or not that
  * is a link of the robot. One in another link is transformed with the kinematic model
@@ -56,13 +63,13 @@ namespace policy_framework_mjlab
  * at the header stamp. Any other frame, an empty one included, gives the neutral command, and so
  * does a transform before the first joint state.
  *
- * Always ready. The neutral command replaces the message before the first one, after `timeout`,
- * while the CommandGate is closed and when a written value is not finite (see CommandTerm). The
- * whole message is transformed before `components` are picked, so there a value that is not written
- * counts too.
+ * Always ready without `controlled_frame`. The neutral command replaces the message before the
+ * first one, after `timeout`, while the CommandGate is closed and when a written value is not
+ * finite (see CommandTerm). The whole message is transformed before `components` are picked, so
+ * there a value that is not written counts too.
  *
- * @throws std::runtime_error in configure() on an invalid `neutral`, `components` or `timeout`, or
- *         an empty `target_frame`.
+ * @throws std::runtime_error in configure() on an invalid `neutral`, `components`, `timeout` or
+ *         `controlled_frame`, or an empty `target_frame`.
  */
 template <typename MsgT, size_t N>
 class StampedCommandTerm : public policy_framework::CommandTerm<MsgT>
@@ -73,6 +80,13 @@ public:
   : policy_framework::CommandTerm<MsgT>(default_topic, 1.0)
   {
   }
+
+  bool ready(const policy_framework::DataStore &) override
+  {
+    return !controlled_ || kinematics_->ready();
+  }
+
+  void activate() override { held_ = false; }
 
 protected:
   using Values = std::array<double, N>;
@@ -109,6 +123,8 @@ protected:
           "{}.components must be some of [{}], each at most once", ctx.name,
           fmt::join(names, ", ")));
     }
+    const auto controlled =
+      policy_framework::get_parameter<std::string>(ctx, "controlled_frame", "");
     const auto neutral =
       policy_framework::get_parameter<std::vector<double>>(ctx, "neutral", std::vector<double>{});
     Values v{};
@@ -121,9 +137,11 @@ protected:
       }
       write(v, neutral_.data());
     }
-    if (
-      neutral.size() != order_.size() ||
-      !std::all_of(neutral_.begin(), neutral_.end(), [](float f) { return std::isfinite(f); }))
+    if (controlled.empty() == neutral.empty())
+    {
+      throw std::runtime_error(ctx.name + " needs either neutral or controlled_frame");
+    }
+    if (controlled.empty() && (neutral.size() != order_.size() || !finite(neutral_.data())))
     {
       throw std::runtime_error(
         fmt::format("{}.neutral must be {} finite values", ctx.name, order_.size()));
@@ -142,6 +160,17 @@ protected:
         logger_, "Only commands in '%s' are used: %s", target_name_.c_str(),
         kinematics_ ? "it is not a link of the robot" : "kinematics.enabled is false");
     }
+    controlled_ =
+      target_ && !controlled.empty() ? kinematics_->find_frame(controlled) : std::nullopt;
+    if (!controlled.empty() && (!controlled_ || controlled_ == target_))
+    {
+      throw std::runtime_error(
+        fmt::format(
+          "{}.controlled_frame '{}' needs kinematics.enabled, and to be a link of the robot other "
+          "than target_frame '{}', also a link",
+          ctx.name, controlled, target_name_));
+    }
+    held_ = false;
     return order_.size();
   }
 
@@ -176,14 +205,31 @@ protected:
       transform(kinematics_->transform(*source_, *target_), v);  // usable() found both
     }
     write(v, out);
+    if (finite(out))
+    {
+      held_ = false;
+    }
   }
 
   void write_neutral(const policy_framework::DataStore &, float * out) override
   {
+    if (controlled_ && !held_)
+    {
+      Values v{};  // the origin of the controlled frame
+      transform(kinematics_->transform(*controlled_, *target_), v);
+      write(v, neutral_.data());
+      held_ = true;
+    }
     std::copy(neutral_.begin(), neutral_.end(), out);
   }
 
 private:
+  /// @return Whether the values written at @p out are all finite.
+  bool finite(const float * out) const
+  {
+    return std::all_of(out, out + order_.size(), [](float f) { return std::isfinite(f); });
+  }
+
   /// Move @p v from the frame at @p pose in the target frame to the target frame.
   static void transform(const Eigen::Isometry3d & pose, Values & v)
   {
@@ -204,7 +250,9 @@ private:
   rclcpp::Logger logger_ = rclcpp::get_logger("stamped_command_term");
   std::shared_ptr<policy_framework::Kinematics> kinematics_;
   std::string target_name_;
-  std::optional<size_t> target_;            ///< Empty: not a link, nothing can be transformed.
+  std::optional<size_t> target_;      ///< Empty: not a link, nothing can be transformed.
+  std::optional<size_t> controlled_;  ///< Of controlled_frame; empty: neutral is given.
+  bool held_ = false;                 ///< neutral_ is where controlled_ was, not to be updated.
   std::optional<std::string> source_name_;  ///< Last frame of a message other than the target.
   std::optional<size_t> source_;            ///< Of source_name_; empty: it cannot be transformed.
 };

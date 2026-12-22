@@ -26,7 +26,8 @@ namespace policy_framework_mjlab
  * them in `components`) of a geometry_msgs/PointStamped topic (default `position`) as a user
  * command, e.g. a goal position, selected with `<policy>.terms.<term>.type`.
  *
- * See StampedCommandTerm for the parameters and when the neutral position is used.
+ * See StampedCommandTerm for the parameters and when the neutral position (given, or where
+ * the controlled link was) is used.
  */
 class PositionCommandTerm : public StampedCommandTerm<geometry_msgs::msg::PointStamped, 3>
 {
