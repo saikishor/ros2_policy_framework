@@ -59,6 +59,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_scalar_term ${PROJECT_NAME})
   ament_add_gtest(test_position_command_term test/test_position_command_term.cpp)
   target_link_libraries(test_position_command_term ${PROJECT_NAME})
+  target_compile_definitions(test_position_command_term PRIVATE
+    TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
   ament_add_gtest(test_term_max_age test/test_term_max_age.cpp)
   target_link_libraries(test_term_max_age ${PROJECT_NAME})
   target_compile_definitions(test_term_max_age PRIVATE

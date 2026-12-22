@@ -14,8 +14,10 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "geometry_msgs/msg/point_stamped.hpp"
@@ -30,9 +32,11 @@ namespace
 
 constexpr char kPlugin[] = "policy_framework_mjlab/PositionCommandTerm";
 
-PointStamped message(double x, double y, double z, int sec = 0)
+PointStamped message(
+  double x, double y, double z, int sec = 0, const std::string & frame = "base_link")
 {
   PointStamped msg;
+  msg.header.frame_id = frame;
   msg.header.stamp.sec = sec;
   msg.point.x = x;
   msg.point.y = y;
@@ -77,6 +81,57 @@ TEST(PositionCommandTerm, RefusesAMissingOrInvalidNeutral)
   {
     EXPECT_THROW(Fixture(kPlugin, "test_position_neutral", neutral), std::runtime_error);
   }
+}
+
+TEST(PositionCommandTerm, IsTransformedFromALinkToTheTargetFrameAsTheJointsMove)
+{
+  Fixture f(kPlugin, "test_position_transform", {0.1, 0.2, 0.3});
+  f.send(message(1.0, 2.0, 3.0, 42, "imu_link"));
+  EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));  // no joint state yet
+
+  // With the joints at zero, imu_link is at (1, 0, 1) in base_link, yawed by 90 degrees.
+  f.move_j1(0.0);
+  auto p = f.values();
+  EXPECT_NEAR(p[0], -1.0, 1e-6);
+  EXPECT_NEAR(p[1], 1.0, 1e-6);
+  EXPECT_NEAR(p[2], 4.0, 1e-6);
+  EXPECT_DOUBLE_EQ(f.stamp, 42.0);
+
+  // The same message: the goal stays fixed to imu_link, which turned by 90 degrees about base_link.
+  f.move_j1(M_PI / 2);
+  p = f.values();
+  EXPECT_NEAR(p[0], -1.0, 1e-6);
+  EXPECT_NEAR(p[1], -1.0, 1e-6);
+  EXPECT_NEAR(p[2], 4.0, 1e-6);
+}
+
+TEST(PositionCommandTerm, IsNeutralOnAFrameThatCannotBeTransformed)
+{
+  Fixture f(kPlugin, "test_position_unknown_frame", {0.1, 0.2, 0.3});
+  f.move_j1(0.0);
+  for (const auto * frame : {"odom", ""})
+  {
+    f.send(message(1.0, 2.0, 3.0, 0, frame));
+    EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));
+    f.send(message(1.0, 2.0, 3.0));
+    EXPECT_EQ(f.values(), (Values{1.0F, 2.0F, 3.0F}));
+  }
+}
+
+TEST(PositionCommandTerm, NeedsNoKinematicsForMessagesInTheTargetFrame)
+{
+  // Not a link of the robot either.
+  Fixture f(kPlugin, "test_position_no_kinematics", {0.1, 0.2, 0.3}, "odom", false);
+  f.send(message(1.0, 2.0, 3.0, 0, "odom"));
+  EXPECT_EQ(f.values(), (Values{1.0F, 2.0F, 3.0F}));
+  f.send(message(1.0, 2.0, 3.0, 0, "base_link"));
+  EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));
+}
+
+TEST(PositionCommandTerm, RefusesAMissingTargetFrame)
+{
+  EXPECT_THROW(
+    Fixture(kPlugin, "test_position_no_target", {0.0, 0.0, 0.0}, ""), std::runtime_error);
 }
 
 int main(int argc, char ** argv)

@@ -15,15 +15,21 @@
 #ifndef POLICY_FRAMEWORK_MJLAB__STAMPED_COMMAND_TERM_HPP_
 #define POLICY_FRAMEWORK_MJLAB__STAMPED_COMMAND_TERM_HPP_
 
+#include <Eigen/Geometry>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "fmt/format.h"
+#include "policy_framework/core/kinematics.hpp"
 #include "policy_framework/interfaces/observation_term.hpp"
+#include "rclcpp/logging.hpp"
 
 namespace policy_framework_mjlab
 {
@@ -35,17 +41,24 @@ namespace policy_framework_mjlab
  * Parameters (under `<policy>.terms.<term>.`), besides `topic`:
  * - `timeout` (double, default 1.0 s, above zero): see policy_framework::CommandTerm. A goal sent
  *   once is dropped after it.
+ * - `target_frame` (string, required): the frame the policy expects the command in.
  * - `neutral` (double array of @p N finite values, required): the neutral command, in the order
- *   the term writes. Required because no value is neutral for every goal: zeros keep a robot in
- *   place when the goal is relative to its base, but send it to the origin of a fixed frame.
+ *   the term writes and in `target_frame`. Required because no value is neutral for every goal:
+ *   zeros keep a robot in place when the goal is relative to its base, but send it to the origin
+ *   of a fixed frame.
+ *
+ * A message whose `header.frame_id` is `target_frame` is written as received, whether or not that
+ * is a link of the robot. One in another link is transformed with the kinematic model
+ * (`kinematics.enabled`), when `target_frame` is a link too. This is done on every cycle with the
+ * current joint state: a goal stays fixed to the frame of its message, not to where that frame was
+ * at the header stamp. Any other frame, an empty one included, gives the neutral command, and so
+ * does a transform before the first joint state.
  *
  * Always ready. The neutral command replaces the message before the first one, after `timeout`,
  * while the CommandGate is closed and when a value is not finite (see CommandTerm).
  *
- * The values are written as received: `header.frame_id` is neither checked nor transformed, so
- * the publisher must use the frame the policy was trained with.
- *
- * @throws std::runtime_error in configure() on an invalid `neutral` or `timeout`.
+ * @throws std::runtime_error in configure() on an invalid `neutral` or `timeout`, or an empty
+ *         `target_frame`.
  */
 template <typename MsgT, size_t N>
 class StampedCommandTerm : public policy_framework::CommandTerm<MsgT>
@@ -80,12 +93,54 @@ protected:
     {
       throw std::runtime_error(fmt::format("{}.neutral must be {} finite values", ctx.name, N));
     }
+    target_name_ = policy_framework::get_parameter<std::string>(ctx, "target_frame", "");
+    if (target_name_.empty())
+    {
+      throw std::runtime_error(ctx.name + ".target_frame is required");
+    }
+    logger_ = ctx.node->get_logger().get_child(ctx.name);
+    kinematics_ = ctx.kinematics;
+    target_ = kinematics_ ? kinematics_->find_frame(target_name_) : std::nullopt;
+    if (!target_)
+    {
+      RCLCPP_INFO(
+        logger_, "Only commands in '%s' are used: %s", target_name_.c_str(),
+        kinematics_ ? "it is not a link of the robot" : "kinematics.enabled is false");
+    }
     return N;
+  }
+
+  /// @return Whether @p msg is in the target frame or can be transformed to it.
+  bool usable(const MsgT & msg) override
+  {
+    const std::string & frame = msg.header.frame_id;
+    if (frame == target_name_)
+    {
+      return true;
+    }
+    if (source_name_ != frame)
+    {
+      // Looked up, and logged, only when the frame changes: this runs in the control cycle.
+      source_name_ = frame;
+      source_ = target_ ? kinematics_->find_frame(frame) : std::nullopt;
+      if (!source_)
+      {
+        RCLCPP_WARN(
+          logger_, "Cannot transform commands from '%s' to '%s', using the neutral command",
+          frame.c_str(), target_name_.c_str());
+      }
+    }
+    return source_ && kinematics_->ready();
   }
 
   void write_command(const MsgT & msg, const policy_framework::DataStore &, float * out) override
   {
-    write(values(msg), out);
+    Values v = values(msg);
+    if (msg.header.frame_id != target_name_)
+    {
+      transform(kinematics_->transform(*source_, *target_), v);  // usable() found both
+    }
+    write(v, out);
   }
 
   void write_neutral(const policy_framework::DataStore &, float * out) override
@@ -94,6 +149,13 @@ protected:
   }
 
 private:
+  /// Move @p v from the frame at @p pose in the target frame to the target frame.
+  static void transform(const Eigen::Isometry3d & pose, Values & v)
+  {
+    Eigen::Map<Eigen::Vector3d> p(v.data());
+    p = (pose * p).eval();
+  }
+
   /// Write @p v as the model gets it; a value that is not finite is refused by the callers.
   static void write(const Values & v, float * out)
   {
@@ -101,6 +163,12 @@ private:
   }
 
   std::array<float, N> neutral_{};
+  rclcpp::Logger logger_ = rclcpp::get_logger("stamped_command_term");
+  std::shared_ptr<policy_framework::Kinematics> kinematics_;
+  std::string target_name_;
+  std::optional<size_t> target_;            ///< Empty: not a link, nothing can be transformed.
+  std::optional<std::string> source_name_;  ///< Last frame of a message other than the target.
+  std::optional<size_t> source_;            ///< Of source_name_; empty: it cannot be transformed.
 };
 
 }  // namespace policy_framework_mjlab
