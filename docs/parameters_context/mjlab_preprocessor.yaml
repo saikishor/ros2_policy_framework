@@ -29,14 +29,14 @@
   neutral command.
   Default:  none, required
 "terms.<term>.neutral (double_array)": |
-  PositionCommandTerm: command written without a usable message, in
-  target_frame and in the order of components.
+  PositionCommandTerm: command written without a usable message, in target_frame, one value for
+  each of components, in their order.
   Default:  none, required
   Constraints: finite values
 "terms.<term>.components (string_array)": |
   TwistCommandTerm: Twist components the term writes, in this order, among linear.x/y/z and
   angular.x/y/z.
-  PositionCommandTerm: order the term writes x, y, z in, each once.
+  PositionCommandTerm: those of x, y, z the term writes, in this order, each at most once.
   Default:  set by the term (TwistCommandTerm: [linear.x, linear.y, angular.z];
   PositionCommandTerm: [x, y, z])
 "terms.<term>.range.<component> (double_array)": |
