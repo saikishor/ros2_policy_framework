@@ -24,6 +24,7 @@
 #include "stamped_command_term_fixture.hpp"
 
 using geometry_msgs::msg::PointStamped;
+using Names = std::vector<std::string>;
 using Values = std::vector<float>;
 using Fixture = policy_framework_mjlab_test::StampedCommandTermFixture<PointStamped>;
 
@@ -137,7 +138,7 @@ TEST(PositionCommandTerm, RefusesAMissingTargetFrame)
 TEST(PositionCommandTerm, WritesTheCommandAndTheNeutralInTheOrderOfTheComponents)
 {
   Fixture f(
-    kPlugin, "test_position_components", {0.1, 0.2, 0.3}, "base_link", true, {"z", "x", "y"});
+    kPlugin, "test_position_components", {0.1, 0.2, 0.3}, "base_link", true, Names{"z", "x", "y"});
   EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));  // given in that order already
   f.send(message(1.0, 2.0, 3.0));
   EXPECT_EQ(f.values(), (Values{3.0F, 1.0F, 2.0F}));
@@ -150,13 +151,42 @@ TEST(PositionCommandTerm, WritesTheCommandAndTheNeutralInTheOrderOfTheComponents
   EXPECT_NEAR(p[2], 1.0, 1e-6);
 }
 
-TEST(PositionCommandTerm, RefusesComponentsThatAreNotEachOfThemOnce)
+TEST(PositionCommandTerm, WritesOnlyTheComponentsListed)
 {
-  using Names = std::vector<std::string>;
-  for (const auto & names : {Names{"x", "y"}, Names{"x", "y", "y"}, Names{"x", "y", "w"}})
+  Fixture f(kPlugin, "test_position_subset", {0.3, 0.1}, "base_link", true, Names{"z", "x"});
+  EXPECT_EQ(f.dim(), 2U);
+  EXPECT_EQ(f.values(), (Values{0.3F, 0.1F}));
+  // y is not written: its value does not matter.
+  f.send(message(1.0, std::numeric_limits<double>::quiet_NaN(), 3.0));
+  EXPECT_EQ(f.values(), (Values{3.0F, 1.0F}));
+  // But it counts in a transform, made before: (1, 2, 3) of imu_link is (-1, 1, 4) in base_link.
+  f.move_j1(0.0);
+  f.send(message(1.0, 2.0, 3.0, 0, "imu_link"));
+  const auto p = f.values();
+  EXPECT_NEAR(p[0], 4.0, 1e-6);
+  EXPECT_NEAR(p[1], -1.0, 1e-6);
+  f.send(message(1.0, std::numeric_limits<double>::quiet_NaN(), 3.0, 0, "imu_link"));
+  EXPECT_EQ(f.values(), (Values{0.3F, 0.1F}));
+}
+
+TEST(PositionCommandTerm, RefusesANeutralThatIsNotOneValuePerComponent)
+{
+  for (const auto & neutral : {std::vector<double>{0.0}, {0.0, 0.0, 0.0}})
   {
     EXPECT_THROW(
-      Fixture(kPlugin, "test_position_bad_order", {0.0, 0.0, 0.0}, "base_link", true, names),
+      Fixture(kPlugin, "test_position_subset_neutral", neutral, "base_link", true, Names{"x", "y"}),
+      std::runtime_error);
+  }
+}
+
+TEST(PositionCommandTerm, RefusesNoneRepeatedOrUnknownComponents)
+{
+  for (const auto & names : {Names{}, Names{"x", "x"}, Names{"x", "w"}, Names{"x", "y", "z", "x"}})
+  {
+    // One value per component, so that only the components can be refused.
+    const std::vector<double> neutral(names.size(), 0.0);
+    EXPECT_THROW(
+      Fixture(kPlugin, "test_position_bad_components", neutral, "base_link", true, names),
       std::runtime_error);
   }
 }

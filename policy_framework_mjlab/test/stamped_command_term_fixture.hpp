@@ -19,6 +19,7 @@
 #include <chrono>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -43,12 +44,12 @@ public:
    * @param neutral The `neutral` parameter of the term.
    * @param target_frame The `target_frame` parameter of the term.
    * @param with_kinematics false: as with `kinematics.enabled` false.
-   * @param components The `components` parameter of the term; empty: not set.
+   * @param components The `components` parameter of the term, not set by default.
    */
   StampedCommandTermFixture(
     const std::string & plugin, const std::string & name, const std::vector<double> & neutral,
     const std::string & target_frame = "base_link", bool with_kinematics = true,
-    const std::vector<std::string> & components = {})
+    const std::optional<std::vector<std::string>> & components = std::nullopt)
   : node_(
       std::make_shared<rclcpp_lifecycle::LifecycleNode>(
         name, options(
@@ -107,11 +108,12 @@ public:
 
 private:
   static rclcpp::NodeOptions options(
-    const std::vector<std::string> & components, std::vector<rclcpp::Parameter> params)
+    const std::optional<std::vector<std::string>> & components,
+    std::vector<rclcpp::Parameter> params)
   {
-    if (!components.empty())
+    if (components)
     {
-      params.emplace_back("p.terms.goal.components", components);
+      params.emplace_back("p.terms.goal.components", *components);
     }
     return rclcpp::NodeOptions().parameter_overrides(params);
   }

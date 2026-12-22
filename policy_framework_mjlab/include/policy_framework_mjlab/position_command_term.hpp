@@ -22,9 +22,9 @@ namespace policy_framework_mjlab
 {
 
 /**
- * @brief `policy_framework_mjlab/PositionCommandTerm`: the position [x, y, z] (or another order,
- * see `components`) of a geometry_msgs/PointStamped topic (default `position`) as a user command,
- * e.g. a goal position, selected with `<policy>.terms.<term>.type`.
+ * @brief `policy_framework_mjlab/PositionCommandTerm`: the position [x, y, z] (or those of
+ * them in `components`) of a geometry_msgs/PointStamped topic (default `position`) as a user
+ * command, e.g. a goal position, selected with `<policy>.terms.<term>.type`.
  *
  * See StampedCommandTerm for the parameters and when the neutral position is used.
  */
