@@ -219,9 +219,31 @@ the ground plane:
 The whole message is transformed first: x and y are those in ``target_frame``, also when the frame
 of the message is tilted.
 
-``neutral`` is required, in ``target_frame`` and in the order of ``components``, since no value is
-neutral for every goal: zeros keep the robot in place when the goal is relative to its base, but
-send it to the origin of a fixed frame. Choose one that is safe to reach at any time.
+``neutral`` is in ``target_frame`` and in the order of ``components``. It has no default, since no
+value is neutral for every goal: zeros keep the robot in place when the goal is relative to its
+base, but send it to the origin of a fixed frame. Choose one that is safe to reach at any time.
+
+When there is none, e.g. for a hand that follows a teleoperation device, set ``controlled_frame``
+instead, the link the command moves:
+
+.. code-block:: yaml
+
+   reach:
+     terms:
+       goal_position:
+         type: policy_framework_mjlab/PositionCommandTerm
+         topic: /goal_position
+         target_frame: base_link
+         controlled_frame: hand_link
+
+The neutral command is then the position of that link in ``target_frame``, taken when the policy
+starts and each time the command is lost, for any of the reasons above. It is held until the next
+command: the hand stops where it is, rather than moving to a default position. It needs the model
+(``kinematics.enabled: true``) with both links, and the policy waits for the first joint state.
+Setting both ``neutral`` and ``controlled_frame``, or neither, fails configuration.
+
+The next command is written as received, however far it is from the held position: limit the speed
+of the commands in the node that sends them.
 
 Extra inputs
 ------------

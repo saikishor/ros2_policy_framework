@@ -31,8 +31,13 @@
 "terms.<term>.neutral (double_array)": |
   PositionCommandTerm: command written without a usable message, in target_frame, one value for
   each of components, in their order.
-  Default:  none, required
+  Default:  none, required without controlled_frame
   Constraints: finite values
+"terms.<term>.controlled_frame (string)": |
+  PositionCommandTerm: link the command moves, instead of neutral. The neutral command is where it
+  was in target_frame when the policy started or the command was lost. Needs kinematics.enabled,
+  and target_frame to be another link.
+  Default:  unset (neutral is used)
 "terms.<term>.components (string_array)": |
   TwistCommandTerm: Twist components the term writes, in this order, among linear.x/y/z and
   angular.x/y/z.
