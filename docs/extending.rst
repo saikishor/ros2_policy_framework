@@ -157,9 +157,8 @@ makes the host fault when the topic stops (:doc:`safety`):
        out[0] = static_cast<float>(in.msg->point.x);
        out[1] = static_cast<float>(in.msg->point.y);
        out[2] = static_cast<float>(in.msg->point.z);
-       // When the value was produced: the header stamp, else now.
-       const auto & h = in.msg->header.stamp;
-       return h.sec == 0 && h.nanosec == 0 ? now() : rclcpp::Time(h).seconds();
+       // When the value was produced: the header stamp, else the receive time.
+       return stamp_of(*in.msg, in.receive_time);
      }
 
    protected:
@@ -167,6 +166,10 @@ makes the host fault when the topic stops (:doc:`safety`):
    };
 
    PLUGINLIB_EXPORT_CLASS(TargetTerm, policy_framework::ObservationTerm)
+
+``PositionTerm`` (:doc:`mjlab`) already does this and also ignores non-finite messages. For
+another stamped message, derive from ``policy_framework_mjlab::StampedTerm``
+(``policy_framework_mjlab/stamped_term.hpp``) and implement ``convert()`` only.
 
 Declare it in a ``plugins.xml`` and register that file against ``policy_framework``:
 
