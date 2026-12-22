@@ -14,9 +14,9 @@
 # limitations under the License.
 """Show or set the metadata of an ONNX model (the joints, gains, scales... the stages read).
 
-  ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx              # every field
-  ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx joint_names  # its raw value only
-  ros2 run policy_framework_mjlab onnx_metadata.py set policy.onnx goal_root_body=pelvis_link
+  ros2 run policy_framework_mjlab onnx_metadata show policy.onnx              # every field
+  ros2 run policy_framework_mjlab onnx_metadata show policy.onnx joint_names  # its raw value only
+  ros2 run policy_framework_mjlab onnx_metadata set policy.onnx goal_root_body=pelvis_link
 
 MODEL is an .onnx file or, like the model_path parameter, a directory (its first .onnx file by
 name). `set` adds a field or replaces its value, in the file itself unless --output is given.

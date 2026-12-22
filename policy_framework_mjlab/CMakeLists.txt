@@ -39,7 +39,7 @@ pluginlib_export_plugin_description_file(policy_framework plugins.xml)
 # ExtraInput is a base class of this package.
 pluginlib_export_plugin_description_file(policy_framework_mjlab extra_input_plugins.xml)
 
-install(PROGRAMS scripts/onnx_metadata.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/onnx_metadata.py DESTINATION lib/${PROJECT_NAME} RENAME onnx_metadata)
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
