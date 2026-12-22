@@ -20,8 +20,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -73,7 +75,8 @@ namespace policy_framework_mjlab
  * @p N is 3 (a position), 4 (a quaternion) or 7 (a position then a quaternion). Quaternions are
  * w, x, y, z by default (the order of mjlab), written normalized, and one with a zero or non-finite
  * norm counts as not finite. Their sign is kept, a transform turning them by the shortest rotation
- * between the frames (at most half a turn).
+ * between the frames (at most half a turn). The one of `controlled_frame` has the
+ * sign closest to the last command, w >= 0 without any.
  *
  * @throws std::runtime_error in configure() on an invalid `neutral`, `components`, `timeout` or
  *         `controlled_frame`, or an empty `target_frame`.
@@ -95,7 +98,11 @@ public:
     return !controlled_ || kinematics_->ready();
   }
 
-  void activate() override { held_ = false; }
+  void activate() override
+  {
+    held_ = false;
+    last_ = {};
+  }
 
 protected:
   using Values = std::array<double, N>;
@@ -243,6 +250,7 @@ protected:
     if (finite(out))
     {
       held_ = false;
+      last_ = v;
     }
   }
 
@@ -256,6 +264,14 @@ protected:
         v[N - 4] = 1.0;
       }
       transform(kinematics_->transform(*controlled_, *target_), v);
+      if constexpr (N > 3)
+      {
+        if (std::inner_product(v.end() - 4, v.end(), last_.end() - 4, 0.0) < 0.0)
+        {
+          // q and -q are the same rotation, but the policy would see a jump from the last command.
+          std::transform(v.end() - 4, v.end(), v.end() - 4, std::negate<>());
+        }
+      }
       write(v, neutral_.data());
       held_ = true;
     }
@@ -321,6 +337,7 @@ private:
   std::optional<size_t> target_;      ///< Empty: not a link, nothing can be transformed.
   std::optional<size_t> controlled_;  ///< Of controlled_frame; empty: neutral is given.
   bool held_ = false;                 ///< neutral_ is where controlled_ was, not to be updated.
+  Values last_{};                     ///< Last command written since the activation; zeros: none.
   std::optional<std::string> source_name_;  ///< Last frame of a message other than the target.
   std::optional<size_t> source_;            ///< Of source_name_; empty: it cannot be transformed.
 };

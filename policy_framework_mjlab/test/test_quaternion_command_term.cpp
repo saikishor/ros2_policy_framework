@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -144,6 +145,47 @@ TEST(QuaternionCommandTerm, RefusesAPartOfAQuaternion)
     Fixture(
       kPlugin, "test_quaternion_part", {1.0, 0.0, 0.0}, "base_link", true, Names{"w", "x", "y"}),
     std::runtime_error);
+}
+
+TEST(QuaternionCommandTerm, HoldsTheOrientationOfTheControlledFrameWithTheSignOfTheCommand)
+{
+  Fixture f(kPlugin, "test_quaternion_controlled", {}, "base_link", true, std::nullopt, "imu_link");
+  const auto expect_yaw = [&f](double yaw, double sign)
+  {
+    const auto q = f.values();
+    EXPECT_NEAR(q[0], sign * std::cos(yaw / 2), 1e-6);
+    EXPECT_NEAR(q[1], 0.0, 1e-6);
+    EXPECT_NEAR(q[2], 0.0, 1e-6);
+    EXPECT_NEAR(q[3], sign * std::sin(yaw / 2), 1e-6);
+  };
+  const auto lose_the_command = [&f]() { f.send(message(0.0, 0.0, 0.0, 0.0, 1)); };
+
+  f.move_j1(0.0);  // imu_link is yawed by 90 degrees in base_link
+  expect_yaw(M_PI / 2, 1.0);
+
+  // The same rotation with the other sign is far away for the policy: no jump when it is lost.
+  f.send(message(-1.0, 0.0, 0.0, -1.0, 1));
+  expect_yaw(M_PI / 2, -1.0);
+  f.move_j1(0.2);
+  lose_the_command();
+  expect_yaw(M_PI / 2 + 0.2, -1.0);
+
+  f.send(message(1.0, 0.0, 0.0, 1.0, 1));
+  expect_yaw(M_PI / 2, 1.0);
+  lose_the_command();
+  expect_yaw(M_PI / 2 + 0.2, 1.0);
+}
+
+TEST(QuaternionCommandTerm, ForgetsTheSignOfTheCommandOnActivation)
+{
+  Fixture f(
+    kPlugin, "test_quaternion_controlled_again", {}, "base_link", true, std::nullopt, "imu_link");
+  f.move_j1(0.0);
+  f.send(message(-1.0, 0.0, 0.0, -1.0, 1));
+  EXPECT_LT(f.values()[0], 0.0F);
+  f.activate();
+  f.send(message(0.0, 0.0, 0.0, 0.0, 1));
+  EXPECT_NEAR(f.values()[0], M_SQRT1_2, 1e-6);
 }
 
 int main(int argc, char ** argv)
