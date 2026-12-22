@@ -191,6 +191,10 @@ The value has the header stamp of its message (its receive time when not set) an
 age of the observation: with ``safety.max_input_age`` or ``max_age`` set (:doc:`safety`),
 publish it continuously, since a goal sent once ends up too old.
 
+They are not user commands: a ``safety_entry`` of 0 or the ``neutral_commands`` reaction does not
+replace the value, and the policy keeps following it. Derive from ``CommandTerm``
+(:doc:`extending`) for a value that must become neutral then.
+
 Extra inputs
 ------------
 

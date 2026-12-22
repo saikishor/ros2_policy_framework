@@ -463,7 +463,7 @@ being driven blind.
 | `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (non-excluded joints given no commands and no gains, with or without an action, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
 | `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time), `components` (Twist components in order, default `[linear.x, linear.y, angular.z]`), `range.<component>` (`[min, max]` the component is clamped to; default none; one for a component not in `components` is refused) → the components, stamped with its receive time; zero (stamped now) when absent, stale, gated or a written component is not finite; a user command |
 | `policy_framework_mjlab/ScalarTerm` | ObservationTerm | `value` (NaN: unset; `ros2 param set` applies it on the next cycle), `topic` (empty: none; `std_msgs/Float64`) → one value, the latest of the parameter and the topic, stamped now; not ready (the policy does not step, the term is reported missing) until a finite value is set, after which a non-finite value is refused (parameter) or ignored (message); no timeout. E.g. a `payload_mass` term (`terms.payload_mass.type: policy_framework_mjlab/ScalarTerm`) |
-| `policy_framework_mjlab/PositionTerm` | ObservationTerm (a `TopicTerm`) | `topic` (`position`; `geometry_msgs/PointStamped`), `max_age` (0: off), `max_age_on_fault` (`error`) → x, y, z, stamped with the header stamp (the receive time when not set); not ready until a valid message arrives, after which a non-finite one is ignored; as received: `header.frame_id` is not transformed. E.g. a `goal_position` term |
+| `policy_framework_mjlab/PositionTerm` | ObservationTerm (a `TopicTerm`) | `topic` (`position`; `geometry_msgs/PointStamped`), `max_age` (0: off), `max_age_on_fault` (`error`) → x, y, z, stamped with the header stamp (the receive time when not set); not ready until a valid message arrives, after which a non-finite one is ignored (`max_age` counts from the last message received, valid or not); as received: `header.frame_id` is not transformed. Not a user command: it counts for the observation age, so publish it continuously with `max_age` or `safety.max_input_age` set, and `safety_entry` does not gate it. E.g. a `goal_position` term |
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
 
@@ -741,8 +741,7 @@ public:
   {
     const auto in = latest();  // non-null: ready() is true once a message arrived
     out[0] = in.msg->a;  out[1] = in.msg->b;
-    const auto & h = in.msg->header.stamp;   // stamp of the value: the header, else now
-    return h.sec == 0 && h.nanosec == 0 ? now() : rclcpp::Time(h).seconds();
+    return stamp_of(*in.msg, in.receive_time);  // the header stamp, else the receive time
   }
 protected:
   size_t configure_term(const PluginContext &, const ModelInfo &) override {return 2;}
@@ -807,7 +806,7 @@ ages and the latency down to the commands:
 |------|-------|
 | State entry from a topic source | message header stamp; the time it is read when there is none (e.g. Twist) |
 | State entry from a state interface | time it was read (interfaces carry no stamp) |
-| Observation term | `ObservationTerm::compute()` return value: the header stamp, else now; built-in terms: oldest of their entries. A user command term (`CommandTerm`) is flagged `user_command` and stamped with the header stamp, else its receive time (its age is how long ago it arrived); the neutral command is stamped now |
+| Observation term | `ObservationTerm::compute()` return value: the header stamp, else the receive time of the message; now for a value set by a parameter or generated (`ScalarTerm`); built-in terms: oldest of their entries. A user command term (`CommandTerm`) is flagged `user_command` and stamped with the header stamp, else its receive time (its age is how long ago it arrived); the neutral command is stamped now |
 | Term fed back from previous outputs (`actions`, motion command; a term returns `ObservationTerm::kFromPreviousOutputs`) | previous observation stamp, flagged `from_previous_outputs` |
 | Observation (`PolicyPipeline::observation_stamp()`) | oldest input stamp, feedback terms and user commands excluded |
 | Command entry | observation stamp of the step that computed it |
