@@ -79,6 +79,14 @@ TEST(Kinematics, ExposesEveryMovableJointOfTheWholeBody)
   EXPECT_EQ(names, (StringArray{"j1", "j2", "j3"}));
 }
 
+TEST(Kinematics, FindsALinkWithoutThrowingOnAnUnknownOne)
+{
+  Kinematics kin(read_urdf());
+  EXPECT_EQ(kin.find_frame("imu_link"), kin.frame("imu_link"));
+  EXPECT_FALSE(kin.find_frame("no_link"));
+  EXPECT_FALSE(kin.find_frame("j1"));  // a joint
+}
+
 TEST(Kinematics, IsNotReadyBeforeTheFirstUpdate)
 {
   Kinematics kin(read_urdf());
