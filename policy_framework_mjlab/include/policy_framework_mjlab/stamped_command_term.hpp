@@ -35,19 +35,19 @@ namespace policy_framework_mjlab
 {
 
 /**
- * @brief User command term of @p N values read from a stamped message, e.g. a goal position.
+ * @brief User command term of up to @p N values read from a stamped message, e.g. a goal position.
  *        A derived term only implements values().
  *
  * Parameters (under `<policy>.terms.<term>.`), besides `topic`:
  * - `timeout` (double, default 1.0 s, above zero): see policy_framework::CommandTerm. A goal sent
  *   once is dropped after it.
  * - `target_frame` (string, required): the frame the policy expects the command in.
- * - `components` (string array, default component_names()): the order the term writes its values
- *   in, each of them once.
- * - `neutral` (double array of @p N finite values, required): the neutral command, in the order of
- *   `components` and in `target_frame`. Required because no value is neutral for every goal:
- *   zeros keep a robot in place when the goal is relative to its base, but send it to the origin
- *   of a fixed frame.
+ * - `components` (string array, default component_names()): the values the term writes, in this
+ *   order, each at most once.
+ * - `neutral` (double array of finite values, required): the neutral command, one value for each of
+ *   `components`, in that order, and in `target_frame`. Required because no value is neutral for
+ * every goal: zeros keep a robot in place when the goal is relative to its base, but send it to the
+ * origin of a fixed frame.
  *
  * A message whose `header.frame_id` is `target_frame` is written as received, whether or not that
  * is a link of the robot. One in another link is transformed with the kinematic model
@@ -57,7 +57,9 @@ namespace policy_framework_mjlab
  * does a transform before the first joint state.
  *
  * Always ready. The neutral command replaces the message before the first one, after `timeout`,
- * while the CommandGate is closed and when a value is not finite (see CommandTerm).
+ * while the CommandGate is closed and when a written value is not finite (see CommandTerm). The
+ * whole message is transformed before `components` are picked, so there a value that is not written
+ * counts too.
  *
  * @throws std::runtime_error in configure() on an invalid `neutral`, `components` or `timeout`, or
  *         an empty `target_frame`.
@@ -88,34 +90,43 @@ protected:
     const auto names = component_names();
     const auto components =
       policy_framework::get_parameter<std::vector<std::string>>(ctx, "components", names);
-    if (
-      components.size() != N ||
-      !std::is_permutation(components.begin(), components.end(), names.begin()))
+    order_.clear();
+    for (const auto & component : components)
+    {
+      const auto i =
+        static_cast<size_t>(std::find(names.begin(), names.end(), component) - names.begin());
+      if (i == N || std::find(order_.begin(), order_.end(), i) != order_.end())
+      {
+        order_.clear();  // refused below
+        break;
+      }
+      order_.push_back(i);
+    }
+    if (order_.empty())
     {
       throw std::runtime_error(
-        fmt::format("{}.components must be each of [{}] once", ctx.name, fmt::join(names, ", ")));
-    }
-    for (size_t i = 0; i < N; ++i)
-    {
-      order_[i] =
-        static_cast<size_t>(std::find(names.begin(), names.end(), components[i]) - names.begin());
+        fmt::format(
+          "{}.components must be some of [{}], each at most once", ctx.name,
+          fmt::join(names, ", ")));
     }
     const auto neutral =
       policy_framework::get_parameter<std::vector<double>>(ctx, "neutral", std::vector<double>{});
     Values v{};
-    if (neutral.size() == N)
+    neutral_.assign(order_.size(), 0.0F);
+    if (neutral.size() == order_.size())
     {
-      for (size_t i = 0; i < N; ++i)
+      for (size_t i = 0; i < order_.size(); ++i)
       {
         v[order_[i]] = neutral[i];
       }
       write(v, neutral_.data());
     }
     if (
-      neutral.size() != N ||
+      neutral.size() != order_.size() ||
       !std::all_of(neutral_.begin(), neutral_.end(), [](float f) { return std::isfinite(f); }))
     {
-      throw std::runtime_error(fmt::format("{}.neutral must be {} finite values", ctx.name, N));
+      throw std::runtime_error(
+        fmt::format("{}.neutral must be {} finite values", ctx.name, order_.size()));
     }
     target_name_ = policy_framework::get_parameter<std::string>(ctx, "target_frame", "");
     if (target_name_.empty())
@@ -131,7 +142,7 @@ protected:
         logger_, "Only commands in '%s' are used: %s", target_name_.c_str(),
         kinematics_ ? "it is not a link of the robot" : "kinematics.enabled is false");
     }
-    return N;
+    return order_.size();
   }
 
   /// @return Whether @p msg is in the target frame or can be transformed to it.
@@ -180,16 +191,16 @@ private:
     p = (pose * p).eval();
   }
 
-  /// Write @p v as the model gets it, in the order of `components`; a value that is not finite is
-  /// refused by the callers.
+  /// Write the `components` of @p v as the model gets them, in their order; a value that is not
+  /// finite is refused by the callers.
   void write(const Values & v, float * out) const
   {
     std::transform(
       order_.begin(), order_.end(), out, [&v](size_t i) { return static_cast<float>(v[i]); });
   }
 
-  std::array<size_t, N> order_{};  ///< Index in component_names() of each value written.
-  std::array<float, N> neutral_{};
+  std::vector<size_t> order_;  ///< Index in component_names() of each value written.
+  std::vector<float> neutral_;
   rclcpp::Logger logger_ = rclcpp::get_logger("stamped_command_term");
   std::shared_ptr<policy_framework::Kinematics> kinematics_;
   std::string target_name_;
