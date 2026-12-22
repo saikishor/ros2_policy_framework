@@ -172,6 +172,9 @@ These terms are user commands read from a stamped message, e.g. a goal:
    * - ``PositionCommandTerm``
      - ``geometry_msgs/PointStamped`` (``position``)
      - x, y, z
+   * - ``QuaternionCommandTerm``
+     - ``geometry_msgs/QuaternionStamped`` (``orientation``)
+     - w, x, y, z
 
 .. code-block:: yaml
 
@@ -236,7 +239,7 @@ instead, the link the command moves:
          target_frame: base_link
          controlled_frame: hand_link
 
-The neutral command is then the position of that link in ``target_frame``, taken when the policy
+The neutral command is then where that link is in ``target_frame``, taken when the policy
 starts and each time the command is lost, for any of the reasons above. It is held until the next
 command: the hand stops where it is, rather than moving to a default position. It needs the model
 (``kinematics.enabled: true``) with both links, and the policy waits for the first joint state.
@@ -246,6 +249,13 @@ The joints between the two links must be in the model: one that is left out coun
 
 The next command is written as received, however far it is from the held position: limit the speed
 of the commands in the node that sends them.
+
+Quaternions, ``neutral`` included, are normalized. By default they are written w first, the order
+of mjlab, not the one of the ROS message: set ``components: [x, y, z, w]`` for the latter. The four
+values must be listed, since a part of a quaternion is no rotation. Their sign is kept (q and -q
+are the same rotation); a transform turns them by the shortest rotation between the two frames. One
+with a zero norm gives the neutral command, like a non-finite value. The orientation held for
+``controlled_frame`` has the sign closest to the last command.
 
 Extra inputs
 ------------
