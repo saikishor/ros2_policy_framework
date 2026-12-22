@@ -12,21 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "policy_framework_mjlab/position_term.hpp"
+#include "policy_framework_mjlab/position_command_term.hpp"
 
 #include "pluginlib/class_list_macros.hpp"
 
 namespace policy_framework_mjlab
 {
 
-bool PositionTerm::convert(const geometry_msgs::msg::PointStamped & msg, Values & values) const
+PositionCommandTerm::Values PositionCommandTerm::values(
+  const geometry_msgs::msg::PointStamped & msg) const
 {
-  values = {
-    {static_cast<float>(msg.point.x), static_cast<float>(msg.point.y),
-     static_cast<float>(msg.point.z)}};
-  return true;
+  return {{msg.point.x, msg.point.y, msg.point.z}};
 }
 
 }  // namespace policy_framework_mjlab
 
-PLUGINLIB_EXPORT_CLASS(policy_framework_mjlab::PositionTerm, policy_framework::ObservationTerm)
+PLUGINLIB_EXPORT_CLASS(
+  policy_framework_mjlab::PositionCommandTerm, policy_framework::ObservationTerm)

@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef STAMPED_TERM_FIXTURE_HPP_
-#define STAMPED_TERM_FIXTURE_HPP_
+#ifndef STAMPED_COMMAND_TERM_FIXTURE_HPP_
+#define STAMPED_COMMAND_TERM_FIXTURE_HPP_
 
 #include <chrono>
 #include <memory>
@@ -31,14 +31,17 @@ namespace policy_framework_mjlab_test
 
 /// A term loaded by its plugin name, as a preprocessor does, with a publisher on its topic.
 template <typename MsgT>
-class StampedTermFixture
+class StampedCommandTermFixture
 {
 public:
   /// @param name Of the node and the topic, unique per test.
-  StampedTermFixture(const std::string & plugin, const std::string & name)
+  /// @param neutral The `neutral` parameter of the term.
+  StampedCommandTermFixture(
+    const std::string & plugin, const std::string & name, const std::vector<double> & neutral)
   : node_(
       std::make_shared<rclcpp_lifecycle::LifecycleNode>(
-        name, rclcpp::NodeOptions().parameter_overrides({{"p.terms.goal.topic", "/" + name}}))),
+        name, rclcpp::NodeOptions().parameter_overrides(
+                {{"p.terms.goal.topic", "/" + name}, {"p.terms.goal.neutral", neutral}}))),
     term_(loader_.createSharedInstance(plugin)),
     dim_(term_->configure({node_, "p.terms.goal"}, policy_framework::ModelInfo{}, state_)),
     pub_node_(std::make_shared<rclcpp::Node>(name + "_pub")),
@@ -49,6 +52,8 @@ public:
 
   size_t dim() const { return dim_; }
   bool ready() { return term_->ready(state_); }
+  bool user_command() const { return term_->user_command(); }
+  double now() { return node_->now().seconds(); }
   double receive_time() { return term_->receive_time(); }
 
   /// Publish @p msg once and wait until the term received it, valid or not.
@@ -108,4 +113,4 @@ private:
 
 }  // namespace policy_framework_mjlab_test
 
-#endif  // STAMPED_TERM_FIXTURE_HPP_
+#endif  // STAMPED_COMMAND_TERM_FIXTURE_HPP_

@@ -15,19 +15,20 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 #include "geometry_msgs/msg/point_stamped.hpp"
-#include "stamped_term_fixture.hpp"
+#include "stamped_command_term_fixture.hpp"
 
 using geometry_msgs::msg::PointStamped;
 using Values = std::vector<float>;
-using Fixture = policy_framework_mjlab_test::StampedTermFixture<PointStamped>;
+using Fixture = policy_framework_mjlab_test::StampedCommandTermFixture<PointStamped>;
 
 namespace
 {
 
-constexpr char kPlugin[] = "policy_framework_mjlab/PositionTerm";
+constexpr char kPlugin[] = "policy_framework_mjlab/PositionCommandTerm";
 
 PointStamped message(double x, double y, double z, int sec = 0)
 {
@@ -41,40 +42,41 @@ PointStamped message(double x, double y, double z, int sec = 0)
 
 }  // namespace
 
-TEST(PositionTerm, WritesThePositionWithItsHeaderStamp)
+TEST(PositionCommandTerm, IsTheNeutralPositionUntilACommandArrives)
 {
-  Fixture f(kPlugin, "test_position_values");
+  Fixture f(kPlugin, "test_position_values", {0.1, 0.2, 0.3});
   EXPECT_EQ(f.dim(), 3U);
-  EXPECT_FALSE(f.ready());  // no message yet
+  EXPECT_TRUE(f.user_command());
+  EXPECT_TRUE(f.ready());  // a policy does not wait for a command
+  const double before = f.now();
+  EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));
+  EXPECT_GE(f.stamp, before);
 
   f.send(message(1.0, -2.0, 3.0, 42));
-  ASSERT_TRUE(f.ready());
   EXPECT_EQ(f.values(), (Values{1.0F, -2.0F, 3.0F}));
   EXPECT_DOUBLE_EQ(f.stamp, 42.0);
 }
 
-TEST(PositionTerm, AMessageWithoutStampIsStampedWithItsReceiveTime)
+TEST(PositionCommandTerm, IsNeutralOnANonFiniteCommand)
 {
-  Fixture f(kPlugin, "test_position_unstamped");
+  Fixture f(kPlugin, "test_position_invalid", {0.1, 0.2, 0.3});
   f.send(message(1.0, 2.0, 3.0));
-  ASSERT_TRUE(f.ready());
-  f.values();
-  EXPECT_DOUBLE_EQ(f.stamp, f.receive_time());
+  EXPECT_EQ(f.values(), (Values{1.0F, 2.0F, 3.0F}));
+  // The second one is finite as a double, infinite as the float the model gets.
+  for (const double y : {std::numeric_limits<double>::quiet_NaN(), 1e300})
+  {
+    f.send(message(0.0, y, 0.0));
+    EXPECT_EQ(f.values(), (Values{0.1F, 0.2F, 0.3F}));
+  }
 }
 
-TEST(PositionTerm, IgnoresNonFiniteMessagesAndKeepsTheLastValidOne)
+TEST(PositionCommandTerm, RefusesAMissingOrInvalidNeutral)
 {
-  Fixture f(kPlugin, "test_position_invalid");
-  f.send(message(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0, 1));
-  EXPECT_FALSE(f.ready());
-
-  f.send(message(1.0, 2.0, 3.0, 2));
-  ASSERT_TRUE(f.ready());
-  // Finite as a double, infinite as the float the model gets.
-  f.send(message(0.0, 1e300, 0.0, 3));
-  EXPECT_TRUE(f.ready());
-  EXPECT_EQ(f.values(), (Values{1.0F, 2.0F, 3.0F}));
-  EXPECT_DOUBLE_EQ(f.stamp, 2.0);  // of the message the value came from
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  for (const auto & neutral : {std::vector<double>{}, {0.0, 0.0}, {0.0, nan, 0.0}})
+  {
+    EXPECT_THROW(Fixture(kPlugin, "test_position_neutral", neutral), std::runtime_error);
+  }
 }
 
 int main(int argc, char ** argv)
