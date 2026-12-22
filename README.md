@@ -613,18 +613,18 @@ and image decoding does not belong in the control loop. Planned: a per-term mode
 
 ### ONNX metadata
 
-`onnx_metadata.py` shows the metadata of an ONNX model, adds a field or replaces its value. It
+`onnx_metadata` shows the metadata of an ONNX model, adds a field or replaces its value. It
 needs the `onnx` Python module (`sudo apt install python3-onnx` or `pip install onnx`; it has no
 rosdep key, so `rosdep install` does not install it).
 
 ```bash
 # every field, or the raw value of one (more: only these)
-ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx
-ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx joint_names
+ros2 run policy_framework_mjlab onnx_metadata show policy.onnx
+ros2 run policy_framework_mjlab onnx_metadata show policy.onnx joint_names
 
 # add or replace fields in the file itself, or in a copy with -o
-ros2 run policy_framework_mjlab onnx_metadata.py set policy.onnx goal_root_body=pelvis_link
-ros2 run policy_framework_mjlab onnx_metadata.py set policy.onnx "action_scale=0.5,0.5" -o new.onnx
+ros2 run policy_framework_mjlab onnx_metadata set policy.onnx goal_root_body=pelvis_link
+ros2 run policy_framework_mjlab onnx_metadata set policy.onnx "action_scale=0.5,0.5" -o new.onnx
 ```
 
 The model can be a directory, resolved like `model_path`. `set` prints the old and new values and
