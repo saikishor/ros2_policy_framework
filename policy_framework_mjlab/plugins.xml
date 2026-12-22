@@ -15,4 +15,8 @@
     type="policy_framework_mjlab::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
     <description>One-value observation term set by a parameter or a std_msgs/Float64 topic; not ready until set.</description>
   </class>
+  <class name="policy_framework_mjlab/PositionTerm"
+    type="policy_framework_mjlab::PositionTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Position (x, y, z) of a geometry_msgs/PointStamped topic; not ready until a valid message.</description>
+  </class>
 </library>
