@@ -8,7 +8,8 @@
 "terms.<term>.topic (string)": |
   TopicTerm: topic it subscribes to. ScalarTerm (not a TopicTerm, so no max_age): a
   std_msgs/Float64 topic that also sets its value, non-finite values ignored; empty: none.
-  Default:  set by the term (TwistCommandTerm: cmd_vel; ScalarTerm: empty)
+  PositionTerm: geometry_msgs/PointStamped.
+  Default:  set by the term (TwistCommandTerm: cmd_vel; ScalarTerm: empty; PositionTerm: position)
 "terms.<term>.max_age (double)": |
   TopicTerm: fault when its latest message arrived longer ago than this, in s, on the receive
   time, checked after each step of its policy. Refused by a CommandTerm (it has its timeout).

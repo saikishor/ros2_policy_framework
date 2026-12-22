@@ -160,6 +160,37 @@ term (kg carried by the robot), here starting with no payload:
    ros2 param set <node> loco_payload.terms.payload_mass.value 2.0
    ros2 topic pub --once /payload_mass std_msgs/msg/Float64 "{data: 2.0}"
 
+These terms write the content of a stamped message, e.g. a goal:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
+
+   * - Term (``policy_framework_mjlab/``)
+     - Message (default topic)
+     - Values
+   * - ``PositionTerm``
+     - ``geometry_msgs/PointStamped`` (``position``)
+     - x, y, z
+
+.. code-block:: yaml
+
+   reach:
+     terms:
+       goal_position:
+         type: policy_framework_mjlab/PositionTerm
+         topic: /goal_position
+
+They are ``TopicTerm`` plugins, with its shared subscription and ``max_age``. The policy does not
+step until a valid message arrives. A later message with a non-finite value is ignored and the
+last valid one is kept, with no timeout; ``max_age`` counts from the last message received,
+valid or not. The values are written as received: ``header.frame_id`` is not checked or
+transformed, so publish in the frame the policy was trained with.
+
+The value has the header stamp of its message (its receive time when not set) and counts for the
+age of the observation: with ``safety.max_input_age`` or ``max_age`` set (:doc:`safety`),
+publish it continuously, since a goal sent once ends up too old.
+
 Extra inputs
 ------------
 
