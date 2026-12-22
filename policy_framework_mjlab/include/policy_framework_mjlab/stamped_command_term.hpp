@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -43,7 +44,8 @@ namespace policy_framework_mjlab
  *   once is dropped after it.
  * - `target_frame` (string, required): the frame the policy expects the command in.
  * - `components` (string array, default component_names()): the values the term writes, in this
- *   order, each at most once.
+ *   order, each at most once. Those of a quaternion are written together or not at all: a part of
+ *   it is no rotation.
  * - `neutral` (double array of finite values): the neutral command, one value for each of
  *   `components`, in that order, and in `target_frame`.
  * - `controlled_frame` (string): the link the command moves, e.g. a hand. The neutral command is
@@ -68,12 +70,19 @@ namespace policy_framework_mjlab
  * finite (see CommandTerm). The whole message is transformed before `components` are picked, so
  * there a value that is not written counts too.
  *
+ * @p N is 3 (a position), 4 (a quaternion) or 7 (a position then a quaternion). Quaternions are
+ * w, x, y, z by default (the order of mjlab), written normalized, and one with a zero or non-finite
+ * norm counts as not finite. Their sign is kept, a transform turning them by the shortest rotation
+ * between the frames (at most half a turn).
+ *
  * @throws std::runtime_error in configure() on an invalid `neutral`, `components`, `timeout` or
  *         `controlled_frame`, or an empty `target_frame`.
  */
 template <typename MsgT, size_t N>
 class StampedCommandTerm : public policy_framework::CommandTerm<MsgT>
 {
+  static_assert(N == 3 || N == 4 || N == 7, "a position, a quaternion or both");
+
 public:
   /// @param default_topic Topic when the `topic` parameter is not set.
   explicit StampedCommandTerm(const std::string & default_topic)
@@ -92,7 +101,21 @@ protected:
   using Values = std::array<double, N>;
 
   /// @return The names of the values, in the default order.
-  static std::vector<std::string> component_names() { return {"x", "y", "z"}; }
+  static std::vector<std::string> component_names()
+  {
+    if constexpr (N == 3)
+    {
+      return {"x", "y", "z"};
+    }
+    else if constexpr (N == 4)
+    {
+      return {"w", "x", "y", "z"};
+    }
+    else
+    {
+      return {"x", "y", "z", "qw", "qx", "qy", "qz"};
+    }
+  }
 
   /// @return The values of @p msg, in the order of component_names(). Called from the control
   ///         cycle.
@@ -123,6 +146,16 @@ protected:
           "{}.components must be some of [{}], each at most once", ctx.name,
           fmt::join(names, ", ")));
     }
+    if constexpr (N > 3)
+    {
+      const auto written =
+        std::count_if(order_.begin(), order_.end(), [](size_t i) { return i >= N - 4; });
+      if (written != 0 && written != 4)
+      {
+        throw std::runtime_error(
+          ctx.name + ".components must have the four values of the quaternion or none");
+      }
+    }
     const auto controlled =
       policy_framework::get_parameter<std::string>(ctx, "controlled_frame", "");
     const auto neutral =
@@ -144,7 +177,9 @@ protected:
     if (controlled.empty() && (neutral.size() != order_.size() || !finite(neutral_.data())))
     {
       throw std::runtime_error(
-        fmt::format("{}.neutral must be {} finite values", ctx.name, order_.size()));
+        fmt::format(
+          "{}.neutral must be {} finite values{}", ctx.name, order_.size(),
+          order_.size() > 3 ? ", with a nonzero quaternion" : ""));
     }
     target_name_ = policy_framework::get_parameter<std::string>(ctx, "target_frame", "");
     if (target_name_.empty())
@@ -215,7 +250,11 @@ protected:
   {
     if (controlled_ && !held_)
     {
-      Values v{};  // the origin of the controlled frame
+      Values v{};  // the origin of the controlled frame, not turned
+      if constexpr (N > 3)
+      {
+        v[N - 4] = 1.0;
+      }
       transform(kinematics_->transform(*controlled_, *target_), v);
       write(v, neutral_.data());
       held_ = true;
@@ -233,14 +272,43 @@ private:
   /// Move @p v from the frame at @p pose in the target frame to the target frame.
   static void transform(const Eigen::Isometry3d & pose, Values & v)
   {
-    Eigen::Map<Eigen::Vector3d> p(v.data());
-    p = (pose * p).eval();
+    if constexpr (N != 4)
+    {
+      Eigen::Map<Eigen::Vector3d> p(v.data());
+      p = (pose * p).eval();
+    }
+    if constexpr (N > 3)
+    {
+      Eigen::Quaterniond r(pose.linear());
+      if (r.w() < 0.0)
+      {
+        // The conversion returns either sign: the policy would see a jump as the joints move.
+        r.coeffs() = -r.coeffs();
+      }
+      double * q = v.data() + N - 4;
+      r = r * Eigen::Quaterniond(q[0], q[1], q[2], q[3]);
+      q[0] = r.w();
+      q[1] = r.x();
+      q[2] = r.y();
+      q[3] = r.z();
+    }
   }
 
   /// Write the `components` of @p v as the model gets them, in their order; a value that is not
   /// finite is refused by the callers.
-  void write(const Values & v, float * out) const
+  void write(Values v, float * out) const
   {
+    if constexpr (N > 3)
+    {
+      double * q = v.data() + N - 4;
+      double norm = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+      if (!std::isfinite(norm) || norm < 1e-6)
+      {
+        // Dividing by an overflowed norm would write zeros, which pass for a value.
+        norm = std::numeric_limits<double>::quiet_NaN();
+      }
+      std::transform(q, q + 4, q, [norm](double x) { return x / norm; });
+    }
     std::transform(
       order_.begin(), order_.end(), out, [&v](size_t i) { return static_cast<float>(v[i]); });
   }
