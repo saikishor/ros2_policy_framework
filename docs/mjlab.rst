@@ -168,7 +168,7 @@ These terms are user commands read from a stamped message, e.g. a goal:
 
    * - Term (``policy_framework_mjlab/``)
      - Message (default topic)
-     - Values
+     - Values (default ``components``)
    * - ``PositionCommandTerm``
      - ``geometry_msgs/PointStamped`` (``position``)
      - x, y, z
@@ -201,9 +201,12 @@ The transform uses the current joint state on every cycle, not the one at the he
 stays fixed to the frame of its message. A goal in the frame of a camera on the head moves when the
 head does, until the next message; publish it in the base frame if it must not.
 
-``neutral`` is required, in the order of the table and in ``target_frame``, since no value is neutral for every goal:
-zeros keep the robot in place when the goal is relative to its base, but send it to the origin
-of a fixed frame. Choose one that is safe to reach at any time.
+``components`` changes the order of the values to the one the policy was trained with, by default
+that of the table. Each one must be listed once, e.g. ``components: [z, x, y]``.
+
+``neutral`` is required, in ``target_frame`` and in the order of ``components``, since no value is
+neutral for every goal: zeros keep the robot in place when the goal is relative to its base, but
+send it to the origin of a fixed frame. Choose one that is safe to reach at any time.
 
 Extra inputs
 ------------
