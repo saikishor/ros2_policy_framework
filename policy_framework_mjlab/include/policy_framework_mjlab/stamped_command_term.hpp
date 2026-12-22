@@ -46,8 +46,8 @@ namespace policy_framework_mjlab
  *   order, each at most once.
  * - `neutral` (double array of finite values, required): the neutral command, one value for each of
  *   `components`, in that order, and in `target_frame`. Required because no value is neutral for
- * every goal: zeros keep a robot in place when the goal is relative to its base, but send it to the
- * origin of a fixed frame.
+ *   every goal: zeros keep a robot in place when the goal is relative to its base, but send it to
+ *   the origin of a fixed frame.
  *
  * A message whose `header.frame_id` is `target_frame` is written as received, whether or not that
  * is a link of the robot. One in another link is transformed with the kinematic model
