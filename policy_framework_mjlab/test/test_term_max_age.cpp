@@ -24,7 +24,7 @@
 #include <thread>
 #include <vector>
 
-#include "geometry_msgs/msg/vector3_stamped.hpp"
+#include "geometry_msgs/msg/point_stamped.hpp"
 #include "policy_framework/hosts/policy_runner.hpp"
 #include "rclcpp/rclcpp.hpp"
 
@@ -39,7 +39,7 @@ namespace
 class TermMaxAgeTest : public ::testing::Test
 {
 protected:
-  // Policies (default: walk) whose only observation is the test VectorTerm on @p topic.
+  // Policies (default: walk) whose only observation is a PositionTerm on @p topic.
   void configure(
     const std::string & topic, std::vector<rclcpp::Parameter> extra = {},
     const StringArray & policies = {"walk"})
@@ -51,7 +51,7 @@ protected:
         params.end(), {
                         {p + ".preprocessor", "policy_framework_mjlab/MjlabPreprocessor"},
                         {p + ".model_path", std::string(TEST_MODEL)},
-                        {p + ".terms.sensor.type", "policy_framework_mjlab_test/VectorTerm"},
+                        {p + ".terms.sensor.type", "policy_framework_mjlab/PositionTerm"},
                         {p + ".terms.sensor.topic", topic},
                         {p + ".postprocessor", "policy_framework/SplitPostprocessor"},
                         {p + ".output_entries", StringArray{"a/position"}},
@@ -65,7 +65,7 @@ protected:
     exec.add_node(node->get_node_base_interface());
     exec.add_node(helper);
     runner.configure(node, false);
-    pub = helper->create_publisher<geometry_msgs::msg::Vector3Stamped>(topic, 10);
+    pub = helper->create_publisher<geometry_msgs::msg::PointStamped>(topic, 10);
   }
 
   // Publish one message stamped now; it arrived between `sent` and the returned time (node
@@ -77,9 +77,9 @@ protected:
       spin_for(10);
     }
     sent = node->now().seconds();
-    geometry_msgs::msg::Vector3Stamped msg;
+    geometry_msgs::msg::PointStamped msg;
     msg.header.stamp = helper->now();
-    msg.vector.x = 0.7;
+    msg.point.x = 0.7;
     pub->publish(msg);
     spin_for(100);
     return node->now().seconds();
@@ -98,7 +98,7 @@ protected:
   rclcpp_lifecycle::LifecycleNode::SharedPtr node;
   rclcpp::Node::SharedPtr helper;
   rclcpp::executors::SingleThreadedExecutor exec;
-  rclcpp::Publisher<geometry_msgs::msg::Vector3Stamped>::SharedPtr pub;
+  rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr pub;
   PolicyRunner runner;
   double sent = 0.0;
 };
