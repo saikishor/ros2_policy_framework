@@ -242,10 +242,19 @@ const std::vector<std::string> & Kinematics::joint_names() const { return model_
 
 size_t Kinematics::frame(const std::string & link) const
 {
+  if (const auto index = find_frame(link))
+  {
+    return *index;
+  }
+  throw std::runtime_error(fmt::format("Kinematics: unknown link '{}'", link));
+}
+
+std::optional<size_t> Kinematics::find_frame(const std::string & link) const
+{
   // Links only (BODY frames), so that a joint of the same name cannot match.
   if (!model_->model.existFrame(link, pinocchio::BODY))
   {
-    throw std::runtime_error(fmt::format("Kinematics: unknown link '{}'", link));
+    return std::nullopt;
   }
   return model_->model.getFrameId(link, pinocchio::BODY);
 }

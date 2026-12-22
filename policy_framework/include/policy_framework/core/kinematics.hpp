@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -83,6 +84,13 @@ public:
    * @throws std::runtime_error when the URDF has no such link.
    */
   size_t frame(const std::string & link) const;
+
+  /**
+   * @return Index of the link @p link as frame(), empty when the URDF has no such link. For a
+   *         link named by a message: it neither throws nor allocates, but searches every frame,
+   *         so call it when the name changes, not on every cycle.
+   */
+  std::optional<size_t> find_frame(const std::string & link) const;
 
   /**
    * @brief Set the joint state and compute the forward kinematics (positions and velocities of
