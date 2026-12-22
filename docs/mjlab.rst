@@ -240,7 +240,8 @@ The neutral command is then the position of that link in ``target_frame``, taken
 starts and each time the command is lost, for any of the reasons above. It is held until the next
 command: the hand stops where it is, rather than moving to a default position. It needs the model
 (``kinematics.enabled: true``) with both links, and the policy waits for the first joint state.
-Setting both ``neutral`` and ``controlled_frame``, or neither, fails configuration.
+The joints between the two links must be in the model: one that is left out counts as zero
+(:doc:`kinematics`), and the held position would be wrong. Setting both ``neutral`` and ``controlled_frame``, or neither, fails configuration.
 
 The next command is written as received, however far it is from the held position: limit the speed
 of the commands in the node that sends them.
