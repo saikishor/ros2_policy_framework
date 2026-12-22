@@ -51,7 +51,7 @@ Which plugin to write
      - ``MjlabPreprocessor``, ``ConcatPreprocessor``
    * - ``ObservationTerm``
      - state entries (or a topic) into one block of the observation
-     - ``TwistCommandTerm``, ``ScalarTerm``
+     - ``TwistCommandTerm``, ``ScalarTerm``, ``PositionTerm``
    * - ``ExtraInput`` (``policy_framework_mjlab``)
      - state entries (or parameters) into a model input other than the observation, with no
        history (:doc:`mjlab`)
