@@ -45,7 +45,8 @@ metadata parsing helpers (`src/metadata.hpp`) are internal.
 Test models and URDF are in `policy_framework/test/fixtures/`.
 
 `policy_framework_mjlab` is small and stays flat. It has its test-only term plugins in
-`test/plugins/` and one configuration folder per robot (`config/kangaroo/`).
+`test/plugins/`, one configuration folder per robot (`config/kangaroo/`) and its command line
+tool in `scripts/`.
 
 ## Architecture
 
@@ -609,6 +610,26 @@ single flat float32 `observation_input` (no separate `image [1,3,H,W]` input, no
 term-major history copied every cycle neither matches stacked image layouts nor scales to them,
 and image decoding does not belong in the control loop. Planned: a per-term model input
 (`terms.<term>.input`) with its own layout and history, and a `uint8` tensor type.
+
+### ONNX metadata
+
+`onnx_metadata.py` shows the metadata of an ONNX model, adds a field or replaces its value. It
+needs the `onnx` Python module (`sudo apt install python3-onnx` or `pip install onnx`; it has no
+rosdep key, so `rosdep install` does not install it).
+
+```bash
+# every field, or the raw value of one (more: only these)
+ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx
+ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx joint_names
+
+# add or replace fields in the file itself, or in a copy with -o
+ros2 run policy_framework_mjlab onnx_metadata.py set policy.onnx goal_root_body=pelvis_link
+ros2 run policy_framework_mjlab onnx_metadata.py set policy.onnx "action_scale=0.5,0.5" -o new.onnx
+```
+
+The model can be a directory, resolved like `model_path`. `set` prints the old and new values and
+warns when a comma separated field gets another number of values; it does not check that the
+stages accept them. The network is not changed.
 
 ### Kangaroo example
 

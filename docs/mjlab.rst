@@ -24,6 +24,17 @@ a directory holding it (its first ``.onnx`` file by name is used).
      inf -> post [label="actions"];
    }
 
+To see that metadata, or to add a field or replace its value without exporting the model again,
+use ``onnx_metadata.py`` (it needs the ``onnx`` Python module, e.g. from ``python3-onnx``):
+
+.. code-block:: bash
+
+   ros2 run policy_framework_mjlab onnx_metadata.py show policy.onnx
+   ros2 run policy_framework_mjlab onnx_metadata.py set policy.onnx goal_root_body=pelvis_link -o new.onnx
+
+Without ``-o`` the file itself is modified. A host reads the metadata when it is configured, so
+a change applies from the next configuration.
+
 Building the observation
 ------------------------
 
