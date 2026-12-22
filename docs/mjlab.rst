@@ -187,7 +187,7 @@ These terms are user commands read from a stamped message, e.g. a goal:
 They derive from ``CommandTerm``, like ``TwistCommandTerm``. The policy does not wait for a
 message: ``neutral`` is written before the first one, once the last one was received longer ago
 than ``timeout``, while user commands are ignored (``safety_entry`` or the ``neutral_commands``
-reaction, :doc:`safety`) and when a value is not finite. So a goal sent once is dropped after
+reaction, :doc:`safety`) and when a written value is not finite. So a goal sent once is dropped after
 ``timeout``: publish it continuously, or raise ``timeout``.
 
 ``target_frame`` is required: the frame the policy was trained to get the command in. A message
@@ -201,8 +201,23 @@ The transform uses the current joint state on every cycle, not the one at the he
 stays fixed to the frame of its message. A goal in the frame of a camera on the head moves when the
 head does, until the next message; publish it in the base frame if it must not.
 
-``components`` changes the order of the values to the one the policy was trained with, by default
-that of the table. Each one must be listed once, e.g. ``components: [z, x, y]``.
+``components`` picks the values to write, in the order the policy was trained with, by default all
+those of the table. Each can be listed once, and ``neutral`` has one value for each. E.g. a goal on
+the ground plane:
+
+.. code-block:: yaml
+
+   reach:
+     terms:
+       goal_position:
+         type: policy_framework_mjlab/PositionCommandTerm
+         topic: /goal_position
+         target_frame: base_link
+         components: [x, y]
+         neutral: [0.0, 0.0]
+
+The whole message is transformed first: x and y are those in ``target_frame``, also when the frame
+of the message is tilted.
 
 ``neutral`` is required, in ``target_frame`` and in the order of ``components``, since no value is
 neutral for every goal: zeros keep the robot in place when the goal is relative to its base, but
