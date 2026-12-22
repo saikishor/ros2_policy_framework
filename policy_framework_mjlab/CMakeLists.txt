@@ -39,6 +39,8 @@ pluginlib_export_plugin_description_file(policy_framework plugins.xml)
 # ExtraInput is a base class of this package.
 pluginlib_export_plugin_description_file(policy_framework_mjlab extra_input_plugins.xml)
 
+install(PROGRAMS scripts/onnx_metadata.py DESTINATION lib/${PROJECT_NAME})
+
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   find_package(ament_cmake_pytest REQUIRED)
@@ -83,6 +85,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_shipped_models ${PROJECT_NAME})
   target_include_directories(test_shipped_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   ament_add_pytest_test(test_kangaroo_launch test/test_kangaroo_launch.py)
+  # Skipped when the onnx Python module is not installed.
+  ament_add_pytest_test(test_onnx_metadata test/test_onnx_metadata.py)
 endif()
 
 ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config launch)
