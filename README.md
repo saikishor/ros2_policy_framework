@@ -463,7 +463,7 @@ being driven blind.
 | `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (non-excluded joints given no commands and no gains, with or without an action, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
 | `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time), `components` (Twist components in order, default `[linear.x, linear.y, angular.z]`), `range.<component>` (`[min, max]` the component is clamped to; default none; one for a component not in `components` is refused) → the components, stamped with its receive time; zero (stamped now) when absent, stale, gated or a written component is not finite; a user command |
 | `policy_framework_mjlab/ScalarTerm` | ObservationTerm | `value` (NaN: unset; `ros2 param set` applies it on the next cycle), `topic` (empty: none; `std_msgs/Float64`) → one value, the latest of the parameter and the topic, stamped now; not ready (the policy does not step, the term is reported missing) until a finite value is set, after which a non-finite value is refused (parameter) or ignored (message); no timeout. E.g. a `payload_mass` term (`terms.payload_mass.type: policy_framework_mjlab/ScalarTerm`) |
-| `policy_framework_mjlab/PositionCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`position`; `geometry_msgs/PointStamped`), `timeout` (1.0 s, above zero; on the receive time), `neutral` (required: x, y, z) → x, y, z, stamped with the header stamp (the receive time when not set); `neutral` (stamped now) when absent, stale, gated or not finite; as received: `header.frame_id` is not transformed; a user command. E.g. a `goal_position` term |
+| `policy_framework_mjlab/PositionCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`position`; `geometry_msgs/PointStamped`), `timeout` (1.0 s, above zero; on the receive time), `target_frame` (required: the frame the policy expects), `neutral` (required: x, y, z in `target_frame`) → x, y, z in `target_frame`, stamped with the header stamp (the receive time when not set); `neutral` (stamped now) when absent, stale, gated or not finite; a message in another link of the robot is transformed on every cycle with the [kinematics](#kinematics) (`kinematics.enabled`), one in any other frame gives `neutral`; a user command. E.g. a `goal_position` term |
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
 
@@ -783,6 +783,7 @@ own, and from other code through `PolicyController::kinematics()`):
 | `Kinematics(urdf, joints = {}, excluded_joints = {}, use_mimic = false)` | Build the model |
 | `joint_names()` | Order of the `q`/`v` vectors |
 | `frame("pelvis")` | Link index; call while configuring (throws on unknown links) |
+| `find_frame("pelvis")` | The same, empty on unknown links: for a link named by a message, when it changes |
 | `update(q, v, stamp)` | Set the joint state, compute the forward kinematics of every frame |
 | `transform(f)`, `transform(f, ref)` | Pose in the root link / in another link |
 | `velocity(f, LOCAL\|ROOT_ALIGNED)` | Spatial velocity (linear, angular) |

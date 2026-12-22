@@ -23,8 +23,14 @@
   CommandTerm: time without a usable command after which the term writes its neutral command, in s.
   Default:  set by the term (TwistCommandTerm, PositionCommandTerm: 1.0)
   Constraints: greater than 0.0
+"terms.<term>.target_frame (string)": |
+  PositionCommandTerm: frame the term writes the command in. A message in another link of the
+  robot is transformed with the kinematics (kinematics.enabled); one in any other frame gives the
+  neutral command.
+  Default:  none, required
 "terms.<term>.neutral (double_array)": |
-  PositionCommandTerm: command written without a usable message, as x, y, z.
+  PositionCommandTerm: command written without a usable message, as x, y, z in
+  target_frame.
   Default:  none, required
   Constraints: finite values
 "terms.<term>.components (string_array)": |

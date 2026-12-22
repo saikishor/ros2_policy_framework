@@ -181,6 +181,7 @@ These terms are user commands read from a stamped message, e.g. a goal:
          type: policy_framework_mjlab/PositionCommandTerm
          topic: /goal_position
          timeout: 1.0
+         target_frame: base_link
          neutral: [0.0, 0.0, 0.0]
 
 They derive from ``CommandTerm``, like ``TwistCommandTerm``. The policy does not wait for a
@@ -189,12 +190,20 @@ than ``timeout``, while user commands are ignored (``safety_entry`` or the ``neu
 reaction, :doc:`safety`) and when a value is not finite. So a goal sent once is dropped after
 ``timeout``: publish it continuously, or raise ``timeout``.
 
-``neutral`` is required, in the order of the table, since no value is neutral for every goal:
+``target_frame`` is required: the frame the policy was trained to get the command in. A message
+whose ``header.frame_id`` is ``target_frame`` is written as received, also when that is not a link
+of the robot (e.g. ``odom``). One in another link of the robot is transformed with the shared model
+(:doc:`kinematics`, ``kinematics.enabled: true``), if ``target_frame`` is a link too. Any other
+frame, an empty one included, gives ``neutral`` and is logged once; so does a transform before the
+first joint state. There is no TF lookup.
+
+The transform uses the current joint state on every cycle, not the one at the header stamp: a goal
+stays fixed to the frame of its message. A goal in the frame of a camera on the head moves when the
+head does, until the next message; publish it in the base frame if it must not.
+
+``neutral`` is required, in the order of the table and in ``target_frame``, since no value is neutral for every goal:
 zeros keep the robot in place when the goal is relative to its base, but send it to the origin
 of a fixed frame. Choose one that is safe to reach at any time.
-
-The values are written as received: ``header.frame_id`` is not checked or transformed, so publish
-in the frame the policy was trained with.
 
 Extra inputs
 ------------
