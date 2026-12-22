@@ -43,16 +43,18 @@ public:
    * @param neutral The `neutral` parameter of the term.
    * @param target_frame The `target_frame` parameter of the term.
    * @param with_kinematics false: as with `kinematics.enabled` false.
+   * @param components The `components` parameter of the term; empty: not set.
    */
   StampedCommandTermFixture(
     const std::string & plugin, const std::string & name, const std::vector<double> & neutral,
-    const std::string & target_frame = "base_link", bool with_kinematics = true)
+    const std::string & target_frame = "base_link", bool with_kinematics = true,
+    const std::vector<std::string> & components = {})
   : node_(
       std::make_shared<rclcpp_lifecycle::LifecycleNode>(
-        name, rclcpp::NodeOptions().parameter_overrides(
-                {{"p.terms.goal.topic", "/" + name},
-                 {"p.terms.goal.neutral", neutral},
-                 {"p.terms.goal.target_frame", target_frame}}))),
+        name, options(
+                components, {{"p.terms.goal.topic", "/" + name},
+                             {"p.terms.goal.neutral", neutral},
+                             {"p.terms.goal.target_frame", target_frame}}))),
     kinematics_(with_kinematics ? make_kinematics() : nullptr),
     term_(loader_.createSharedInstance(plugin)),
     dim_(term_->configure(
@@ -104,6 +106,16 @@ public:
   double stamp = -1.0;
 
 private:
+  static rclcpp::NodeOptions options(
+    const std::vector<std::string> & components, std::vector<rclcpp::Parameter> params)
+  {
+    if (!components.empty())
+    {
+      params.emplace_back("p.terms.goal.components", components);
+    }
+    return rclcpp::NodeOptions().parameter_overrides(params);
+  }
+
   static std::shared_ptr<policy_framework::Kinematics> make_kinematics()
   {
     std::ifstream f(TEST_URDF);

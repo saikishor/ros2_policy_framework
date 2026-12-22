@@ -42,8 +42,10 @@ namespace policy_framework_mjlab
  * - `timeout` (double, default 1.0 s, above zero): see policy_framework::CommandTerm. A goal sent
  *   once is dropped after it.
  * - `target_frame` (string, required): the frame the policy expects the command in.
- * - `neutral` (double array of @p N finite values, required): the neutral command, in the order
- *   the term writes and in `target_frame`. Required because no value is neutral for every goal:
+ * - `components` (string array, default component_names()): the order the term writes its values
+ *   in, each of them once.
+ * - `neutral` (double array of @p N finite values, required): the neutral command, in the order of
+ *   `components` and in `target_frame`. Required because no value is neutral for every goal:
  *   zeros keep a robot in place when the goal is relative to its base, but send it to the origin
  *   of a fixed frame.
  *
@@ -57,8 +59,8 @@ namespace policy_framework_mjlab
  * Always ready. The neutral command replaces the message before the first one, after `timeout`,
  * while the CommandGate is closed and when a value is not finite (see CommandTerm).
  *
- * @throws std::runtime_error in configure() on an invalid `neutral` or `timeout`, or an empty
- *         `target_frame`.
+ * @throws std::runtime_error in configure() on an invalid `neutral`, `components` or `timeout`, or
+ *         an empty `target_frame`.
  */
 template <typename MsgT, size_t N>
 class StampedCommandTerm : public policy_framework::CommandTerm<MsgT>
@@ -73,18 +75,40 @@ public:
 protected:
   using Values = std::array<double, N>;
 
-  /// @return The values of @p msg, in the order of the term. Called from the control cycle.
+  /// @return The names of the values, in the default order.
+  static std::vector<std::string> component_names() { return {"x", "y", "z"}; }
+
+  /// @return The values of @p msg, in the order of component_names(). Called from the control
+  ///         cycle.
   virtual Values values(const MsgT & msg) const = 0;
 
   size_t configure_command(
     const policy_framework::PluginContext & ctx, const policy_framework::ModelInfo &) override
   {
+    const auto names = component_names();
+    const auto components =
+      policy_framework::get_parameter<std::vector<std::string>>(ctx, "components", names);
+    if (
+      components.size() != N ||
+      !std::is_permutation(components.begin(), components.end(), names.begin()))
+    {
+      throw std::runtime_error(
+        fmt::format("{}.components must be each of [{}] once", ctx.name, fmt::join(names, ", ")));
+    }
+    for (size_t i = 0; i < N; ++i)
+    {
+      order_[i] =
+        static_cast<size_t>(std::find(names.begin(), names.end(), components[i]) - names.begin());
+    }
     const auto neutral =
       policy_framework::get_parameter<std::vector<double>>(ctx, "neutral", std::vector<double>{});
     Values v{};
     if (neutral.size() == N)
     {
-      std::copy(neutral.begin(), neutral.end(), v.begin());
+      for (size_t i = 0; i < N; ++i)
+      {
+        v[order_[i]] = neutral[i];
+      }
       write(v, neutral_.data());
     }
     if (
@@ -156,12 +180,15 @@ private:
     p = (pose * p).eval();
   }
 
-  /// Write @p v as the model gets it; a value that is not finite is refused by the callers.
-  static void write(const Values & v, float * out)
+  /// Write @p v as the model gets it, in the order of `components`; a value that is not finite is
+  /// refused by the callers.
+  void write(const Values & v, float * out) const
   {
-    std::transform(v.begin(), v.end(), out, [](double x) { return static_cast<float>(x); });
+    std::transform(
+      order_.begin(), order_.end(), out, [&v](size_t i) { return static_cast<float>(v[i]); });
   }
 
+  std::array<size_t, N> order_{};  ///< Index in component_names() of each value written.
   std::array<float, N> neutral_{};
   rclcpp::Logger logger_ = rclcpp::get_logger("stamped_command_term");
   std::shared_ptr<policy_framework::Kinematics> kinematics_;
