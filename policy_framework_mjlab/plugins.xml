@@ -23,4 +23,8 @@
     type="policy_framework_mjlab::QuaternionCommandTerm" base_class_type="policy_framework::ObservationTerm">
     <description>Normalized orientation command (w, x, y, z) read from a geometry_msgs/QuaternionStamped topic; a neutral orientation without a usable one.</description>
   </class>
+  <class name="policy_framework_mjlab/PoseCommandTerm"
+    type="policy_framework_mjlab::PoseCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Pose command (x, y, z, qw, qx, qy, qz) read from a geometry_msgs/PoseStamped topic; a neutral pose without a usable one.</description>
+  </class>
 </library>

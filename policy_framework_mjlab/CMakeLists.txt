@@ -25,6 +25,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/scalar_term.cpp
   src/position_command_term.cpp
   src/quaternion_command_term.cpp
+  src/pose_command_term.cpp
   src/extra_inputs.cpp
 )
 # Not linked by ament_auto (fmt exports only CMake targets); its headers use it too.
@@ -65,6 +66,10 @@ if(BUILD_TESTING)
   ament_add_gtest(test_quaternion_command_term test/test_quaternion_command_term.cpp)
   target_link_libraries(test_quaternion_command_term ${PROJECT_NAME})
   target_compile_definitions(test_quaternion_command_term PRIVATE
+    TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
+  ament_add_gtest(test_pose_command_term test/test_pose_command_term.cpp)
+  target_link_libraries(test_pose_command_term ${PROJECT_NAME})
+  target_compile_definitions(test_pose_command_term PRIVATE
     TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
   ament_add_gtest(test_term_max_age test/test_term_max_age.cpp)
   target_link_libraries(test_term_max_age ${PROJECT_NAME})
