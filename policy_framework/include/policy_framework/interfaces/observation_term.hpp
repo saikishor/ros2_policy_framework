@@ -84,9 +84,9 @@ public:
    * @param last_outputs Model outputs of the previous step of the policy.
    * @param out The configure()d number of floats.
    * @return Stamp of the written value (seconds, node clock): when the data was produced, i.e.
-   *         the message header stamp, else its receive time (see TopicTerm::stamp_of()); the
-   *         current time for a value generated now (e.g. a default). Read it from the same
-   *         message as the value. kFromPreviousOutputs for a value taken from @p last_outputs.
+   *         the message header stamp; the current time for a message without one, and for a
+   *         value generated now (e.g. a default). Read it from the same message as the value.
+   *         kFromPreviousOutputs for a value taken from @p last_outputs.
    */
   virtual double compute(const DataStore & state, const TensorMap & last_outputs, float * out) = 0;
 
@@ -97,18 +97,6 @@ protected:
   double max_age_ = 0.0;
   FaultReaction max_age_on_fault_ = FaultReaction::ERROR;
 };
-
-namespace detail
-{
-template <typename MsgT, typename = void>
-struct has_header : std::false_type
-{
-};
-template <typename MsgT>
-struct has_header<MsgT, std::void_t<decltype(std::declval<MsgT>().header.stamp)>> : std::true_type
-{
-};
-}  // namespace detail
 
 /**
  * @brief Observation term fed directly by a topic (parameter `topic`, default given by the
@@ -181,21 +169,6 @@ protected:
    */
   Received latest() { return shared_ ? topic_->latched() : topic_->get(); }
 
-  /// @return The stamp of @p msg for compute(): its header stamp (seconds) when set, else (or
-  ///         without a header) @p receive_time, so that its age is how long ago it arrived.
-  static double stamp_of(const MsgT & msg, double receive_time)
-  {
-    if constexpr (detail::has_header<MsgT>::value)
-    {
-      const auto & s = msg.header.stamp;
-      if (s.sec != 0 || s.nanosec != 0)
-      {
-        return s.sec + s.nanosec * 1e-9;
-      }
-    }
-    return receive_time;
-  }
-
   /// @return Current time of the node clock (the receive_time clock), seconds.
   double now() const { return topic_->now(); }
 
@@ -204,6 +177,18 @@ private:
   std::shared_ptr<LatestMessage<MsgT>> topic_;
   bool shared_ = false;
 };
+
+namespace detail
+{
+template <typename MsgT, typename = void>
+struct has_header : std::false_type
+{
+};
+template <typename MsgT>
+struct has_header<MsgT, std::void_t<decltype(std::declval<MsgT>().header.stamp)>> : std::true_type
+{
+};
+}  // namespace detail
 
 /**
  * @brief An observation term fed by a user command topic (a velocity command, a motion
@@ -281,7 +266,7 @@ public:
       }
       if (!malformed)
       {
-        return this->stamp_of(*in.msg, in.receive_time);
+        return stamp_of(*in.msg, in.receive_time);
       }
     }
     write_neutral(state, out);
@@ -321,6 +306,19 @@ protected:
   }
 
 private:
+  static double stamp_of(const MsgT & msg, double receive_time)
+  {
+    if constexpr (detail::has_header<MsgT>::value)
+    {
+      const auto & s = msg.header.stamp;
+      if (s.sec != 0 || s.nanosec != 0)
+      {
+        return s.sec + s.nanosec * 1e-9;
+      }
+    }
+    return receive_time;
+  }
+
   double default_timeout_;
   double timeout_ = 0.0;
   CommandGate gate_;
