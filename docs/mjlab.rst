@@ -160,7 +160,7 @@ term (kg carried by the robot), here starting with no payload:
    ros2 param set <node> loco_payload.terms.payload_mass.value 2.0
    ros2 topic pub --once /payload_mass std_msgs/msg/Float64 "{data: 2.0}"
 
-These terms write the content of a stamped message, e.g. a goal:
+These terms are user commands read from a stamped message, e.g. a goal:
 
 .. list-table::
    :header-rows: 1
@@ -169,7 +169,7 @@ These terms write the content of a stamped message, e.g. a goal:
    * - Term (``policy_framework_mjlab/``)
      - Message (default topic)
      - Values
-   * - ``PositionTerm``
+   * - ``PositionCommandTerm``
      - ``geometry_msgs/PointStamped`` (``position``)
      - x, y, z
 
@@ -178,18 +178,23 @@ These terms write the content of a stamped message, e.g. a goal:
    reach:
      terms:
        goal_position:
-         type: policy_framework_mjlab/PositionTerm
+         type: policy_framework_mjlab/PositionCommandTerm
          topic: /goal_position
+         timeout: 1.0
+         neutral: [0.0, 0.0, 0.0]
 
-They are ``TopicTerm`` plugins, with its shared subscription and ``max_age``. The policy does not
-step until a valid message arrives. A later message with a non-finite value is ignored and the
-last valid one is kept, with no timeout; ``max_age`` counts from the last message received,
-valid or not. The values are written as received: ``header.frame_id`` is not checked or
-transformed, so publish in the frame the policy was trained with.
+They derive from ``CommandTerm``, like ``TwistCommandTerm``. The policy does not wait for a
+message: ``neutral`` is written before the first one, once the last one was received longer ago
+than ``timeout``, while user commands are ignored (``safety_entry`` or the ``neutral_commands``
+reaction, :doc:`safety`) and when a value is not finite. So a goal sent once is dropped after
+``timeout``: publish it continuously, or raise ``timeout``.
 
-The value has the header stamp of its message (its receive time when not set) and counts for the
-age of the observation: with ``safety.max_input_age`` or ``max_age`` set (:doc:`safety`),
-publish it continuously, since a goal sent once ends up too old.
+``neutral`` is required, in the order of the table, since no value is neutral for every goal:
+zeros keep the robot in place when the goal is relative to its base, but send it to the origin
+of a fixed frame. Choose one that is safe to reach at any time.
+
+The values are written as received: ``header.frame_id`` is not checked or transformed, so publish
+in the frame the policy was trained with.
 
 Extra inputs
 ------------

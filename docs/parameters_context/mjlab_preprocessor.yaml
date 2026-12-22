@@ -8,8 +8,9 @@
 "terms.<term>.topic (string)": |
   TopicTerm: topic it subscribes to. ScalarTerm (not a TopicTerm, so no max_age): a
   std_msgs/Float64 topic that also sets its value, non-finite values ignored; empty: none.
-  PositionTerm: geometry_msgs/PointStamped.
-  Default:  set by the term (TwistCommandTerm: cmd_vel; ScalarTerm: empty; PositionTerm: position)
+  PositionCommandTerm: geometry_msgs/PointStamped.
+  Default:  set by the term (TwistCommandTerm: cmd_vel; ScalarTerm: empty;
+  PositionCommandTerm: position)
 "terms.<term>.max_age (double)": |
   TopicTerm: fault when its latest message arrived longer ago than this, in s, on the receive
   time, checked after each step of its policy. Refused by a CommandTerm (it has its timeout).
@@ -20,8 +21,12 @@
   Constraints: one of [hold, damp, safe, error]
 "terms.<term>.timeout (double)": |
   CommandTerm: time without a usable command after which the term writes its neutral command, in s.
-  Default:  set by the term (TwistCommandTerm: 1.0)
+  Default:  set by the term (TwistCommandTerm, PositionCommandTerm: 1.0)
   Constraints: greater than 0.0
+"terms.<term>.neutral (double_array)": |
+  PositionCommandTerm: command written without a usable message, as x, y, z.
+  Default:  none, required
+  Constraints: finite values
 "terms.<term>.components (string_array)": |
   TwistCommandTerm: Twist components the term writes, in this order, among linear.x/y/z and
   angular.x/y/z.
