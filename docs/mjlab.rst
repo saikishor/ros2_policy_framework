@@ -175,6 +175,9 @@ These terms are user commands read from a stamped message, e.g. a goal:
    * - ``QuaternionCommandTerm``
      - ``geometry_msgs/QuaternionStamped`` (``orientation``)
      - w, x, y, z
+   * - ``PoseCommandTerm``
+     - ``geometry_msgs/PoseStamped`` (``pose``)
+     - x, y, z, qw, qx, qy, qz
 
 .. code-block:: yaml
 
@@ -251,11 +254,13 @@ The next command is written as received, however far it is from the held positio
 of the commands in the node that sends them.
 
 Quaternions, ``neutral`` included, are normalized. By default they are written w first, the order
-of mjlab, not the one of the ROS message: set ``components: [x, y, z, w]`` for the latter. The four
-values must be listed, since a part of a quaternion is no rotation. Their sign is kept (q and -q
-are the same rotation); a transform turns them by the shortest rotation between the two frames. One
-with a zero norm gives the neutral command, like a non-finite value. The orientation held for
-``controlled_frame`` has the sign closest to the last command.
+of mjlab, not the one of the ROS message: set ``components: [x, y, z, w]`` for the latter
+(``[x, y, z, qx, qy, qz, qw]`` for a pose). The four values must be listed, since a part of a
+quaternion is no rotation; a pose can also go without any of them, e.g. ``[x, y, z]``, and its
+orientation is then ignored. Their sign is kept (q and -q are the same rotation); a transform turns
+them by the shortest rotation between the two frames. One with a zero norm gives the neutral
+command, like a non-finite value. The orientation held for ``controlled_frame`` has the sign closest
+to the last command.
 
 Extra inputs
 ------------

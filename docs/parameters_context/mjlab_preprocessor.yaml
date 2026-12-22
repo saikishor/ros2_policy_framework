@@ -10,8 +10,10 @@
   std_msgs/Float64 topic that also sets its value, non-finite values ignored; empty: none.
   PositionCommandTerm: geometry_msgs/PointStamped.
   QuaternionCommandTerm: geometry_msgs/QuaternionStamped.
+  PoseCommandTerm: geometry_msgs/PoseStamped.
   Default:  set by the term (TwistCommandTerm: cmd_vel; ScalarTerm: empty;
-  PositionCommandTerm: position; QuaternionCommandTerm: orientation)
+  PositionCommandTerm: position; QuaternionCommandTerm: orientation;
+  PoseCommandTerm: pose)
 "terms.<term>.max_age (double)": |
   TopicTerm: fault when its latest message arrived longer ago than this, in s, on the receive
   time, checked after each step of its policy. Refused by a CommandTerm (it has its timeout).
@@ -22,12 +24,13 @@
   Constraints: one of [hold, damp, safe, error]
 "terms.<term>.timeout (double)": |
   CommandTerm: time without a usable command after which the term writes its neutral command, in s.
-  Default:  set by the term (TwistCommandTerm, PositionCommandTerm, QuaternionCommandTerm: 1.0)
+  Default:  set by the term (TwistCommandTerm, PositionCommandTerm, QuaternionCommandTerm,
+  PoseCommandTerm: 1.0)
   Constraints: greater than 0.0
 "terms.<term>.target_frame (string)": |
-  PositionCommandTerm, QuaternionCommandTerm: frame the term writes the command in. A message in
-  another link of the robot is transformed with the kinematics (kinematics.enabled); one in any
-  other frame gives the neutral command.
+  PositionCommandTerm, QuaternionCommandTerm, PoseCommandTerm: frame the term writes the command
+  in. A message in another link of the robot is transformed with the kinematics
+  (kinematics.enabled); one in any other frame gives the neutral command.
   Default:  none, required
 "terms.<term>.neutral (double_array)": |
   Command written without a usable message, in target_frame, one value for each of components, in
@@ -35,17 +38,18 @@
   Default:  none, required without controlled_frame
   Constraints: finite values, a quaternion with a nonzero norm
 "terms.<term>.controlled_frame (string)": |
-  PositionCommandTerm, QuaternionCommandTerm: link the command moves, instead of neutral. The
-  neutral command is where it was in target_frame when the policy started or the command
-  was lost. Needs kinematics.enabled, and target_frame to be another link.
+  PositionCommandTerm, QuaternionCommandTerm, PoseCommandTerm: link the command moves, instead of
+  neutral. The neutral command is where it was in target_frame when the policy started or the
+  command was lost. Needs kinematics.enabled, and target_frame to be another link.
   Default:  unset (neutral is used)
 "terms.<term>.components (string_array)": |
   TwistCommandTerm: Twist components the term writes, in this order, among linear.x/y/z and
   angular.x/y/z.
-  PositionCommandTerm, QuaternionCommandTerm: values the term writes, in this order, each at most
-  once; all four of a quaternion.
+  PositionCommandTerm, QuaternionCommandTerm, PoseCommandTerm: values the term writes, in this
+  order, each at most once; all four of a quaternion.
   Default:  set by the term (TwistCommandTerm: [linear.x, linear.y, angular.z];
-  PositionCommandTerm: [x, y, z]; QuaternionCommandTerm: [w, x, y, z])
+  PositionCommandTerm: [x, y, z]; QuaternionCommandTerm: [w, x, y, z];
+  PoseCommandTerm: [x, y, z, qw, qx, qy, qz])
 "terms.<term>.range.<component> (double_array)": |
   TwistCommandTerm: [min, max] the component is clamped to, min <= max. A range of a component
   not in components is refused (a typo).

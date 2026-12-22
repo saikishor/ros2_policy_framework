@@ -79,8 +79,9 @@ Who reads it
 
 Policy plugins receive the model in their configuration context (``ctx.kinematics``). They
 look up the links they need once, while configuring, and read poses during the cycle.
-``PositionCommandTerm`` and ``QuaternionCommandTerm`` (:doc:`mjlab`) use it to transform a goal
-to the frame of the policy, and to hold a link where it was when there is no goal.
+``PositionCommandTerm``, ``QuaternionCommandTerm`` and ``PoseCommandTerm`` (:doc:`mjlab`) use it
+to transform a goal to the frame of the policy, and to hold a link where it was when there is no
+goal.
 ``SafetyCheck`` plugins receive the host model the same way; input sources and executors get
 none.
 
