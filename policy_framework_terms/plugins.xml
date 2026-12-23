@@ -3,4 +3,8 @@
     type="policy_framework_terms::TwistCommandTerm" base_class_type="policy_framework::ObservationTerm">
     <description>Velocity command term read directly from a geometry_msgs/Twist topic.</description>
   </class>
+  <class name="policy_framework_terms/ScalarTerm"
+    type="policy_framework_terms::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>One-value observation term set by a parameter or a std_msgs/Float64 topic; not ready until set.</description>
+  </class>
 </library>

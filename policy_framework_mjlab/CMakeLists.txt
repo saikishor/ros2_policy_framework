@@ -21,7 +21,6 @@ ament_auto_find_build_dependencies()
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/mjlab_preprocessor.cpp
   src/mjlab_postprocessor.cpp
-  src/scalar_term.cpp
   src/position_command_term.cpp
   src/quaternion_command_term.cpp
   src/pose_command_term.cpp
@@ -54,8 +53,6 @@ if(BUILD_TESTING)
     TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
   ament_add_gtest(test_mjlab_postprocessor test/test_mjlab_postprocessor.cpp)
   target_link_libraries(test_mjlab_postprocessor ${PROJECT_NAME})
-  ament_add_gtest(test_scalar_term test/test_scalar_term.cpp)
-  target_link_libraries(test_scalar_term ${PROJECT_NAME})
   ament_add_gtest(test_position_command_term test/test_position_command_term.cpp)
   target_link_libraries(test_position_command_term ${PROJECT_NAME})
   target_compile_definitions(test_position_command_term PRIVATE

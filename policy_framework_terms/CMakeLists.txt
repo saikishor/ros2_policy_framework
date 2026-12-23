@@ -20,6 +20,7 @@ ament_auto_find_build_dependencies()
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/twist_command_term.cpp
+  src/scalar_term.cpp
 )
 # Not linked by ament_auto (fmt exports only CMake targets); its headers use it too.
 target_link_libraries(${PROJECT_NAME} fmt::fmt)
@@ -29,6 +30,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_twist_command_term test/test_twist_command_term.cpp)
   target_link_libraries(test_twist_command_term ${PROJECT_NAME})
+  ament_add_gtest(test_scalar_term test/test_scalar_term.cpp)
+  target_link_libraries(test_scalar_term ${PROJECT_NAME})
 endif()
 
 ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR)
