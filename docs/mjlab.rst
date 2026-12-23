@@ -440,8 +440,8 @@ Deploying a policy
 ------------------
 
 The configuration of a robot (its policies, gains, safety checks and launch files) belongs in a
-package of that robot; ``policy_framework_mjlab`` only has the plugins. The same policy settings
-serve both hosts, apart from where the gains go:
+package of that robot; ``policy_framework_mjlab`` has the plugins and an example. The same policy
+settings serve both hosts, apart from where the gains go:
 
 .. list-table::
    :header-rows: 1
@@ -472,3 +472,8 @@ Two settings depend on the robot:
 - The safety checks (:doc:`safety`). Keep those that read state interfaces of the real robot only
   in a separate parameter file, which a simulation leaves out. A check that reacts with ``damp``
   needs a ``fault_damping`` of ``PdEffortExecutor`` above zero for every joint it drives.
+
+``config/kangaroo`` of ``policy_framework_mjlab`` is an example with both, for the 22 driven
+joints of the Kangaroo robot: ``full_body_4dof.yaml`` (controller, policy and fault damping) and
+``safety.yaml`` (the checks of the real robot). The spawner loads them directly; only
+``model_path`` has to be set.

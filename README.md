@@ -45,7 +45,7 @@ metadata parsing helpers (`src/metadata.hpp`) are internal.
 Test models and URDF are in `policy_framework/test/fixtures/`.
 
 `policy_framework_mjlab` is small and stays flat. It has its test-only term plugins in
-`test/plugins/`.
+`test/plugins/` and an example configuration of a real robot in `config/kangaroo/`.
 
 ## Architecture
 
@@ -613,8 +613,8 @@ and image decoding does not belong in the control loop. Planned: a per-term mode
 ### Deploying an mjlab policy
 
 The configuration of a robot (its policies, gains, safety checks and launch files) belongs in a
-package of that robot; this repository only has the plugins. A complete `policy_controller.yaml`
-with a walking policy and a motion, both exported by mjlab:
+package of that robot; this repository has the plugins and an example. A complete
+`policy_controller.yaml` with a walking policy and a motion, both exported by mjlab:
 
 ```yaml
 policy_controller:
@@ -662,6 +662,16 @@ plugin. On a robot with passive joints that the policy observes but does not dri
 `excluded_joints`. Add the [safety checks](docs/safety.rst) of the real robot in a separate
 parameter file (another `--param-file`), so that a simulation without the state interfaces they
 read can leave it out.
+
+[`policy_framework_mjlab/config/kangaroo`](policy_framework_mjlab/config/kangaroo) is an example
+for a real robot: `full_body_4dof.yaml` has a walking policy on 22 joints with passive joints,
+CPU affinities and the damping of the `damp` fault reaction, and `safety.yaml` the encoder and
+actuator checks. Copy them to the package of your robot, adapt them (at least `model_path`), then:
+
+```bash
+ros2 run controller_manager spawner policy_controller --param-file full_body_4dof.yaml \
+  --param-file safety.yaml   # leave safety.yaml out in simulation
+```
 
 ## Writing plugins
 
