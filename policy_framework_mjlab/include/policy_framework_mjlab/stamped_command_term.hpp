@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "fmt/format.h"
+#include "fmt/ranges.h"
 #include "policy_framework/core/kinematics.hpp"
 #include "policy_framework/interfaces/observation_term.hpp"
 #include "rclcpp/logging.hpp"
