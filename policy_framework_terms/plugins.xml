@@ -1,0 +1,6 @@
+<library path="policy_framework_terms">
+  <class name="policy_framework_terms/TwistCommandTerm"
+    type="policy_framework_terms::TwistCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Velocity command term read directly from a geometry_msgs/Twist topic.</description>
+  </class>
+</library>

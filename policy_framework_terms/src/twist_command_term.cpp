@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "policy_framework_mjlab/twist_command_term.hpp"
+#include "policy_framework_terms/twist_command_term.hpp"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +22,7 @@
 
 #include "pluginlib/class_list_macros.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 namespace
@@ -97,6 +97,6 @@ void TwistCommandTerm::write_neutral(const policy_framework::DataStore &, float 
   std::fill(out, out + components_.size(), 0.0F);
 }
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-PLUGINLIB_EXPORT_CLASS(policy_framework_mjlab::TwistCommandTerm, policy_framework::ObservationTerm)
+PLUGINLIB_EXPORT_CLASS(policy_framework_terms::TwistCommandTerm, policy_framework::ObservationTerm)

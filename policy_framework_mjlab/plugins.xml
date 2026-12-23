@@ -7,10 +7,6 @@
     type="policy_framework_mjlab::MjlabPostprocessor" base_class_type="policy_framework::Postprocessor">
     <description>Scales mjlab actions into joint position references and sends policy gains.</description>
   </class>
-  <class name="policy_framework_mjlab/TwistCommandTerm"
-    type="policy_framework_mjlab::TwistCommandTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>mjlab velocity command term read directly from a geometry_msgs/Twist topic.</description>
-  </class>
   <class name="policy_framework_mjlab/ScalarTerm"
     type="policy_framework_mjlab::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
     <description>One-value observation term set by a parameter or a std_msgs/Float64 topic; not ready until set.</description>
