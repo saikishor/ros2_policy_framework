@@ -21,7 +21,7 @@ features are summarised in [`docs/features.rst`](docs/features.rst).
 |---------|---------|
 | `policy_framework` | Core: plugin base classes (incl. `ObservationTerm`, `TopicTerm`, `CommandTerm`), `DataStore`, `PolicyPipeline`, `PolicyRunner`, `Kinematics`, `PolicyNode` (standalone), `PolicyController` (ros2_control), generic plugins (ONNX inference, topic sources, MultiDOFCommand executor, PD effort and reference interface executors, concat/split stages, `StateBoundsCheck`, `JumpCheck`, `EncoderMismatchCheck`, `StateValueCheck` and `MockSafetyCheck` safety checks), `SafetyCheck` plugin interface, `SafetyMonitor` (built-in state checks)|
 | `policy_framework_msgs` | Interfaces: the `SwitchPolicy` and `ListPolicies` services, the `ActivePolicies`, `PolicyInfo`, `SafetyStatus` and `SafetyStatusArray` messages and the `MockFault` message |
-| `policy_framework_mjlab` | Pre/postprocessor plugins for mjlab and pal_mjlab policies (observation terms with history, action scaling, per-policy gains), the `TwistCommandTerm`, `ScalarTerm`, `PositionCommandTerm`, `QuaternionCommandTerm` and `PoseCommandTerm` observation terms and the Kangaroo deployment config/launch |
+| `policy_framework_mjlab` | Pre/postprocessor plugins for mjlab and pal_mjlab policies (observation terms with history, action scaling, per-policy gains) and the `TwistCommandTerm`, `ScalarTerm`, `PositionCommandTerm`, `QuaternionCommandTerm` and `PoseCommandTerm` observation terms |
 
 ### Repository layout
 
@@ -45,7 +45,7 @@ metadata parsing helpers (`src/metadata.hpp`) are internal.
 Test models and URDF are in `policy_framework/test/fixtures/`.
 
 `policy_framework_mjlab` is small and stays flat. It has its test-only term plugins in
-`test/plugins/` and one configuration folder per robot (`config/kangaroo/`).
+`test/plugins/`.
 
 ## Architecture
 
@@ -542,8 +542,8 @@ but does not drive, e.g. the arms of a legs-only policy. The metadata gains are 
 non-excluded joint; the action count tells the two cases apart:
 
 ```yaml
-loco_v2700:
-  model: loco/v2700
+loco:
+  model_path: /path/to/legs_only_policy
   uncommanded_joints: [arm_left_1_joint, arm_left_2_joint, arm_left_3_joint, arm_left_4_joint,
                        arm_right_1_joint, arm_right_2_joint, arm_right_3_joint, arm_right_4_joint]
 ```
@@ -594,8 +594,8 @@ and its full name count as one topic; reading a topic with two message types fai
 configuration). The host latches every topic once before each policy step, so terms on one
 topic (e.g. the joint positions and velocities of one reference message) always read the same
 message in a cycle. A `TwistSource` on the host (`sources: [cmd_vel]`) with the built-in
-`command` term remains the way to put the command in the state store (the Kangaroo
-configuration does this).
+`command` term remains the way to put the command in the state store (see
+[Deploying an mjlab policy](#deploying-an-mjlab-policy)).
 
 Topic terms need no input source and claim no state interface; keep data that exists as state
 interfaces (joints, IMU) in the state store so the controller reads it in real time. A term can
@@ -610,79 +610,58 @@ term-major history copied every cycle neither matches stacked image layouts nor 
 and image decoding does not belong in the control loop. Planned: a per-term model input
 (`terms.<term>.input`) with its own layout and history, and a `uint8` tensor type.
 
-### Kangaroo example
+### Deploying an mjlab policy
 
-```bash
-# simulation (arm_type:=no-arm for robot_type:=lower_body)
-ros2 launch kangaroo_mujoco kangaroo_mujoco.launch.py arm_type:=4dof moveit:=False
-ros2 launch policy_framework_mjlab kangaroo_mjlab.launch.py mode:=controller use_sim_time:=true
-# walk
-ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.6}}"
-```
-
-The models come from `models_dir`, by default the joint-level models of `pal_rl_policies`
-(`share/pal_rl_policies/models/simple`). Without `loco_models`, `full_body_4dof` runs `loco_v1741`
-alone; `lower_body` has no default model and imitations are only loaded when given.
-
-Several versions are loaded side by side from comma-separated lists, one policy each, named
-`loco_<version>` and `imitation_<version>`. The first loco version is active at start, and every
-imitation returns to the loco policy that was running before it when its motion ends:
-
-```bash
-ros2 launch policy_framework_mjlab kangaroo_mjlab.launch.py robot_type:=full_body_4dof \
-  loco_models:=v1741,v1740 imitation_models:=v30,v31 imitation_frames:=300,250
-ros2 service call /policy_controller/switch_policy policy_framework_msgs/srv/SwitchPolicy "{policy_name: loco_v1740}"
-ros2 service call /policy_controller/switch_policy policy_framework_msgs/srv/SwitchPolicy "{policy_name: imitation_v31}"
-```
-
-Or list them in a YAML policy config, with any names and per-policy settings, and pass it with
-`config:=` (a path, or relative to `config/kangaroo/`). Each policy starts from the settings of
-its task in `policies.yaml`, takes the model `<task>/<version>` under
-`<models_dir>/<robot_type>`, then its own keys on top; the first one must be a loco policy:
+The configuration of a robot (its policies, gains, safety checks and launch files) belongs in a
+package of that robot; this repository only has the plugins. A complete `policy_controller.yaml`
+with a walking policy and a motion, both exported by mjlab:
 
 ```yaml
-policies: [loco_v1741, imitation_v30]
-loco_v1741:
-  model: loco/v1741
-imitation_v30:
-  model: imitation/v30
-  max_steps: 300  # the motion's frame count
+policy_controller:
+  ros__parameters:
+    type: policy_framework/PolicyController
+    policy_rate: 50.0         # the rate of the training; the PD law runs at the controller's
+    async_inference: true
+    sources: [cmd_vel]
+    cmd_vel:                  # read by the built-in `command` term
+      type: policy_framework/TwistSource
+      topic: /cmd_vel
+      timeout: 1.0
+    executors: [pd]
+    pd:
+      type: policy_framework/PdEffortExecutor
+    policies: [walk, jump]    # the first one is active at start
+    walk:
+      model_path: /path/to/walk   # an .onnx file, or a directory with one
+      preprocessor: policy_framework_mjlab/MjlabPreprocessor
+      inference: policy_framework/OnnxInference
+      postprocessor: policy_framework_mjlab/MjlabPostprocessor
+      imu_name: imu_sensor        # the IMU sensor in ros2_control
+      gains_as_commands: true     # the gains of the metadata, to the PD law
+    jump:
+      model_path: /path/to/jump
+      preprocessor: policy_framework_mjlab/MjlabPreprocessor
+      inference: policy_framework/OnnxInference
+      postprocessor: policy_framework_mjlab/MjlabPostprocessor
+      imu_name: imu_sensor
+      gains_as_commands: true
+      max_steps: 300              # the motion's frame count, then back to the previous policy
+      interruptible: false
 ```
 
 ```bash
-ros2 launch policy_framework_mjlab kangaroo_mjlab.launch.py robot_type:=full_body_4dof \
-  config:=examples/full_body_4dof_loco.yaml
+ros2 run controller_manager spawner policy_controller --param-file policy_controller.yaml
+# walk
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.6}}"
+# jump
+ros2 service call /policy_controller/switch_policy policy_framework_msgs/srv/SwitchPolicy "{policy_name: jump}"
 ```
 
-| `mode` | What runs |
-|--------|-----------|
-| `controller` (default) | `policy_controller`: policy at 50 Hz, PD law (`PdEffortExecutor`) at 1 kHz into the joint efforts, gains of the active policy (`gains_as_commands`) |
-| `controller_async` | the same with `async_inference: true` |
-| `node` | `policy_node` publishes references (`MultiDofCommandExecutor`) to `rl_impedance_controller` (pid_controller, 1 kHz) |
-
-| Launch argument | Default |
-|-----------------|---------|
-| `robot_type` | `full_body_4dof` (`lower_body`) |
-| `models_dir` | `models/simple` of `pal_rl_policies` when installed; layout `<models_dir>/<robot_type>/<task>/<task>_<version>_mjlab` |
-| `loco_models` | comma-separated versions; `v1741` for `full_body_4dof`, none for `lower_body` |
-| `imitation_models` | comma-separated versions; none |
-| `imitation_frames` | comma-separated steps of each imitation before returning to the previous loco policy (the motion's frame count), one per imitation model |
-| `config` | empty; a policy config file instead of `loco_models`, `imitation_models` and `imitation_frames` (setting both is an error) |
-| `activate_impedance_controller` | `True`; `False` loads and configures the controllers inactive |
-| `use_sim_time` | `false`; `true` in simulation, in every mode: the controllers run without the real robot's safety checks (`safety.yaml`), whose state interfaces the simulation does not have; `policy_node` follows `/clock` |
-
 The controller manager must be started with this workspace sourced to find the controller
-plugin. In node mode the launch shuts down (unloading `rl_impedance_controller` when it was
-spawned active) when the policy node exits. Configuration in `policy_framework_mjlab/config/kangaroo`: `policies.yaml`
-(settings per policy kind, shared by both hosts; the launch makes one policy per version and,
-in the controller modes, sets `gains_controller` to empty and `gains_as_commands` to true),
-`policy_controller.yaml`, `policy_node.yaml`,
-`<robot_type>_impedance.yaml` (pid_controller, node mode), `<robot_type>_fault_damping.yaml`
-(`PdEffortExecutor` damping of the `DAMP` fault reaction for the joints of that robot type,
-controller modes), `safety.yaml` (leg encoder
-mismatch and actuator error or idle checks of the real robot, loaded in the controller modes
-unless `use_sim_time:=true`; not in node mode yet, as no source of `policy_node` feeds these
-entries, see [#45](https://github.com/saikishor/ros2_policy_framework/issues/45)).
+plugin. On a robot with passive joints that the policy observes but does not drive, list them in
+`excluded_joints`. Add the [safety checks](docs/safety.rst) of the real robot in a separate
+parameter file (another `--param-file`), so that a simulation without the state interfaces they
+read can leave it out.
 
 ## Writing plugins
 
