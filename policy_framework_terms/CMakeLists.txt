@@ -31,6 +31,8 @@ pluginlib_export_plugin_description_file(policy_framework plugins.xml)
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_plugin_names test/test_plugin_names.cpp)
+  target_link_libraries(test_plugin_names ${PROJECT_NAME})
   ament_add_gtest(test_twist_command_term test/test_twist_command_term.cpp)
   target_link_libraries(test_twist_command_term ${PROJECT_NAME})
   ament_add_gtest(test_scalar_term test/test_scalar_term.cpp)
