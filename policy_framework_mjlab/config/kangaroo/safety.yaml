@@ -1,7 +1,7 @@
-# Safety checks of the real Kangaroo legs, loaded by kangaroo_mjlab.launch.py after the
-# policy_controller configuration. Not with use_sim_time:=true, as the MuJoCo simulation exposes
-# neither <joint>/absolute_position nor <actuator>/mode. Not for policy_node yet (#45): none of
-# its sources feeds these entries.
+# Example safety checks of a real robot, the legs of Kangaroo: a second --param-file next to
+# full_body_4dof.yaml. Leave it out in simulation, which exposes neither
+# <joint>/absolute_position nor <actuator>/mode. Not for policy_node yet (#45): none of its
+# sources feeds these entries.
 /**:
   ros__parameters:
     safety_checks: [leg_encoders, leg_4_5_encoders, leg_actuators, mock]

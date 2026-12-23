@@ -41,7 +41,6 @@ pluginlib_export_plugin_description_file(policy_framework_mjlab extra_input_plug
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
-  find_package(ament_cmake_pytest REQUIRED)
   # Test-only term plugins (installed and registered only with BUILD_TESTING).
   foreach(term IN ITEMS frame_position_term vector_term)
     add_library(${term} SHARED test/plugins/${term}.cpp)
@@ -82,7 +81,6 @@ if(BUILD_TESTING)
   ament_add_gtest(test_shipped_models test/test_shipped_models.cpp TIMEOUT 300)
   target_link_libraries(test_shipped_models ${PROJECT_NAME})
   target_include_directories(test_shipped_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  ament_add_pytest_test(test_kangaroo_launch test/test_kangaroo_launch.py)
 endif()
 
-ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config launch)
+ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config)

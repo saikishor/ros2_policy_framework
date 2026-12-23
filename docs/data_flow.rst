@@ -239,9 +239,9 @@ a bag:
    ``actions``, fed back from the previous step's outputs, are about 20 ms old.
    ``command`` is a user command read by a term derived from ``CommandTerm`` (such as
    ``TwistCommandTerm``): its age grows until the next message arrives, then drops back (a
-   command is held until its own timeout). Read from a ``TwistSource`` instead, as the
-   Kangaroo configuration now does, it is stamped when the source is read, so its age stays
-   near 0. The inputs of the inactive ``imitation_v30`` stay at 0.
+   command is held until its own timeout). Read from a ``TwistSource`` instead, it is
+   stamped when the source is read, so its age stays near 0. The inputs of the inactive
+   ``imitation_v30`` stay at 0.
 
 .. figure:: images/plotjuggler_stage_times.png
    :alt: PlotJuggler showing the durations of the preprocessor, inference, postprocessor and

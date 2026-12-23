@@ -91,8 +91,8 @@ The packages
 
 ``policy_framework_mjlab``
    Everything specific to policies exported by mjlab and pal_mjlab: how their observation is
-   laid out, how their actions are scaled, where their gains go, and the configuration and
-   launch file for the Kangaroo robot.
+   laid out, how their actions are scaled and where their gains go. The configuration and
+   launch files of a robot belong in a package of that robot; ``config/kangaroo`` is an example.
 
 ``policy_framework_msgs``
    The interfaces: the ``SwitchPolicy`` and ``ListPolicies`` services and the
@@ -161,8 +161,8 @@ shared ``topic`` parameter is in ``params/plugins/sources/topic_parameters.yaml`
 terms, for a plugin that needs several of them.
 
 ``policy_framework_mjlab`` is small and stays flat (``include/``, ``src/``, ``test/``,
-``params/``). Its test-only plugins are in ``test/plugins/``, and the deployment
-configuration has one folder per robot (``config/kangaroo/``) next to the ``launch/`` files.
+``params/``). Its test-only plugins are in ``test/plugins/``, and the example
+configuration of a robot in ``config/kangaroo/``.
 
 A new file goes in the folder of its role. For example, a new input source plugin goes in
 ``plugins/sources/`` of ``src/`` (header and source), ``test/`` and ``params/``; its header

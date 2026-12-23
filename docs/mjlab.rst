@@ -134,8 +134,7 @@ Topic terms share one subscription per topic on the host, across terms and polic
 once before each policy step: terms on one topic read the same message in a cycle. To put the
 command in the state store instead, use one ``TwistSource`` on the host (``sources:
 [cmd_vel]``) and leave the built-in ``command`` term; the source name must match the
-preprocessor's ``velocity_command_name`` (default ``cmd_vel``). The Kangaroo configuration does
-this.
+preprocessor's ``velocity_command_name`` (default ``cmd_vel``).
 
 ``policy_framework_mjlab/ScalarTerm`` writes one value set by the operator: its ``value``
 parameter or, when ``topic`` is set, a ``std_msgs/Float64`` topic; the latest of the two is used
@@ -373,13 +372,13 @@ These are *references* for a joint PD loop. The gains of that loop are part of t
      edge [fontname="Helvetica", fontsize=10];
      post [label="MjlabPostprocessor\ngains of the policy"];
      subgraph cluster_a {
-       label="gains_as_commands (e.g. Kangaroo controller modes)"; style="rounded,dashed"; fontname="Helvetica";
+       label="gains_as_commands (PD law in the controller)"; style="rounded,dashed"; fontname="Helvetica";
        cmd [label="Command entries\n<joint>/stiffness\n<joint>/damping", shape=cylinder, fillcolor="#fff6d9"];
        pd [label="PdEffortExecutor\nPD law, every update", fillcolor="#e8f5e9"];
        cmd -> pd;
      }
      subgraph cluster_b {
-       label="gains_controller (e.g. Kangaroo node mode)"; style="rounded,dashed"; fontname="Helvetica";
+       label="gains_controller (separate pid_controller)"; style="rounded,dashed"; fontname="Helvetica";
        params [label="Parameters\ngains.<joint>.p / .d"];
        pid [label="pid_controller\nin ros2_control", fillcolor="#e8f5e9"];
        params -> pid;
@@ -437,47 +436,44 @@ A joint fed by ``ConstantSource`` but left out of ``uncommanded_joints`` also fa
 configuration: ``PdEffortExecutor`` needs real feedback for its PD law and refuses a joint
 whose state an input source provides, instead of driving it blind.
 
-The Kangaroo example
---------------------
+Deploying a policy
+------------------
 
-``kangaroo_mjlab.launch.py`` runs walking policies (``loco_<version>``) and motion policies
-(``imitation_<version>``), one per version given in ``loco_models`` and ``imitation_models``.
-The first loco version is the default policy, active at start unless ``activation_policy`` or
-``resume_last_policy`` choose another (:doc:`policies`). After its ``imitation_frames``, an
-imitation returns to the policy it interrupted (the loco version that was running).
-The policies can be listed in a YAML file passed as ``config`` instead, each naming its
-``model`` as ``<task>/<version>``, with any policy name and per-policy settings on top of
-``config/kangaroo/policies.yaml``; see ``config/kangaroo/examples``. The models are looked up
-as ``<models_dir>/<robot_type>/<task>/<task>_<version>_mjlab``, ``models_dir`` being by default
-``models/simple`` of ``pal_rl_policies``. ``robot_type`` (``full_body_4dof``, the default, or
-``lower_body``) also selects the impedance configuration
-(``config/kangaroo/<robot_type>_impedance.yaml``); without ``loco_models``, ``full_body_4dof``
-runs ``loco_v1741`` alone and ``lower_body`` has no default. With
-``activate_impedance_controller:=False`` the controllers are loaded and configured, but left
-inactive.
-
-It runs in three modes:
+The configuration of a robot (its policies, gains, safety checks and launch files) belongs in a
+package of that robot; ``policy_framework_mjlab`` has the plugins and an example. The same policy
+settings serve both hosts, apart from where the gains go:
 
 .. list-table::
    :header-rows: 1
-   :widths: 24 76
+   :widths: 24 38 38
 
-   * - ``mode``
-     - What runs
-   * - ``controller``
-     - ``PolicyController``: policy at 50 Hz, ``PdEffortExecutor`` at 1 kHz writing joint
-       efforts, gains as commands
-   * - ``controller_async``
-     - The same with ``async_inference``
-   * - ``node``
-     - ``policy_node`` publishing references to a ``pid_controller`` that receives the gains
-       as parameters
+   * -
+     - ``PolicyController``
+     - ``policy_node``
+   * - Joint PD loop
+     - ``PdEffortExecutor``, on every controller update
+     - A separate ``pid_controller``, which receives the references
+   * - Gains
+     - ``gains_as_commands: true``
+     - ``gains_controller``: the name of the ``pid_controller``
+   * - Executor
+     - ``policy_framework/PdEffortExecutor``
+     - ``policy_framework/MultiDofCommandExecutor``
 
-The settings of each kind of policy are written once, in ``config/kangaroo/policies.yaml``, and
-shared by the three modes; the launch copies them into one policy per version. Apart from
-the host-specific file, the controller modes differ in three ways: the launch sets
-``gains_controller`` to empty and ``gains_as_commands`` to true on every policy, loads the
-``damp`` fault damping (``config/kangaroo/<robot_type>_fault_damping.yaml``), and loads
-the real robot's safety checks (``config/kangaroo/safety.yaml``) unless
-``use_sim_time:=true``. Node mode has no safety checks yet. The README
-has the commands.
+A walking policy that reads a velocity command, and a motion that returns to it after its last
+frame, are two policies of the same host: the motion sets ``max_steps`` to its number of frames
+and ``interruptible: false`` (:doc:`policies`). The ``README.md`` has the complete configuration
+of such a controller and the commands to run it.
+
+Two settings depend on the robot:
+
+- ``excluded_joints``: passive joints (e.g. of a closed chain) that the policy observes but does
+  not drive.
+- The safety checks (:doc:`safety`). Keep those that read state interfaces of the real robot only
+  in a separate parameter file, which a simulation leaves out. A check that reacts with ``damp``
+  needs a ``fault_damping`` of ``PdEffortExecutor`` above zero for every joint it drives.
+
+``config/kangaroo`` of ``policy_framework_mjlab`` is an example with both, for the 22 driven
+joints of the Kangaroo robot: ``full_body_4dof.yaml`` (controller, policy and fault damping) and
+``safety.yaml`` (the checks of the real robot). The spawner loads them directly; only
+``model_path`` has to be set.
