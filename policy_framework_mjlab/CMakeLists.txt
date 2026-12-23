@@ -83,4 +83,4 @@ if(BUILD_TESTING)
   target_include_directories(test_shipped_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 endif()
 
-ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR)
+ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config)
