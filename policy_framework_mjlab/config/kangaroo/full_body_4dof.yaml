@@ -1,0 +1,71 @@
+# Example: a walking policy of mjlab on the 22 driven joints of Kangaroo (full_body_4dof), with
+# the PD law in the controller. Set model_path, then:
+#
+#   ros2 run controller_manager spawner policy_controller --param-file full_body_4dof.yaml \
+#       --param-file safety.yaml     # the real robot only, see that file
+#
+# It shows the format and is not the maintained configuration of the robot.
+policy_controller:
+  ros__parameters:
+    type: policy_framework/PolicyController
+    policy_rate: 50.0
+    # Inference in its own real-time thread, the PD law stays in the control loop.
+    async_inference: true
+    # The first of the fast cores that the hardware (1) and the controller manager (2) leave
+    # free; the thread of ONNX Runtime takes the other, 3 (session_options below).
+    inference_async_parameters:
+      cpu_affinity: [0]
+
+    # Velocity command, read by the built-in `command` term; zero when older than timeout.
+    sources: [cmd_vel]
+    cmd_vel:
+      type: policy_framework/TwistSource
+      topic: /cmd_vel
+      timeout: 1.0
+
+    policies: [loco]
+    loco:
+      model_path: /path/to/loco   # an .onnx file, or a directory with one
+      preprocessor: policy_framework_mjlab/MjlabPreprocessor
+      inference: policy_framework/OnnxInference
+      session_options:
+        num_threads: 2
+        # ONNX Runtime counts CPUs from 1: 4 is core 3. Its thread sleeps between steps
+        # instead of busy-waiting there.
+        config_entries: ["session.intra_op_thread_affinities=4", "session.intra_op.allow_spinning=0"]
+      postprocessor: policy_framework_mjlab/MjlabPostprocessor
+      imu_name: torso_imu_sensor
+      # Passive joints of the leg closed chains: observed, but not actuated by the policy.
+      excluded_joints: [leg_left_femur_joint, leg_left_knee_joint,
+                        leg_right_femur_joint, leg_right_knee_joint]
+      gains_as_commands: true     # the gains of the model metadata, to the PD law
+
+    # effort = kp (q_ref - q) + kd (dq_ref - dq), on every controller update
+    executors: [pd]
+    pd:
+      type: policy_framework/PdEffortExecutor
+      # DAMP fault reaction: effort = -fault_damping * velocity. Needed above zero for every
+      # driven joint when a safety check reacts with damp, and refused for any other joint.
+      fault_damping:
+        leg_left_1_joint: 30.0
+        leg_left_2_joint: 30.0
+        leg_left_3_joint: 30.0
+        leg_left_4_joint: 10.0
+        leg_left_5_joint: 10.0
+        leg_left_length_joint: 500.0
+        leg_right_1_joint: 30.0
+        leg_right_2_joint: 30.0
+        leg_right_3_joint: 30.0
+        leg_right_4_joint: 10.0
+        leg_right_5_joint: 10.0
+        leg_right_length_joint: 500.0
+        arm_left_1_joint: 15.0
+        arm_left_2_joint: 15.0
+        arm_left_3_joint: 15.0
+        arm_left_4_joint: 15.0
+        arm_right_1_joint: 15.0
+        arm_right_2_joint: 15.0
+        arm_right_3_joint: 15.0
+        arm_right_4_joint: 15.0
+        pelvis_1_joint: 15.0
+        pelvis_2_joint: 15.0

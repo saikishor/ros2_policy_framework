@@ -88,4 +88,4 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_onnx_metadata test/test_onnx_metadata.py)
 endif()
 
-ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR)
+ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config)
