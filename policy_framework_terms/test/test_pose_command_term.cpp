@@ -27,12 +27,12 @@
 using geometry_msgs::msg::PoseStamped;
 using Names = std::vector<std::string>;
 using Values = std::vector<float>;
-using Fixture = policy_framework_mjlab_test::StampedCommandTermFixture<PoseStamped>;
+using Fixture = policy_framework_terms_test::StampedCommandTermFixture<PoseStamped>;
 
 namespace
 {
 
-constexpr char kPlugin[] = "policy_framework_mjlab/PoseCommandTerm";
+constexpr char kPlugin[] = "policy_framework_terms/PoseCommandTerm";
 
 /// A pose at (1, -2, 3) with the unnormalized orientation (w, x, y, z) = (0, 0, 2, 0).
 PoseStamped message(int sec)

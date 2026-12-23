@@ -12,20 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "policy_framework_mjlab/position_command_term.hpp"
+#include "policy_framework_terms/pose_command_term.hpp"
 
 #include "pluginlib/class_list_macros.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
-PositionCommandTerm::Values PositionCommandTerm::values(
-  const geometry_msgs::msg::PointStamped & msg) const
+PoseCommandTerm::Values PoseCommandTerm::values(const geometry_msgs::msg::PoseStamped & msg) const
 {
-  return {{msg.point.x, msg.point.y, msg.point.z}};
+  const auto & p = msg.pose.position;
+  const auto & q = msg.pose.orientation;
+  return {{p.x, p.y, p.z, q.w, q.x, q.y, q.z}};
 }
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-PLUGINLIB_EXPORT_CLASS(
-  policy_framework_mjlab::PositionCommandTerm, policy_framework::ObservationTerm)
+PLUGINLIB_EXPORT_CLASS(policy_framework_terms::PoseCommandTerm, policy_framework::ObservationTerm)

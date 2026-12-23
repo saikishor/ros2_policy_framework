@@ -27,12 +27,12 @@
 using geometry_msgs::msg::PointStamped;
 using Names = std::vector<std::string>;
 using Values = std::vector<float>;
-using Fixture = policy_framework_mjlab_test::StampedCommandTermFixture<PointStamped>;
+using Fixture = policy_framework_terms_test::StampedCommandTermFixture<PointStamped>;
 
 namespace
 {
 
-constexpr char kPlugin[] = "policy_framework_mjlab/PositionCommandTerm";
+constexpr char kPlugin[] = "policy_framework_terms/PositionCommandTerm";
 
 PointStamped message(
   double x, double y, double z, int sec = 0, const std::string & frame = "base_link")

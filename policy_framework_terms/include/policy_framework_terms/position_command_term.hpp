@@ -12,17 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK_MJLAB__POSITION_COMMAND_TERM_HPP_
-#define POLICY_FRAMEWORK_MJLAB__POSITION_COMMAND_TERM_HPP_
+#ifndef POLICY_FRAMEWORK_TERMS__POSITION_COMMAND_TERM_HPP_
+#define POLICY_FRAMEWORK_TERMS__POSITION_COMMAND_TERM_HPP_
 
 #include "geometry_msgs/msg/point_stamped.hpp"
-#include "policy_framework_mjlab/stamped_command_term.hpp"
+#include "policy_framework_terms/stamped_command_term.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 /**
- * @brief `policy_framework_mjlab/PositionCommandTerm`: the position [x, y, z] (or those of
+ * @brief `policy_framework_terms/PositionCommandTerm`: the position [x, y, z] (or those of
  * them in `components`) of a geometry_msgs/PointStamped topic (default `position`) as a user
  * command, e.g. a goal position, selected with `<policy>.terms.<term>.type`.
  *
@@ -38,6 +38,6 @@ protected:
   Values values(const geometry_msgs::msg::PointStamped & msg) const override;
 };
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-#endif  // POLICY_FRAMEWORK_MJLAB__POSITION_COMMAND_TERM_HPP_
+#endif  // POLICY_FRAMEWORK_TERMS__POSITION_COMMAND_TERM_HPP_
