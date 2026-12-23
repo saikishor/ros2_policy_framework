@@ -30,6 +30,7 @@ generated from the parameter definitions and lists every declared parameter.
    safety
    kinematics
    mjlab
+   terms
    extending
 
 .. toctree::
