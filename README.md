@@ -21,7 +21,8 @@ features are summarised in [`docs/features.rst`](docs/features.rst).
 |---------|---------|
 | `policy_framework` | Core: plugin base classes (incl. `ObservationTerm`, `TopicTerm`, `CommandTerm`), `DataStore`, `PolicyPipeline`, `PolicyRunner`, `Kinematics`, `PolicyNode` (standalone), `PolicyController` (ros2_control), generic plugins (ONNX inference, topic sources, MultiDOFCommand executor, PD effort and reference interface executors, concat/split stages, `StateBoundsCheck`, `JumpCheck`, `EncoderMismatchCheck`, `StateValueCheck` and `MockSafetyCheck` safety checks), `SafetyCheck` plugin interface, `SafetyMonitor` (built-in state checks)|
 | `policy_framework_msgs` | Interfaces: the `SwitchPolicy` and `ListPolicies` services, the `ActivePolicies`, `PolicyInfo`, `SafetyStatus` and `SafetyStatusArray` messages and the `MockFault` message |
-| `policy_framework_mjlab` | Pre/postprocessor plugins for mjlab and pal_mjlab policies (observation terms with history, action scaling, per-policy gains), the `TwistCommandTerm`, `ScalarTerm`, `PositionCommandTerm`, `QuaternionCommandTerm` and `PoseCommandTerm` observation terms and the Kangaroo deployment config/launch |
+| `policy_framework_terms` | Observation terms for any preprocessor that loads `ObservationTerm` plugins: `TwistCommandTerm`, `ScalarTerm`, `PositionCommandTerm`, `QuaternionCommandTerm` and `PoseCommandTerm` |
+| `policy_framework_mjlab` | Pre/postprocessor plugins for mjlab and pal_mjlab policies (observation terms with history, action scaling, per-policy gains) and the Kangaroo deployment config/launch |
 
 ### Repository layout
 
@@ -43,6 +44,9 @@ metadata parsing helpers (`src/metadata.hpp`) are internal.
 
 `policy_framework/plugin_interfaces.hpp` includes every interface except the observation terms.
 Test models and URDF are in `policy_framework/test/fixtures/`.
+
+`policy_framework_terms` is flat. Its headers are installed: other packages can derive from its
+terms.
 
 `policy_framework_mjlab` is small and stays flat. It has its test-only term plugins in
 `test/plugins/` and one configuration folder per robot (`config/kangaroo/`).
@@ -461,11 +465,14 @@ being driven blind.
 | `policy_framework/SplitPostprocessor` | Postprocessor | `output_tensor` (`actions`), `output_entries`: values written as-is |
 | `policy_framework_mjlab/MjlabPreprocessor` | Preprocessor | `imu_name` (`imu`), `imu_frame` (URDF link of the IMU, for the base terms of pal_mjlab exports), `velocity_command_name` (`cmd_vel`), `odometry_name` (`odom`), `observation_input` (`obs`), `unknown_extra_inputs` (`error`; `ignore`: an input with no filler stays at zero), `terms.<term>.type` |
 | `policy_framework_mjlab/MjlabPostprocessor` | Postprocessor | `excluded_joints`, `uncommanded_joints` (non-excluded joints given no commands and no gains, with or without an action, see [MjlabPostprocessor](#mjlabpostprocessor)), `position_interface` (`position`), `velocity_interface` (`velocity`, empty: none), `gains_controller` (empty: none), `gains_as_commands` (false) |
-| `policy_framework_mjlab/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time), `components` (Twist components in order, default `[linear.x, linear.y, angular.z]`), `range.<component>` (`[min, max]` the component is clamped to; default none; one for a component not in `components` is refused) → the components, stamped with its receive time; zero (stamped now) when absent, stale, gated or a written component is not finite; a user command |
-| `policy_framework_mjlab/ScalarTerm` | ObservationTerm | `value` (NaN: unset; `ros2 param set` applies it on the next cycle), `topic` (empty: none; `std_msgs/Float64`) → one value, the latest of the parameter and the topic, stamped now; not ready (the policy does not step, the term is reported missing) until a finite value is set, after which a non-finite value is refused (parameter) or ignored (message); no timeout. E.g. a `payload_mass` term (`terms.payload_mass.type: policy_framework_mjlab/ScalarTerm`) |
-| `policy_framework_mjlab/PositionCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`position`; `geometry_msgs/PointStamped`), `timeout` (1.0 s, above zero; on the receive time), `target_frame` (required: the frame the policy expects), `components` (those written, in order, each at most once, default `[x, y, z]`), `neutral` (in `target_frame`, one value for each of `components`) or, instead, `controlled_frame` (the link the command moves, e.g. a hand: `neutral` is where it was in `target_frame` when the policy started or the command was lost, held until the next one; needs the kinematics) → the components in `target_frame`, stamped with the header stamp (the receive time when not set); `neutral` (stamped now) when absent, stale, gated or not finite; a message in another link of the robot is transformed on every cycle with the [kinematics](#kinematics) (`kinematics.enabled`), one in any other frame gives `neutral`; a user command. E.g. a `goal_position` term |
-| `policy_framework_mjlab/QuaternionCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`orientation`; `geometry_msgs/QuaternionStamped`), `timeout`, `target_frame` (required), `components` (default `[w, x, y, z]`, the mjlab order; `[x, y, z, w]` for the one of the message; all four are needed), `neutral` or `controlled_frame` → the normalized quaternion, **w first** by default, its sign kept; otherwise as `PositionCommandTerm`, and `neutral` for a quaternion with a zero norm too |
-| `policy_framework_mjlab/PoseCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`pose`; `geometry_msgs/PoseStamped`), `timeout`, `target_frame` (required), `components` (default `[x, y, z, qw, qx, qy, qz]`; all four of the quaternion or none, e.g. `[x, y, z]` to ignore the orientation), `neutral` or `controlled_frame` → the values of `PositionCommandTerm` then of `QuaternionCommandTerm`; `neutral` as a whole when either is written and invalid |
+| `policy_framework_terms/TwistCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`cmd_vel`), `timeout` (1.0 s, above zero; on the receive time), `components` (Twist components in order, default `[linear.x, linear.y, angular.z]`), `range.<component>` (`[min, max]` the component is clamped to; default none; one for a component not in `components` is refused) → the components, stamped with its receive time; zero (stamped now) when absent, stale, gated or a written component is not finite; a user command |
+| `policy_framework_terms/ScalarTerm` | ObservationTerm | `value` (NaN: unset; `ros2 param set` applies it on the next cycle), `topic` (empty: none; `std_msgs/Float64`) → one value, the latest of the parameter and the topic, stamped now; not ready (the policy does not step, the term is reported missing) until a finite value is set, after which a non-finite value is refused (parameter) or ignored (message); no timeout. E.g. a `payload_mass` term (`terms.payload_mass.type: policy_framework_terms/ScalarTerm`) |
+| `policy_framework_terms/PositionCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`position`; `geometry_msgs/PointStamped`), `timeout` (1.0 s, above zero; on the receive time), `target_frame` (required: the frame the policy expects), `components` (those written, in order, each at most once, default `[x, y, z]`), `neutral` (in `target_frame`, one value for each of `components`) or, instead, `controlled_frame` (the link the command moves, e.g. a hand: `neutral` is where it was in `target_frame` when the policy started or the command was lost, held until the next one; needs the kinematics) → the components in `target_frame`, stamped with the header stamp (the receive time when not set); `neutral` (stamped now) when absent, stale, gated or not finite; a message in another link of the robot is transformed on every cycle with the [kinematics](#kinematics) (`kinematics.enabled`), one in any other frame gives `neutral`; a user command. E.g. a `goal_position` term |
+| `policy_framework_terms/QuaternionCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`orientation`; `geometry_msgs/QuaternionStamped`), `timeout`, `target_frame` (required), `components` (default `[w, x, y, z]`, the mjlab order; `[x, y, z, w]` for the one of the message; all four are needed), `neutral` or `controlled_frame` → the normalized quaternion, **w first** by default, its sign kept; otherwise as `PositionCommandTerm`, and `neutral` for a quaternion with a zero norm too |
+| `policy_framework_terms/PoseCommandTerm` | ObservationTerm (a `CommandTerm`) | `topic` (`pose`; `geometry_msgs/PoseStamped`), `timeout`, `target_frame` (required), `components` (default `[x, y, z, qw, qx, qy, qz]`; all four of the quaternion or none, e.g. `[x, y, z]` to ignore the orientation), `neutral` or `controlled_frame` → the values of `PositionCommandTerm` then of `QuaternionCommandTerm`; `neutral` as a whole when either is written and invalid |
+
+The terms were in `policy_framework_mjlab`: their former names (e.g.
+`policy_framework_mjlab/TwistCommandTerm`) still load, for existing configurations.
 
 Source and executor `topic` parameters default to `~/<name>` (also when empty).
 
@@ -571,7 +578,7 @@ loco:
   preprocessor: policy_framework_mjlab/MjlabPreprocessor
   terms:
     command:
-      type: policy_framework_mjlab/TwistCommandTerm
+      type: policy_framework_terms/TwistCommandTerm
       topic: /cmd_vel
 ```
 
@@ -580,7 +587,7 @@ to the training range:
 
 ```yaml
     ref_base_lin_vel_b:
-      type: policy_framework_mjlab/TwistCommandTerm
+      type: policy_framework_terms/TwistCommandTerm
       topic: /cmd_vel
       components: [linear.x, linear.y, linear.z]
       range:

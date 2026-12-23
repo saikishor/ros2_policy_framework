@@ -89,6 +89,10 @@ The packages
    generic plugins (ONNX inference, input sources, the concat/split stages, executors), and the safety layer: the
    built-in monitor checks, the ``SafetyCheck`` plugins and the fault reactions.
 
+``policy_framework_terms``
+   Observation terms that are not tied to a training framework: user commands and values set by
+   the operator (:doc:`terms`).
+
 ``policy_framework_mjlab``
    Everything specific to policies exported by mjlab and pal_mjlab: how their observation is
    laid out, how their actions are scaled, where their gains go, and the configuration and
@@ -159,6 +163,9 @@ shared ``topic`` parameter is in ``params/plugins/sources/topic_parameters.yaml`
 
 ``policy_framework/plugin_interfaces.hpp`` includes every interface except the observation
 terms, for a plugin that needs several of them.
+
+``policy_framework_terms`` is flat (``include/``, ``src/``, ``test/``). Its headers are installed:
+other packages can derive from its terms.
 
 ``policy_framework_mjlab`` is small and stays flat (``include/``, ``src/``, ``test/``,
 ``params/``). Its test-only plugins are in ``test/plugins/``, and the deployment
