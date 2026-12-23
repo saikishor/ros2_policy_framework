@@ -31,7 +31,7 @@
 #include "policy_framework/interfaces/observation_term.hpp"
 #include "rclcpp/rclcpp.hpp"
 
-namespace policy_framework_mjlab_test
+namespace policy_framework_terms_test
 {
 
 /// A term loaded by its plugin name, as a preprocessor does, with a publisher on its topic.
@@ -160,6 +160,6 @@ private:
   rclcpp::executors::SingleThreadedExecutor exec_;
 };
 
-}  // namespace policy_framework_mjlab_test
+}  // namespace policy_framework_terms_test
 
 #endif  // STAMPED_COMMAND_TERM_FIXTURE_HPP_

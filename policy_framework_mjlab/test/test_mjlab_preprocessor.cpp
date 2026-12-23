@@ -520,7 +520,7 @@ TEST(MjlabPreprocessor, RejectsParametersOfTermsAndInputsTheModelDoesNotHave)
     MjlabPreprocessor pre;
     EXPECT_THROW(
       pre.configure(
-        make_context({{"p.terms.comand.type", "policy_framework_mjlab/TwistCommandTerm"}}),
+        make_context({{"p.terms.comand.type", "policy_framework_terms/TwistCommandTerm"}}),
         twist_model(1), state),
       std::runtime_error);
   }
@@ -558,7 +558,7 @@ TEST(MjlabPreprocessor, TermPluginReplacesABuiltinTerm)
   MjlabPreprocessor pre;
   pre.configure(
     make_context(
-      {{"p.terms.command.type", "policy_framework_mjlab/TwistCommandTerm"},
+      {{"p.terms.command.type", "policy_framework_terms/TwistCommandTerm"},
        {"p.terms.command.topic", "/test_pre_cmd_vel"}}),
     model, state);
   EXPECT_FALSE(state.find("cmd_vel/linear.x").has_value());
@@ -594,7 +594,7 @@ TEST(MjlabPreprocessor, TermPluginProvidesATermUnknownToThePreprocessor)
   DataStore state;
   MjlabPreprocessor pre;
   pre.configure(
-    make_context({{"p.terms.my_velocity.type", "policy_framework_mjlab/TwistCommandTerm"}}), model,
+    make_context({{"p.terms.my_velocity.type", "policy_framework_terms/TwistCommandTerm"}}), model,
     state);
   EXPECT_EQ(pre.history_length(), 2U);
 }

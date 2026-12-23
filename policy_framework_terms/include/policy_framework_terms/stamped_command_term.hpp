@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK_MJLAB__STAMPED_COMMAND_TERM_HPP_
-#define POLICY_FRAMEWORK_MJLAB__STAMPED_COMMAND_TERM_HPP_
+#ifndef POLICY_FRAMEWORK_TERMS__STAMPED_COMMAND_TERM_HPP_
+#define POLICY_FRAMEWORK_TERMS__STAMPED_COMMAND_TERM_HPP_
 
 #include <Eigen/Geometry>
 
@@ -35,7 +35,7 @@
 #include "policy_framework/interfaces/observation_term.hpp"
 #include "rclcpp/logging.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 /**
@@ -343,6 +343,6 @@ private:
   std::optional<size_t> source_;            ///< Of source_name_; empty: it cannot be transformed.
 };
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-#endif  // POLICY_FRAMEWORK_MJLAB__STAMPED_COMMAND_TERM_HPP_
+#endif  // POLICY_FRAMEWORK_TERMS__STAMPED_COMMAND_TERM_HPP_

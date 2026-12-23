@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "policy_framework_mjlab/scalar_term.hpp"
+#include "policy_framework_terms/scalar_term.hpp"
 
 #include <cmath>
 #include <limits>
@@ -22,7 +22,7 @@
 
 #include "pluginlib/class_list_macros.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 size_t ScalarTerm::configure(
@@ -93,6 +93,6 @@ double ScalarTerm::compute(
   return clock_->now().seconds();
 }
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-PLUGINLIB_EXPORT_CLASS(policy_framework_mjlab::ScalarTerm, policy_framework::ObservationTerm)
+PLUGINLIB_EXPORT_CLASS(policy_framework_terms::ScalarTerm, policy_framework::ObservationTerm)

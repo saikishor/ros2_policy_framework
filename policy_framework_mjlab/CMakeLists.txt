@@ -21,11 +21,6 @@ ament_auto_find_build_dependencies()
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/mjlab_preprocessor.cpp
   src/mjlab_postprocessor.cpp
-  src/twist_command_term.cpp
-  src/scalar_term.cpp
-  src/position_command_term.cpp
-  src/quaternion_command_term.cpp
-  src/pose_command_term.cpp
   src/extra_inputs.cpp
 )
 # Not linked by ament_auto (fmt exports only CMake targets); its headers use it too.
@@ -42,10 +37,11 @@ pluginlib_export_plugin_description_file(policy_framework_mjlab extra_input_plug
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   find_package(ament_cmake_pytest REQUIRED)
+  find_package(geometry_msgs REQUIRED)
   # Test-only term plugins (installed and registered only with BUILD_TESTING).
   foreach(term IN ITEMS frame_position_term vector_term)
     add_library(${term} SHARED test/plugins/${term}.cpp)
-    target_link_libraries(${term} ${PROJECT_NAME})
+    target_link_libraries(${term} ${PROJECT_NAME} ${geometry_msgs_TARGETS})
     install(TARGETS ${term} DESTINATION lib)
   endforeach()
   pluginlib_export_plugin_description_file(policy_framework test/plugins/test_plugins.xml)
@@ -55,28 +51,12 @@ if(BUILD_TESTING)
     TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
   ament_add_gtest(test_mjlab_postprocessor test/test_mjlab_postprocessor.cpp)
   target_link_libraries(test_mjlab_postprocessor ${PROJECT_NAME})
-  ament_add_gtest(test_twist_command_term test/test_twist_command_term.cpp)
-  target_link_libraries(test_twist_command_term ${PROJECT_NAME})
-  ament_add_gtest(test_scalar_term test/test_scalar_term.cpp)
-  target_link_libraries(test_scalar_term ${PROJECT_NAME})
-  ament_add_gtest(test_position_command_term test/test_position_command_term.cpp)
-  target_link_libraries(test_position_command_term ${PROJECT_NAME})
-  target_compile_definitions(test_position_command_term PRIVATE
-    TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
-  ament_add_gtest(test_quaternion_command_term test/test_quaternion_command_term.cpp)
-  target_link_libraries(test_quaternion_command_term ${PROJECT_NAME})
-  target_compile_definitions(test_quaternion_command_term PRIVATE
-    TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
-  ament_add_gtest(test_pose_command_term test/test_pose_command_term.cpp)
-  target_link_libraries(test_pose_command_term ${PROJECT_NAME})
-  target_compile_definitions(test_pose_command_term PRIVATE
-    TEST_URDF="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/urdf/test_robot.urdf")
   ament_add_gtest(test_term_max_age test/test_term_max_age.cpp)
-  target_link_libraries(test_term_max_age ${PROJECT_NAME})
+  target_link_libraries(test_term_max_age ${PROJECT_NAME} ${geometry_msgs_TARGETS})
   target_compile_definitions(test_term_max_age PRIVATE
     TEST_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/models/sensor.onnx")
   ament_add_gtest(test_shared_command_source test/test_shared_command_source.cpp)
-  target_link_libraries(test_shared_command_source ${PROJECT_NAME})
+  target_link_libraries(test_shared_command_source ${PROJECT_NAME} ${geometry_msgs_TARGETS})
   target_compile_definitions(test_shared_command_source PRIVATE
     TEST_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/../policy_framework/test/fixtures/models/command.onnx")
   ament_add_gtest(test_shipped_models test/test_shipped_models.cpp TIMEOUT 300)

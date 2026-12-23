@@ -12,15 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK_MJLAB__TWIST_COMMAND_TERM_HPP_
-#define POLICY_FRAMEWORK_MJLAB__TWIST_COMMAND_TERM_HPP_
+#ifndef POLICY_FRAMEWORK_TERMS__TWIST_COMMAND_TERM_HPP_
+#define POLICY_FRAMEWORK_TERMS__TWIST_COMMAND_TERM_HPP_
 
 #include <vector>
 
 #include "geometry_msgs/msg/twist.hpp"
 #include "policy_framework/interfaces/observation_term.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 /**
@@ -65,6 +65,6 @@ private:
   std::vector<double> max_;
 };
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-#endif  // POLICY_FRAMEWORK_MJLAB__TWIST_COMMAND_TERM_HPP_
+#endif  // POLICY_FRAMEWORK_TERMS__TWIST_COMMAND_TERM_HPP_

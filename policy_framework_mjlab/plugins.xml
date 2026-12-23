@@ -7,24 +7,4 @@
     type="policy_framework_mjlab::MjlabPostprocessor" base_class_type="policy_framework::Postprocessor">
     <description>Scales mjlab actions into joint position references and sends policy gains.</description>
   </class>
-  <class name="policy_framework_mjlab/TwistCommandTerm"
-    type="policy_framework_mjlab::TwistCommandTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>mjlab velocity command term read directly from a geometry_msgs/Twist topic.</description>
-  </class>
-  <class name="policy_framework_mjlab/ScalarTerm"
-    type="policy_framework_mjlab::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>One-value observation term set by a parameter or a std_msgs/Float64 topic; not ready until set.</description>
-  </class>
-  <class name="policy_framework_mjlab/PositionCommandTerm"
-    type="policy_framework_mjlab::PositionCommandTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>Position command (x, y, z) read from a geometry_msgs/PointStamped topic; a neutral position without a usable one.</description>
-  </class>
-  <class name="policy_framework_mjlab/QuaternionCommandTerm"
-    type="policy_framework_mjlab::QuaternionCommandTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>Normalized orientation command (w, x, y, z) read from a geometry_msgs/QuaternionStamped topic; a neutral orientation without a usable one.</description>
-  </class>
-  <class name="policy_framework_mjlab/PoseCommandTerm"
-    type="policy_framework_mjlab::PoseCommandTerm" base_class_type="policy_framework::ObservationTerm">
-    <description>Pose command (x, y, z, qw, qx, qy, qz) read from a geometry_msgs/PoseStamped topic; a neutral pose without a usable one.</description>
-  </class>
 </library>

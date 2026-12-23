@@ -12,21 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "policy_framework_mjlab/quaternion_command_term.hpp"
+#include "policy_framework_terms/position_command_term.hpp"
 
 #include "pluginlib/class_list_macros.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
-QuaternionCommandTerm::Values QuaternionCommandTerm::values(
-  const geometry_msgs::msg::QuaternionStamped & msg) const
+PositionCommandTerm::Values PositionCommandTerm::values(
+  const geometry_msgs::msg::PointStamped & msg) const
 {
-  const auto & q = msg.quaternion;
-  return {{q.w, q.x, q.y, q.z}};
+  return {{msg.point.x, msg.point.y, msg.point.z}};
 }
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
 PLUGINLIB_EXPORT_CLASS(
-  policy_framework_mjlab::QuaternionCommandTerm, policy_framework::ObservationTerm)
+  policy_framework_terms::PositionCommandTerm, policy_framework::ObservationTerm)

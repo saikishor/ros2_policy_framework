@@ -12,17 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK_MJLAB__POSE_COMMAND_TERM_HPP_
-#define POLICY_FRAMEWORK_MJLAB__POSE_COMMAND_TERM_HPP_
+#ifndef POLICY_FRAMEWORK_TERMS__POSE_COMMAND_TERM_HPP_
+#define POLICY_FRAMEWORK_TERMS__POSE_COMMAND_TERM_HPP_
 
 #include "geometry_msgs/msg/pose_stamped.hpp"
-#include "policy_framework_mjlab/stamped_command_term.hpp"
+#include "policy_framework_terms/stamped_command_term.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 /**
- * @brief `policy_framework_mjlab/PoseCommandTerm`: the pose of a geometry_msgs/PoseStamped topic
+ * @brief `policy_framework_terms/PoseCommandTerm`: the pose of a geometry_msgs/PoseStamped topic
  *        (default `pose`) as a user command, e.g. a goal pose, selected with
  *        `<policy>.terms.<term>.type`.
  *
@@ -45,6 +45,6 @@ protected:
   Values values(const geometry_msgs::msg::PoseStamped & msg) const override;
 };
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-#endif  // POLICY_FRAMEWORK_MJLAB__POSE_COMMAND_TERM_HPP_
+#endif  // POLICY_FRAMEWORK_TERMS__POSE_COMMAND_TERM_HPP_

@@ -1,0 +1,44 @@
+<library path="policy_framework_terms">
+  <class name="policy_framework_terms/TwistCommandTerm"
+    type="policy_framework_terms::TwistCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Velocity command term read directly from a geometry_msgs/Twist topic.</description>
+  </class>
+  <class name="policy_framework_terms/ScalarTerm"
+    type="policy_framework_terms::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>One-value observation term set by a parameter or a std_msgs/Float64 topic; not ready until set.</description>
+  </class>
+  <class name="policy_framework_terms/PositionCommandTerm"
+    type="policy_framework_terms::PositionCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Position command (x, y, z) read from a geometry_msgs/PointStamped topic; a neutral position without a usable one.</description>
+  </class>
+  <class name="policy_framework_terms/QuaternionCommandTerm"
+    type="policy_framework_terms::QuaternionCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Normalized orientation command (w, x, y, z) read from a geometry_msgs/QuaternionStamped topic; a neutral orientation without a usable one.</description>
+  </class>
+  <class name="policy_framework_terms/PoseCommandTerm"
+    type="policy_framework_terms::PoseCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Pose command (x, y, z, qw, qx, qy, qz) read from a geometry_msgs/PoseStamped topic; a neutral pose without a usable one.</description>
+  </class>
+  <!-- Former names of the terms, when they were in policy_framework_mjlab, for existing
+       configurations. Here because pluginlib looks for a library in the package exporting it. -->
+  <class name="policy_framework_mjlab/TwistCommandTerm"
+    type="policy_framework_terms::TwistCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Former name of policy_framework_terms/TwistCommandTerm.</description>
+  </class>
+  <class name="policy_framework_mjlab/ScalarTerm"
+    type="policy_framework_terms::ScalarTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Former name of policy_framework_terms/ScalarTerm.</description>
+  </class>
+  <class name="policy_framework_mjlab/PositionCommandTerm"
+    type="policy_framework_terms::PositionCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Former name of policy_framework_terms/PositionCommandTerm.</description>
+  </class>
+  <class name="policy_framework_mjlab/QuaternionCommandTerm"
+    type="policy_framework_terms::QuaternionCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Former name of policy_framework_terms/QuaternionCommandTerm.</description>
+  </class>
+  <class name="policy_framework_mjlab/PoseCommandTerm"
+    type="policy_framework_terms::PoseCommandTerm" base_class_type="policy_framework::ObservationTerm">
+    <description>Former name of policy_framework_terms/PoseCommandTerm.</description>
+  </class>
+</library>

@@ -23,13 +23,13 @@
 #include <vector>
 
 #include "geometry_msgs/msg/twist.hpp"
-#include "policy_framework_mjlab/twist_command_term.hpp"
+#include "policy_framework_terms/twist_command_term.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 using policy_framework::DataStore;
 using policy_framework::ModelInfo;
 using policy_framework::TensorMap;
-using policy_framework_mjlab::TwistCommandTerm;
+using policy_framework_terms::TwistCommandTerm;
 using Twist = geometry_msgs::msg::Twist;
 
 namespace

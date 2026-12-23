@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef POLICY_FRAMEWORK_MJLAB__SCALAR_TERM_HPP_
-#define POLICY_FRAMEWORK_MJLAB__SCALAR_TERM_HPP_
+#ifndef POLICY_FRAMEWORK_TERMS__SCALAR_TERM_HPP_
+#define POLICY_FRAMEWORK_TERMS__SCALAR_TERM_HPP_
 
 #include <atomic>
 #include <limits>
@@ -22,11 +22,11 @@
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/float64.hpp"
 
-namespace policy_framework_mjlab
+namespace policy_framework_terms
 {
 
 /**
- * @brief `policy_framework_mjlab/ScalarTerm`: a one-value observation term set by an operator,
+ * @brief `policy_framework_terms/ScalarTerm`: a one-value observation term set by an operator,
  *        e.g. a carried payload mass, selected with `<policy>.terms.<term>.type`.
  *
  * Parameters (under `<policy>.terms.<term>.`):
@@ -63,6 +63,6 @@ private:
   rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr sub_;
 };
 
-}  // namespace policy_framework_mjlab
+}  // namespace policy_framework_terms
 
-#endif  // POLICY_FRAMEWORK_MJLAB__SCALAR_TERM_HPP_
+#endif  // POLICY_FRAMEWORK_TERMS__SCALAR_TERM_HPP_

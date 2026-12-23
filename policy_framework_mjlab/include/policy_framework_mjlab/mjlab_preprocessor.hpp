@@ -73,7 +73,7 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
  * Term plugins: with `<policy>.terms.<term>.type` set, the term is a
  * policy_framework::ObservationTerm plugin of that class (parameters under
  * `<policy>.terms.<term>.`) instead of the built-in one. This replaces a built-in term (e.g.
- * `command` from a topic with policy_framework_mjlab/TwistCommandTerm) or adds a term the list
+ * `command` from a topic with policy_framework_terms/TwistCommandTerm) or adds a term the list
  * above does not know. History and layout apply to plugin terms as to built-in ones; the cycle
  * is skipped while a plugin term is not ready().
  *

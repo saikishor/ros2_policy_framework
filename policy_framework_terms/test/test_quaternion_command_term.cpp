@@ -27,12 +27,12 @@
 using geometry_msgs::msg::QuaternionStamped;
 using Names = std::vector<std::string>;
 using Values = std::vector<float>;
-using Fixture = policy_framework_mjlab_test::StampedCommandTermFixture<QuaternionStamped>;
+using Fixture = policy_framework_terms_test::StampedCommandTermFixture<QuaternionStamped>;
 
 namespace
 {
 
-constexpr char kPlugin[] = "policy_framework_mjlab/QuaternionCommandTerm";
+constexpr char kPlugin[] = "policy_framework_terms/QuaternionCommandTerm";
 
 QuaternionStamped message(
   double w, double x, double y, double z, int sec, const std::string & frame = "base_link")

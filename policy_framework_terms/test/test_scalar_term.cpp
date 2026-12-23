@@ -22,14 +22,14 @@
 #include <thread>
 #include <vector>
 
-#include "policy_framework_mjlab/scalar_term.hpp"
+#include "policy_framework_terms/scalar_term.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/float64.hpp"
 
 using policy_framework::DataStore;
 using policy_framework::ModelInfo;
 using policy_framework::TensorMap;
-using policy_framework_mjlab::ScalarTerm;
+using policy_framework_terms::ScalarTerm;
 
 namespace
 {
