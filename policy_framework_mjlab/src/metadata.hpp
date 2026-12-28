@@ -139,23 +139,21 @@ inline std::vector<double> apply_default_joint_pos_offsets(
   std::vector<double> offsets;
   for (size_t i = 0; i < names.size(); ++i)
   {
-    const auto & name = names[i];
-    offsets.push_back(policy_framework::get_parameter<double>(ctx, group + "." + name, 0.0));
-    if (!std::isfinite(offsets.back()))
+    const double offset = policy_framework::get_parameter<double>(ctx, group + "." + names[i], 0.0);
+    if (!std::isfinite(offset))
     {
-      throw std::runtime_error(fmt::format("{}.{}.{} is not finite", ctx.name, group, name));
+      throw std::runtime_error(fmt::format("{}.{}.{} is not finite", ctx.name, group, names[i]));
     }
-    const double trained = defaults[i];
-    defaults[i] += offsets.back();
-    if (std::abs(offsets.back()) > 0.0)
+    offsets.push_back(offset);
+    if (std::abs(offset) > 0.0)
     {
       RCLCPP_WARN(
         ctx.node->get_logger().get_child(ctx.name), "%s",
         fmt::format(
-          "{} of {}: default position {:.4f} corrected to {:.4f} (default_joint_pos_offset "
-          "{:+.4f})",
-          use, name, trained, defaults[i], offsets.back())
+          "{} of {}: default position {:.4f} corrected to {:.4f} ({} {:+.4f})", use, names[i],
+          defaults[i], defaults[i] + offset, group, offset)
           .c_str());
+      defaults[i] += offset;
     }
   }
   return offsets;
