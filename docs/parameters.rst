@@ -262,6 +262,7 @@ Defined in ``policy_framework_mjlab/params/mjlab_postprocessor_parameters.yaml``
    :prefix: <policy>
 
 .. generate_parameter_library_details:: ../policy_framework_mjlab/params/mjlab_postprocessor_parameters.yaml
+   parameters_context/mjlab_postprocessor.yaml
 
 ``mjlab_preprocessor``
 ^^^^^^^^^^^^^^^^^^^^^^

@@ -1,6 +1,12 @@
 # Context for the generate_parameter_library_details directive of mjlab_preprocessor (parameters.rst):
 # parameters declared in code, because their names come from the model. Each key is rendered as
 # a parameter entry; a key matching no generated parameter is appended after them.
+"default_joint_pos_offset.<joint> (double)": |
+  Correction of the default position of <joint> on a robot whose encoder zero is wrong: encoder
+  reading minus true position, in rad (m for a prismatic joint). Read by both mjlab stages. An
+  offset of a joint not in the model's joint_names is refused (a typo).
+  Default:  0.0
+  Constraints: finite
 "terms.<term>.type (string)": |
   ObservationTerm plugin class computing the term <term> of the model's observation_names.
   Unset: the built-in term of that name. Declared when the policy is configured. A

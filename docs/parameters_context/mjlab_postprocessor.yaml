@@ -1,0 +1,8 @@
+# Context for the generate_parameter_library_details directive of mjlab_postprocessor (parameters.rst):
+# parameters declared in code, because their names come from the model.
+"default_joint_pos_offset.<joint> (double)": |
+  Correction of the default position of <joint> on a robot whose encoder zero is wrong: encoder
+  reading minus true position, in rad (m for a prismatic joint). Read by both mjlab stages. An
+  offset of a joint not in the model's joint_names is refused (a typo).
+  Default:  0.0
+  Constraints: finite
