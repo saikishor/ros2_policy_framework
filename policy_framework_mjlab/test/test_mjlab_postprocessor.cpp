@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <thread>
@@ -98,6 +99,42 @@ TEST(MjlabPostprocessor, PalExportsNameTheirActionJointsAndOffsets)
   post2.configure(make_context({{"p.velocity_interface", ""}}), m, other);
   ASSERT_TRUE(post2.compute(out, 0.0, other));
   EXPECT_DOUBLE_EQ(other.get(other.index("c/position")), 2.0 * 0.5 + 0.3);
+}
+
+TEST(MjlabPostprocessor, DefaultJointPosOffsetShiftsTheCommands)
+{
+  const std::vector<rclcpp::Parameter> offset{{"p.default_joint_pos_offset.c", 0.0611}};
+  auto m = model();
+  const auto out = m.outputs;  // zero actions: the commands are the defaults
+  DataStore commands;
+  MjlabPostprocessor post;
+  post.configure(make_context(offset), m, commands);
+  ASSERT_TRUE(post.compute(out, 0.0, commands));
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("a/position")), 0.1);
+  EXPECT_DOUBLE_EQ(commands.get(commands.index("c/position")), 0.3 + 0.0611);
+
+  // Also on top of the action_offset of pal_mjlab exports, by name: their order differs.
+  m.metadata["action_joint_names"] = "c,a";
+  m.metadata["action_offset"] = "1.0,2.0";
+  DataStore other;
+  MjlabPostprocessor post2;
+  post2.configure(make_context(offset), m, other);
+  ASSERT_TRUE(post2.compute(out, 0.0, other));
+  EXPECT_DOUBLE_EQ(other.get(other.index("c/position")), 1.0 + 0.0611);
+  EXPECT_DOUBLE_EQ(other.get(other.index("a/position")), 2.0);
+}
+
+TEST(MjlabPostprocessor, RejectsAnInvalidDefaultJointPosOffset)
+{
+  for (const auto & bad :
+       {rclcpp::Parameter("p.default_joint_pos_offset.typo", 0.1),
+        rclcpp::Parameter("p.default_joint_pos_offset.a", std::nan(""))})
+  {
+    DataStore commands;
+    MjlabPostprocessor post;
+    EXPECT_THROW(post.configure(make_context({bad}), model(), commands), std::runtime_error)
+      << bad.get_name();
+  }
 }
 
 TEST(MjlabPostprocessor, GainsCanBeWrittenAsCommandsForAControllerSidePdLaw)
