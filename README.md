@@ -561,24 +561,10 @@ loco_v2700:
 
 ### Joints with a wrong encoder zero
 
-`<policy>.default_joint_pos_offset.<joint>` (default 0) corrects the default position of a joint
-whose encoder zero is wrong on one robot, without changing the model. It is the encoder reading
-minus the true position. Both mjlab stages read it: it is subtracted from `joint_pos` (and from
-the robot state that starts a motion `command`) and added to the position reference. The PD law
-needs no correction, since its reference and its measurement then have the same error. Every
-policy of the robot needs it, e.g. in a `config:=` file of the Kangaroo launch:
-
-```yaml
-policies: [loco_v1741, loco_v1740]
-robot: &robot
-  default_joint_pos_offset: {leg_left_4_joint: 0.0611}  # reads 0.0611 rad too high
-loco_v1741: {<<: *robot, model: loco/v1741}
-loco_v1740: {<<: *robot, model: loco/v1740}
-```
-
-An unknown joint or a non-finite value fails the configuration. Everything else still uses the
-uncorrected reading: joint limits, kinematics, TF, and any homing motion, which needs the same
-offset so that the joint does not jump when the policy starts.
+`<policy>.default_joint_pos_offset.<joint>` (rad, default 0; encoder reading minus true position)
+corrects the default position of a joint in both mjlab stages, on one robot, without changing the
+model. Set it for every policy of the robot, and give any homing motion the same offset. Example
+and limits: "Joints with a wrong encoder zero" in [`docs/mjlab.rst`](docs/mjlab.rst).
 
 ### Observation term plugins
 
