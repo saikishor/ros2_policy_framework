@@ -438,6 +438,9 @@ launch:
    loco_v1741: {<<: *robot, model: loco/v1741}
    loco_v1740: {<<: *robot, model: loco/v1740}
 
+When a policy is configured, each stage logs a warning for every joint it corrects, with the
+default position before and after. No such warning for a policy means that it runs uncorrected.
+
 An offset of a joint the model does not have, or one that is not finite, fails the
 configuration. Everything else still uses the uncorrected reading: the joint limits, the
 kinematics, TF, and any homing motion. Give the homing motion the same offset, or the joint
