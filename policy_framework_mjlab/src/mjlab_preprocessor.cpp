@@ -272,11 +272,8 @@ void MjlabPreprocessor::configure(
 {
   const auto & md = model.metadata;
   auto [joints, defaults] = policy_framework_mjlab::joints(md, "observation_joint_names");
-  const auto zero_offsets = default_joint_pos_offsets(ctx, md, joints);
-  for (size_t i = 0; i < defaults.size(); ++i)
-  {
-    defaults[i] += zero_offsets[i];
-  }
+  const auto zero_offsets =
+    apply_default_joint_pos_offsets(ctx, md, joints, defaults, "Observed joint_pos");
   const auto cmd_it = md.find("command_names");
   const bool motion = cmd_it != md.end() && cmd_it->second == "motion";
 
