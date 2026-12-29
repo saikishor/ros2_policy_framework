@@ -124,6 +124,24 @@ TEST(MjlabPostprocessor, DefaultJointPosOffsetShiftsTheCommands)
   EXPECT_DOUBLE_EQ(other.get(other.index("a/position")), 2.0);
 }
 
+TEST(MjlabPostprocessor, TheOffsetOfTheRobotAddsToTheOneOfThePolicy)
+{
+  const auto m = model();  // zero actions: the commands are the defaults
+  DataStore commands;
+  MjlabPostprocessor post;
+  // `other`: a joint of the robot that this model does not have.
+  post.configure(
+    make_context(
+      {{"joint_position_offset.a", 0.05},
+       {"joint_position_offset.c", 0.05},
+       {"joint_position_offset.other", 0.05},
+       {"p.default_joint_pos_offset.c", -0.02}}),
+    m, commands);
+  ASSERT_TRUE(post.compute(m.outputs, 0.0, commands));
+  EXPECT_NEAR(commands.get(commands.index("a/position")), 0.1 + 0.05, 1e-9);
+  EXPECT_NEAR(commands.get(commands.index("c/position")), 0.3 + 0.05 - 0.02, 1e-9);
+}
+
 TEST(MjlabPostprocessor, RejectsAnInvalidDefaultJointPosOffset)
 {
   for (const auto & bad :

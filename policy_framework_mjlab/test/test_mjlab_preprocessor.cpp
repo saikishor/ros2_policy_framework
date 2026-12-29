@@ -437,6 +437,32 @@ TEST(MjlabPreprocessor, DefaultJointPosOffsetCorrectsJointPosAndTheMotionSeed)
   }
 }
 
+TEST(MjlabPreprocessor, TheOffsetOfTheRobotAddsToTheOneOfThePolicy)
+{
+  const auto model = motion_model();
+  DataStore state = motion_state();
+  set(state, "a/position", 0.1 + 0.05);
+  set(state, "b/position", 0.2 + 0.05 - 0.02);
+  set(state, "b/velocity", 3.0);
+  MjlabPreprocessor pre;
+  pre.configure(
+    make_context(
+      {{"joint_position_offset.a", 0.05},
+       {"joint_position_offset.b", 0.05},
+       {"p.default_joint_pos_offset.b", -0.02}}),
+    model, state);
+  pre.activate();
+  TensorMap inputs = model.inputs;
+  ASSERT_TRUE(pre.compute(state, model.outputs, inputs));
+  const Floats expected{0.1F, 0.2F, 0.0F, 3.0F, 0.0F, 0.0F};  // command (pos, vel), joint_pos
+  const auto & obs = inputs.at("obs").data;
+  ASSERT_EQ(obs.size(), expected.size());
+  for (size_t i = 0; i < obs.size(); ++i)
+  {
+    EXPECT_NEAR(obs[i], expected[i], 1e-6) << i;
+  }
+}
+
 TEST(MjlabPreprocessor, RejectsAnInvalidDefaultJointPosOffset)
 {
   for (const auto & bad :

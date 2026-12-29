@@ -16,7 +16,7 @@ mjlab_postprocessor:
   position_interface:
     type: string
     default_value: "position"
-    description: "Command entries <joint>/<position_interface> receive action_scale * action + default_joint_pos (plus default_joint_pos_offset.<joint>)."
+    description: "Command entries <joint>/<position_interface> receive action_scale * action + default_joint_pos (plus default_joint_pos_offset.<joint> and the joint_position_offset.<joint> of the host)."
     read_only: true
     validation:
       not_empty<>: null
