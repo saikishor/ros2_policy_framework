@@ -16,8 +16,10 @@
 #define POLICY_FRAMEWORK__INTERFACES__PLUGIN_CONTEXT_HPP_
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -121,6 +123,54 @@ T get_parameter(const PluginContext & ctx, const std::string & param, const T & 
   return ctx.node->get_parameter(full).template get_value<T>();
 }
 
+/// get_parameter() of a double, default 0. @throws std::runtime_error when it is not finite.
+inline double finite_parameter(const PluginContext & ctx, const std::string & param)
+{
+  const double value = get_parameter<double>(ctx, param, 0.0);
+  if (!std::isfinite(value))
+  {
+    throw std::runtime_error(ctx.name + "." + param + " is not finite");
+  }
+  return value;
+}
+
+/// Host parameter group `joint_position_offset.<joint>`, see joint_position_offset().
+inline constexpr char kJointPositionOffset[] = "joint_position_offset";
+
+/**
+ * @brief Error of the encoder zero of @p joint on this robot: the host parameter
+ *        `joint_position_offset.<joint>`, encoder reading minus true position (rad, m).
+ *
+ * State entries hold the reading. A plugin that compares one with a true position (of the model,
+ * of a motion) removes the offset from it, and adds it to a position reference it commands. A PD
+ * law needs neither: its reference and its measurement have the same error. Declares the
+ * parameter: call it while configuring.
+ * @return The offset, 0 when not set.
+ * @throws std::runtime_error when it is not finite.
+ */
+inline double joint_position_offset(
+  const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & joint)
+{
+  return finite_parameter({node, kJointPositionOffset}, joint);
+}
+
+/// @return The keys of the parameter overrides `<group>.<key>`, declared or not.
+inline std::vector<std::string> override_keys(
+  const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & group)
+{
+  const auto prefix = group + ".";
+  std::vector<std::string> keys;
+  for (const auto & [param, value] :
+       node->get_node_parameters_interface()->get_parameter_overrides())
+  {
+    if (param.rfind(prefix, 0) == 0)
+    {
+      keys.push_back(param.substr(prefix.size()));
+    }
+  }
+  return keys;
+}
+
 /**
  * @brief Find a parameter override `<ctx.name>.<group>.<key>` whose key is none of @p known.
  *
@@ -135,21 +185,15 @@ inline std::optional<std::string> unknown_parameter(
   const PluginContext & ctx, const std::string & group, const std::vector<std::string> & known,
   bool nested = false)
 {
-  const auto prefix = ctx.name + "." + group + ".";
-  for (const auto & [param, value] :
-       ctx.node->get_node_parameters_interface()->get_parameter_overrides())
+  const auto full_group = ctx.name + "." + group;
+  for (const auto & key : override_keys(ctx.node, full_group))
   {
-    if (param.rfind(prefix, 0) != 0)
-    {
-      continue;
-    }
-    const auto key = param.substr(prefix.size());
     const bool found = std::any_of(
       known.begin(), known.end(), [&](const std::string & name)
       { return nested ? key.rfind(name + ".", 0) == 0 : key == name; });
     if (!found)
     {
-      return param;
+      return full_group + "." + key;
     }
   }
   return std::nullopt;

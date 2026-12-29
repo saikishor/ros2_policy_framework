@@ -93,6 +93,10 @@ namespace policy_framework
  *   policy_kinematics() in PluginContext::kinematics, which always matches the state their step
  *   reads: the same model when the step runs in the host's thread, a second one updated by
  *   step() from its own state when it runs in another thread.
+ * - `joint_position_offset.<joint>` (double per joint name, default 0): encoder reading minus true
+ *   position of a joint whose encoder zero is wrong on this robot (see joint_position_offset()).
+ *   Removed from the positions given to the kinematics, and read by the plugins that correct
+ *   them (the mjlab stages, for every policy). The state entries keep the reading.
  *
  * A cycle: [controller: copy state interfaces] → read_sources() → update_kinematics() →
  * apply_safety_reset() → update_safety() → step() (unless a latched reaction is active) →
@@ -288,6 +292,9 @@ private:
   void configure_kinematics(
     const rclcpp_lifecycle::LifecycleNode::SharedPtr & node, const std::string & robot_description,
     bool step_in_other_thread);
+  /// @throws std::runtime_error on a `joint_position_offset` that is not finite, or of a joint
+  ///         whose position is neither read nor commanded (a typo).
+  void check_joint_position_offsets(const rclcpp_lifecycle::LifecycleNode::SharedPtr & node) const;
   /// Update @p feed from the joint positions and velocities of @p state, once all were received.
   void update_kinematics(KinematicsFeed & feed, const DataStore & state) const;
 
@@ -307,6 +314,7 @@ private:
   // State indices of the kinematics joints, in joint_names() order.
   std::vector<size_t> kinematics_position_idx_;
   std::vector<size_t> kinematics_velocity_idx_;
+  std::vector<double> kinematics_offset_;  ///< Removed from the positions, see configure().
   std::vector<std::shared_ptr<InputSource>> sources_;
   /// Topic subscriptions of the observation terms of every policy, latched by step().
   std::shared_ptr<TopicCache> topics_;
