@@ -3,7 +3,8 @@
 # a parameter entry; a key matching no generated parameter is appended after them.
 "default_joint_pos_offset.<joint> (double)": |
   Correction of the default position of <joint> on a robot whose encoder zero is wrong: encoder
-  reading minus true position, in rad (m for a prismatic joint). Read by both mjlab stages. An
+  reading minus true position, in rad (m for a prismatic joint). Read by both mjlab stages, for
+  this policy only and on top of the joint_position_offset.<joint> of the host. An
   offset of a joint not in the model's joint_names is refused (a typo).
   Default:  0.0
   Constraints: finite
