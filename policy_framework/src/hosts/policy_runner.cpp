@@ -18,6 +18,7 @@
 #include <fmt/ranges.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -140,6 +141,7 @@ void PolicyRunner::configure(
       p.interruptible ? "true" : "false");
     pipeline_->add_policy(std::move(p));
   }
+  check_joint_position_offsets(node);  // once the policies registered their entries
 
   if (load_executors)
   {
@@ -853,6 +855,7 @@ void PolicyRunner::configure_kinematics(
 {
   kinematics_position_idx_.clear();
   kinematics_velocity_idx_.clear();
+  kinematics_offset_.clear();
   const auto params = kinematics::ParamListener(node, "kinematics").get_params();
   if (!params.enabled)
   {
@@ -880,8 +883,34 @@ void PolicyRunner::configure_kinematics(
   {
     kinematics_position_idx_.push_back(state_.add(j + "/position"));
     kinematics_velocity_idx_.push_back(state_.add(j + "/velocity"));
+    const double offset = joint_position_offset(node, j);
+    kinematics_offset_.push_back(offset);
+    if (std::abs(offset) > 0.0)
+    {
+      RCLCPP_WARN(
+        logger_, "%s",
+        fmt::format("Kinematics: {} {:+.4f} removed from {}", kJointPositionOffset, offset, j)
+          .c_str());
+    }
   }
   RCLCPP_INFO(logger_, "Kinematics over %zu joints", kinematics_.model->joint_names().size());
+}
+
+void PolicyRunner::check_joint_position_offsets(
+  const rclcpp_lifecycle::LifecycleNode::SharedPtr & node) const
+{
+  // Against the entries, not the joints of each policy: the policies may have different ones.
+  for (const auto & joint : override_keys(node, kJointPositionOffset))
+  {
+    joint_position_offset(node, joint);  // throws when not finite
+    if (!state_.find(joint + "/position") && !commands_.find(joint + "/position"))
+    {
+      throw std::runtime_error(
+        fmt::format(
+          "{}.{}: no policy, source or kinematics uses {}/position", kJointPositionOffset, joint,
+          joint));
+    }
+  }
 }
 
 void PolicyRunner::read_sources(double now)
@@ -905,7 +934,7 @@ void PolicyRunner::update_kinematics(KinematicsFeed & feed, const DataStore & st
   {
     const auto p = kinematics_position_idx_[j];
     const auto v = kinematics_velocity_idx_[j];
-    feed.q[static_cast<Eigen::Index>(j)] = state.get(p);
+    feed.q[static_cast<Eigen::Index>(j)] = state.get(p) - kinematics_offset_[j];
     feed.v[static_cast<Eigen::Index>(j)] = state.get(v);
     for (const auto i : {p, v})
     {

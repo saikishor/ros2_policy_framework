@@ -63,7 +63,9 @@ void projected_gravity(double w, double x, double y, double z, float out[3]);
  * default position of a joint whose encoder zero is wrong on this robot: `joint_pos` is then
  * `<joint>/position` - (default_joint_pos + offset), and the first motion `command` has the
  * offset removed. MjlabPostprocessor reads the same parameters. An offset of a joint not in
- * `joint_names`, or not finite, fails configure().
+ * `joint_names`, or not finite, fails configure(). The host parameter
+ * `joint_position_offset.<joint>` (see policy_framework::joint_position_offset()) is added to it,
+ * for every policy.
  *
  * History: each term is laid out as its own block, oldest first and newest last (matching
  * mjlab's per-term history with flattening). Its length is the term's

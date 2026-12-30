@@ -1422,6 +1422,49 @@ TEST_F(PolicyRunnerTest, PolicyKinematicsFollowsTheStateOfItsStepInAnotherThread
   EXPECT_NEAR(host->transform(imu).translation().y(), 1.0, 1e-9);
 }
 
+TEST_F(PolicyRunnerTest, TheJointPositionOffsetIsRemovedFromBothKinematics)
+{
+  step_in_other_thread = true;
+  auto params = runner_params("/runner_js_offset");
+  params.push_back({"kinematics.enabled", true});
+  params.push_back({"joint_position_offset.j1", M_PI / 2.0});
+  std::ifstream f(TEST_URDF);
+  std::stringstream urdf;
+  urdf << f.rdbuf();
+  configure(params, urdf.str());
+  auto & state = runner.state();
+  for (const auto & n : state.names())
+  {
+    state.set(state.index(n), 0.0, 1.0);
+  }
+  state.set(state.index("j1/position"), M_PI / 2.0, 1.0);  // at zero, read by a wrong encoder zero
+  runner.update_kinematics();
+  ASSERT_EQ(runner.step(state, runner.commands()), policy_framework::PolicyPipeline::Status::OK);
+  for (const auto & kin : {runner.kinematics(), runner.policy_kinematics()})
+  {
+    ASSERT_TRUE(kin->ready());
+    const auto imu = kin->transform(kin->frame("imu_link")).translation();
+    EXPECT_NEAR(imu.x(), 1.0, 1e-9);
+    EXPECT_NEAR(imu.y(), 0.0, 1e-9);
+  }
+  // The state keeps the reading: the PD feedback has the same error as its reference.
+  EXPECT_DOUBLE_EQ(state.get(state.index("j1/position")), M_PI / 2.0);
+}
+
+TEST_F(PolicyRunnerTest, RejectsAJointPositionOffsetOfAnUnknownJoint)
+{
+  auto params = runner_params("/runner_js_offset_typo");
+  params.push_back({"joint_position_offset.typo", 0.1});
+  EXPECT_THROW(configure(params), std::runtime_error);
+}
+
+TEST_F(PolicyRunnerTest, RejectsAJointPositionOffsetThatIsNotFinite)
+{
+  auto params = runner_params("/runner_js_offset_nan");
+  params.push_back({"joint_position_offset.j1", std::nan("")});
+  EXPECT_THROW(configure(params), std::runtime_error);  // also without the kinematics
+}
+
 TEST_F(PolicyRunnerTest, HasNoKinematicsByDefault)
 {
   configure(runner_params("/runner_js4"));

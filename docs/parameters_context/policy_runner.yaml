@@ -1,0 +1,9 @@
+# Context for the generate_parameter_library_details directive of policy_runner (parameters.rst):
+# parameters declared in code, because their names come from the robot.
+"joint_position_offset.<joint> (double)": |
+  Error of the encoder zero of <joint> on this robot: encoder reading minus true position, in rad
+  (m for a prismatic joint). Removed from the position given to the kinematics, and added to
+  default_joint_pos_offset.<joint> in both mjlab stages of every policy. Refused for a joint whose
+  position no policy, source or kinematics uses (a typo).
+  Default:  0.0
+  Constraints: finite

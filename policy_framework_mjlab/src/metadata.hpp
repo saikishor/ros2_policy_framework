@@ -120,9 +120,11 @@ inline Joints joints(const std::map<std::string, std::string> & metadata, const 
  * @param names Joints of @p defaults.
  * @param defaults Default position of each of @p names; its offset is added.
  * @param use What the defaults are for, in the log.
- * @return `<policy>.default_joint_pos_offset.<joint>` (encoder reading minus true position,
- *         default 0) of each of @p names.
- * @throws std::runtime_error on an offset of a joint that is not a model joint, or not finite.
+ * @return Offset (encoder reading minus true position) of each of @p names: the one of the robot,
+ *         `joint_position_offset.<joint>`, plus the one of the policy,
+ *         `<policy>.default_joint_pos_offset.<joint>` (both default 0).
+ * @throws std::runtime_error on an offset of the policy for a joint that is not a model joint, or
+ *         on an offset that is not finite.
  */
 inline std::vector<double> apply_default_joint_pos_offsets(
   const policy_framework::PluginContext & ctx, const std::map<std::string, std::string> & metadata,
@@ -139,19 +141,18 @@ inline std::vector<double> apply_default_joint_pos_offsets(
   std::vector<double> offsets;
   for (size_t i = 0; i < names.size(); ++i)
   {
-    const double offset = policy_framework::get_parameter<double>(ctx, group + "." + names[i], 0.0);
-    if (!std::isfinite(offset))
-    {
-      throw std::runtime_error(fmt::format("{}.{}.{} is not finite", ctx.name, group, names[i]));
-    }
+    const double robot = policy_framework::joint_position_offset(ctx.node, names[i]);
+    const double policy = policy_framework::finite_parameter(ctx, group + "." + names[i]);
+    const double offset = robot + policy;
     offsets.push_back(offset);
-    if (std::abs(offset) > 0.0)
+    if (std::abs(robot) > 0.0 || std::abs(policy) > 0.0)
     {
       RCLCPP_WARN(
         ctx.node->get_logger().get_child(ctx.name), "%s",
         fmt::format(
-          "{} of {}: default position {:.4f} corrected to {:.4f} ({} {:+.4f})", use, names[i],
-          defaults[i], defaults[i] + offset, group, offset)
+          "{} of {}: default position {:.4f} corrected to {:.4f} ({} {:+.4f}, {} {:+.4f})", use,
+          names[i], defaults[i], defaults[i] + offset, policy_framework::kJointPositionOffset,
+          robot, group, policy)
           .c_str());
       defaults[i] += offset;
     }

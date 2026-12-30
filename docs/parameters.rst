@@ -42,6 +42,7 @@ Defined in ``policy_framework/params/hosts/policy_runner_parameters.yaml``.
    :node: policy_node
 
 .. generate_parameter_library_details:: ../policy_framework/params/hosts/policy_runner_parameters.yaml
+   parameters_context/policy_runner.yaml
 
 Core
 ----

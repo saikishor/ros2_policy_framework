@@ -257,6 +257,7 @@ parameter file, and the mjlab `terms.*` and `extra_inputs.*` parameters declared
 | `<policy>.terms.<term>.max_age`, `.max_age_on_fault` | A `TopicTerm`: fault when its latest message arrived longer ago than this, in s, on the receive time (default 0: off), checked after each step of its policy; reaction `hold`, `damp`, `safe` or `error` (default `error`). Refused by a `CommandTerm` (it has its `timeout`). See [Writing plugins](#writing-plugins) |
 | `executors` | Executor names; each needs `<executor>.type` (`Executor` in the node, `InterfaceExecutor` in the controller) |
 | `kinematics.enabled`, `kinematics.joints`, `kinematics.excluded_joints`, `kinematics.use_mimic` | Whole-body kinematics (default false), see below |
+| `joint_position_offset.<joint>` | Encoder reading minus true position of a joint, in rad (default 0): corrects every mjlab policy and the kinematics, see [Joints with a wrong encoder zero](#joints-with-a-wrong-encoder-zero). Refused when not finite, or for a joint no policy, source or kinematics uses |
 | `safety_entry` | State entry that is 0 while user commands must be ignored (default empty: always accepted), see Safety |
 | `safety.max_tilt`, `safety.imu` | Fault when the IMU z axis tilts more than this from the vertical, in rad, or the orientation is not finite (default 0: off) |
 | `safety.joint_position_limits`, `safety.position_margin` | Fault when a commanded joint leaves its robot description limits narrowed by the margin, or its position is not finite (default false, 0); refused when it covers no joint (no `<joint>/position` command of a joint with limits) |
@@ -561,10 +562,10 @@ loco_v2700:
 
 ### Joints with a wrong encoder zero
 
-`<policy>.default_joint_pos_offset.<joint>` (rad, default 0; encoder reading minus true position)
-corrects the default position of a joint in both mjlab stages, on one robot, without changing the
-model. Set it for every policy of the robot, and give any homing motion the same offset. Example
-and limits: "Joints with a wrong encoder zero" in [`docs/mjlab.rst`](docs/mjlab.rst).
+Set `joint_position_offset.<joint>` to correct a joint on one robot without changing the models.
+`<policy>.default_joint_pos_offset.<joint>` adds to it for one policy only, e.g. to tune one that
+leans; the kinematics ignores it. Example and limits: "Joints with a wrong encoder zero" in
+[`docs/mjlab.rst`](docs/mjlab.rst).
 
 ### Observation term plugins
 

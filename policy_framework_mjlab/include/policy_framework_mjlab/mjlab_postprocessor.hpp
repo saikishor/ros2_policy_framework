@@ -55,9 +55,9 @@ std::vector<rclcpp::Parameter> make_gain_parameters(
  * `excluded_joints` is then not used) and their offsets (`action_offset`, else their default
  * positions).
  *
- * `<policy>.default_joint_pos_offset.<joint>` (double per joint name, default 0) is added to the
- * position reference, whichever metadata its offset comes from (see MjlabPreprocessor, which
- * reads the same parameters).
+ * `<policy>.default_joint_pos_offset.<joint>` (double per joint name, default 0) and the host
+ * parameter `joint_position_offset.<joint>` are added to the position reference, whichever metadata
+ * its offset comes from (see MjlabPreprocessor, which reads the same parameters).
  *
  * Gains: when `gains_controller` is set (e.g. `/rl_impedance_controller`), the metadata
  * `joint_stiffness` / `joint_damping` of the policy are sent as that pid_controller's

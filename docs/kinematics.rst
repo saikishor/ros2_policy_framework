@@ -63,6 +63,11 @@ source provides as state interfaces and the node expects them from an input sour
 those entries: the controller on every update, the node on every tick, once every joint
 position and velocity has been received.
 
+A joint whose encoder zero is wrong is corrected with the host parameter
+``joint_position_offset.<joint>``: it is removed from the position given to the model, in both
+models of `One model or two`_ and for the mimic joints that follow the joint
+(:ref:`wrong-encoder-zero`).
+
 If only some joints have a state, either list them in ``joints`` or list the others in
 ``excluded_joints``, whichever is shorter; set one, not both. Joints left out are locked at
 zero: the links past them are placed as if the joint were at zero, so only exclude joints

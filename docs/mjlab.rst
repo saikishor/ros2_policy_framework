@@ -416,9 +416,18 @@ Joints with a wrong encoder zero
 --------------------------------
 
 When the encoder zero of a joint is wrong on one robot, the defaults of the model no longer match
-its readings. ``<policy>.default_joint_pos_offset.<joint>`` corrects them without changing the
-model: it is the encoder reading minus the true position (default 0). Both stages read it, by
-joint name:
+its readings. Two parameters correct them without changing the model, by joint name. Each is the
+encoder reading minus the true position (default 0), and they add up:
+
+``joint_position_offset.<joint>``
+   A parameter of the host, for the error of the encoder. It applies to every mjlab policy and to
+   the :doc:`kinematics <kinematics>`.
+
+``<policy>.default_joint_pos_offset.<joint>``
+   For one policy only, on top of the other one: e.g. to tune a policy that leans forward. The
+   kinematics ignores it, as it says nothing about where the joint is.
+
+Both stages use their sum, the *offset* below:
 
 - ``joint_pos`` = measured - (default + offset), and the measured positions that start a motion
   ``command`` have the offset removed;
@@ -427,24 +436,27 @@ joint name:
 The PD law needs no correction: its reference and its measurement have the same error, which
 cancels out. Do not correct the measurement as well, that would apply the offset twice.
 
-Every policy of the robot needs the offset, e.g. shared in a ``config:=`` file of the Kangaroo
-launch:
+For example, in the parameters of the host:
 
 .. code-block:: yaml
 
    policies: [loco_v1741, loco_v1740]
-   robot: &robot
-     default_joint_pos_offset: {leg_left_4_joint: 0.0611}  # reads 0.0611 rad too high
-   loco_v1741: {<<: *robot, model: loco/v1741}
-   loco_v1740: {<<: *robot, model: loco/v1740}
+   joint_position_offset: {leg_left_4_joint: 0.0611}  # reads 0.0611 rad too high
+   loco_v1740:
+     default_joint_pos_offset: {leg_left_4_joint: -0.01}  # this policy only: 0.0511 in total
 
 When a policy is configured, each stage logs a warning for every joint it corrects, with the
-default position before and after. No such warning for a policy means that it runs uncorrected.
+default position before and after and both offsets. No such warning for a policy means that it
+runs uncorrected. The kinematics logs the offsets it removes too.
 
-An offset of a joint the model does not have, or one that is not finite, fails the
-configuration. Everything else still uses the uncorrected reading: the joint limits, the
-kinematics, TF, and any homing motion. Give the homing motion the same offset, or the joint
-jumps when the policy starts.
+An offset that is not finite fails the configuration. So does a ``default_joint_pos_offset`` of a
+joint the model does not have, and a ``joint_position_offset`` of a joint that no policy, source or
+kinematics uses; one that only some of the policies have is fine.
+
+Everything else still uses the uncorrected reading: the joint limits, TF, any homing motion, the
+generic stages, and a plugin that reads ``<joint>/position`` itself, unless it calls
+``joint_position_offset()`` (``policy_framework/interfaces/plugin_context.hpp``). Give the homing
+motion the offset of the encoder, or the joint jumps when the policy starts.
 
 .. _missing-joints:
 
