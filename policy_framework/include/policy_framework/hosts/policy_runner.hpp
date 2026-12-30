@@ -93,10 +93,9 @@ namespace policy_framework
  *   policy_kinematics() in PluginContext::kinematics, which always matches the state their step
  *   reads: the same model when the step runs in the host's thread, a second one updated by
  *   step() from its own state when it runs in another thread.
- * - `joint_position_offset.<joint>` (double per joint name, default 0): encoder reading minus true
- *   position of a joint whose encoder zero is wrong on this robot (see joint_position_offset()).
- *   Removed from the positions given to the kinematics, and read by the plugins that correct
- *   them (the mjlab stages, for every policy). The state entries keep the reading.
+ * - `joint_position_offset.<joint>` (double per joint name, default 0): see
+ *   joint_position_offset(). Removed from the positions given to the kinematics; the mjlab
+ *   stages apply it for every policy. The state entries keep the reading.
  *
  * A cycle: [controller: copy state interfaces] → read_sources() → update_kinematics() →
  * apply_safety_reset() → update_safety() → step() (unless a latched reaction is active) →

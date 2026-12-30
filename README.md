@@ -562,8 +562,7 @@ loco_v2700:
 
 ### Joints with a wrong encoder zero
 
-`joint_position_offset.<joint>` (rad, default 0; encoder reading minus true position) corrects a
-joint on one robot, without changing the models: in every mjlab policy and in the kinematics.
+Set `joint_position_offset.<joint>` to correct a joint on one robot without changing the models.
 `<policy>.default_joint_pos_offset.<joint>` adds to it for one policy only, e.g. to tune one that
 leans; the kinematics ignores it. Example and limits: "Joints with a wrong encoder zero" in
 [`docs/mjlab.rst`](docs/mjlab.rst).
