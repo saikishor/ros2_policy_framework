@@ -13,7 +13,7 @@
 // limitations under the License.
 
 // Runs every ONNX model found under $PAL_POLICY_MODELS_DIR (e.g. the `models` directory of
-// pal_rl_policies) in a `*_mjlab` directory through the mjlab stages, as deployed on Kangaroo.
+// pal_rl_policies) in a `*_mjlab` directory through the mjlab stages.
 // Skipped when unset.
 
 #include <gtest/gtest.h>
