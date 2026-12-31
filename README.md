@@ -559,6 +559,13 @@ loco_v2700:
   latest activated policy's gains when switching quickly; missing gains are logged and the
   controller's gains left untouched).
 
+### Joints with a wrong encoder zero
+
+`<policy>.default_joint_pos_offset.<joint>` (rad, default 0; encoder reading minus true position)
+corrects the default position of a joint in both mjlab stages, on one robot, without changing the
+model. Set it for every policy of the robot, and give any homing motion the same offset. Example
+and limits: "Joints with a wrong encoder zero" in [`docs/mjlab.rst`](docs/mjlab.rst).
+
 ### Observation term plugins
 
 With `<policy>.terms.<term>.type` set, a term of the model's `observation_names` is computed by

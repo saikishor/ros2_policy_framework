@@ -173,10 +173,11 @@ public:
 
 /// Motion command: the `joint_pos`, `joint_vel` outputs of the previous step; the robot's joint
 /// positions and velocities on the first step after activate(), to start the motion from there.
+/// @p zero_offsets (one per joint) are removed from those positions: the outputs have none.
 class MotionCommandTerm : public StateTerm
 {
 public:
-  explicit MotionCommandTerm(const Names & joints)
+  MotionCommandTerm(const Names & joints, std::vector<double> zero_offsets)
   : StateTerm(
       [&]()
       {
@@ -184,7 +185,8 @@ public:
         const auto vel = entries("", joints, "/velocity");
         names.insert(names.end(), vel.begin(), vel.end());
         return names;
-      }()),
+      }(),
+      std::move(zero_offsets)),
     joints_(joints.size())
   {
   }
@@ -269,7 +271,9 @@ void MjlabPreprocessor::configure(
   DataStore & state)
 {
   const auto & md = model.metadata;
-  const auto [joints, defaults] = policy_framework_mjlab::joints(md, "observation_joint_names");
+  auto [joints, defaults] = policy_framework_mjlab::joints(md, "observation_joint_names");
+  const auto zero_offsets =
+    apply_default_joint_pos_offsets(ctx, md, joints, defaults, "Observed joint_pos");
   const auto cmd_it = md.find("command_names");
   const bool motion = cmd_it != md.end() && cmd_it->second == "motion";
 
@@ -324,7 +328,7 @@ void MjlabPreprocessor::configure(
     }
     if (name == "command" && motion)
     {
-      return std::make_shared<MotionCommandTerm>(joints);
+      return std::make_shared<MotionCommandTerm>(joints, zero_offsets);
     }
     if (name == "command" || name == "velocity_command")
     {

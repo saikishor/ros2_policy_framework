@@ -24,6 +24,8 @@
 #include <string>
 #include <vector>
 
+#include "policy_framework/interfaces/plugin_context.hpp"
+
 namespace policy_framework_mjlab
 {
 
@@ -109,6 +111,52 @@ inline Joints joints(const std::map<std::string, std::string> & metadata, const 
     subset.defaults.push_back(all.defaults[static_cast<size_t>(pos - all.names.begin())]);
   }
   return subset;
+}
+
+/**
+ * Correct default joint positions for the joints whose encoder zero is wrong on this robot, and
+ * log every corrected one: the offsets are only right on the robot they were measured on.
+ * Both stages of a policy read them from the same parameters, so that they cannot disagree.
+ * @param names Joints of @p defaults.
+ * @param defaults Default position of each of @p names; its offset is added.
+ * @param use What the defaults are for, in the log.
+ * @return `<policy>.default_joint_pos_offset.<joint>` (encoder reading minus true position,
+ *         default 0) of each of @p names.
+ * @throws std::runtime_error on an offset of a joint that is not a model joint, or not finite.
+ */
+inline std::vector<double> apply_default_joint_pos_offsets(
+  const policy_framework::PluginContext & ctx, const std::map<std::string, std::string> & metadata,
+  const std::vector<std::string> & names, std::vector<double> & defaults, const std::string & use)
+{
+  const std::string group = "default_joint_pos_offset";
+  // Checked against every model joint: each stage uses only some of them.
+  if (
+    const auto param =
+      policy_framework::unknown_parameter(ctx, group, split(require(metadata, "joint_names"))))
+  {
+    throw std::runtime_error(fmt::format("{}: not a joint of the model", *param));
+  }
+  std::vector<double> offsets;
+  for (size_t i = 0; i < names.size(); ++i)
+  {
+    const double offset = policy_framework::get_parameter<double>(ctx, group + "." + names[i], 0.0);
+    if (!std::isfinite(offset))
+    {
+      throw std::runtime_error(fmt::format("{}.{}.{} is not finite", ctx.name, group, names[i]));
+    }
+    offsets.push_back(offset);
+    if (std::abs(offset) > 0.0)
+    {
+      RCLCPP_WARN(
+        ctx.node->get_logger().get_child(ctx.name), "%s",
+        fmt::format(
+          "{} of {}: default position {:.4f} corrected to {:.4f} ({} {:+.4f})", use, names[i],
+          defaults[i], defaults[i] + offset, group, offset)
+          .c_str());
+      defaults[i] += offset;
+    }
+  }
+  return offsets;
 }
 
 /**

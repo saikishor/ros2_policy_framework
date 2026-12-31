@@ -97,7 +97,7 @@ Observation terms
    * - ``base_lin_vel``
      - Linear velocity from an odometry source
    * - ``joint_pos``
-     - Joint positions minus their default positions
+     - Joint positions minus their default positions (see :ref:`wrong-encoder-zero`)
    * - ``joint_vel``
      - Joint velocities
    * - ``actions``
@@ -409,6 +409,42 @@ These are *references* for a joint PD loop. The gains of that loop are part of t
    becomes active. They are sent from a 0.5 s timer, which waits for that controller's
    parameter services; only the latest request is sent, and a rejected parameter is logged,
    not retried. Until they arrive, the new references run with the previous gains.
+
+.. _wrong-encoder-zero:
+
+Joints with a wrong encoder zero
+--------------------------------
+
+When the encoder zero of a joint is wrong on one robot, the defaults of the model no longer match
+its readings. ``<policy>.default_joint_pos_offset.<joint>`` corrects them without changing the
+model: it is the encoder reading minus the true position (default 0). Both stages read it, by
+joint name:
+
+- ``joint_pos`` = measured - (default + offset), and the measured positions that start a motion
+  ``command`` have the offset removed;
+- position reference = scale * action + default (or ``action_offset``) + offset.
+
+The PD law needs no correction: its reference and its measurement have the same error, which
+cancels out. Do not correct the measurement as well, that would apply the offset twice.
+
+Every policy of the robot needs the offset, e.g. shared in a ``config:=`` file of the Kangaroo
+launch:
+
+.. code-block:: yaml
+
+   policies: [loco_v1741, loco_v1740]
+   robot: &robot
+     default_joint_pos_offset: {leg_left_4_joint: 0.0611}  # reads 0.0611 rad too high
+   loco_v1741: {<<: *robot, model: loco/v1741}
+   loco_v1740: {<<: *robot, model: loco/v1740}
+
+When a policy is configured, each stage logs a warning for every joint it corrects, with the
+default position before and after. No such warning for a policy means that it runs uncorrected.
+
+An offset of a joint the model does not have, or one that is not finite, fails the
+configuration. Everything else still uses the uncorrected reading: the joint limits, the
+kinematics, TF, and any homing motion. Give the homing motion the same offset, or the joint
+jumps when the policy starts.
 
 .. _missing-joints:
 

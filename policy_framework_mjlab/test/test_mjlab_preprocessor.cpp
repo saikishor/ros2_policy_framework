@@ -416,6 +416,40 @@ TEST(MjlabPreprocessor, MotionCommandIsSeededFromRobotThenFedFromOutputs)
   EXPECT_FLOAT_EQ(in["time_step"].data[0], 0.0F);
 }
 
+TEST(MjlabPreprocessor, DefaultJointPosOffsetCorrectsJointPosAndTheMotionSeed)
+{
+  const auto model = motion_model();
+  DataStore state = motion_state();
+  set(state, "a/position", 0.1);
+  set(state, "b/position", 0.2 + 0.0611);  // at its default, read by a wrong encoder zero
+  set(state, "b/velocity", 3.0);
+  MjlabPreprocessor pre;
+  pre.configure(make_context({{"p.default_joint_pos_offset.b", 0.0611}}), model, state);
+  pre.activate();
+  TensorMap inputs = model.inputs;
+  ASSERT_TRUE(pre.compute(state, model.outputs, inputs));
+  const Floats expected{0.1F, 0.2F, 0.0F, 3.0F, 0.0F, 0.0F};  // command (pos, vel), joint_pos
+  const auto & obs = inputs.at("obs").data;
+  ASSERT_EQ(obs.size(), expected.size());
+  for (size_t i = 0; i < obs.size(); ++i)
+  {
+    EXPECT_NEAR(obs[i], expected[i], 1e-6) << i;
+  }
+}
+
+TEST(MjlabPreprocessor, RejectsAnInvalidDefaultJointPosOffset)
+{
+  for (const auto & bad :
+       {rclcpp::Parameter("p.default_joint_pos_offset.typo", 0.1),
+        rclcpp::Parameter("p.default_joint_pos_offset.a", std::nan(""))})
+  {
+    DataStore state;
+    MjlabPreprocessor pre;
+    EXPECT_THROW(pre.configure(make_context({bad}), twist_model(1), state), std::runtime_error)
+      << bad.get_name();
+  }
+}
+
 TEST(MjlabPreprocessor, DoubleParameterInputIsLatchedAtReset)
 {
   auto model = motion_model();

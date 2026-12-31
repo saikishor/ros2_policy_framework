@@ -1,0 +1,6 @@
+# Context for the generate_parameter_library_details directive of mjlab_postprocessor (parameters.rst):
+# parameters declared in code, because their names come from the model.
+"default_joint_pos_offset.<joint> (double)": |
+  Added to the position reference of <joint>. The same parameter as in mjlab_preprocessor, see
+  there.
+  Default:  0.0

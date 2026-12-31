@@ -227,6 +227,7 @@ void MjlabPostprocessor::configure(
         "'uncommanded_joints' to those it has gains for but does not drive",
         n_actions, scale_.size(), actuated.size()));
   }
+  apply_default_joint_pos_offsets(ctx, md, actuated, offset_, "Position reference");
   // Uncommanded joints keep their place in the actions (the policy was trained with them) but
   // get no command entry, so that no executor claims or sends anything for them.
   action_idx_.clear();
