@@ -92,7 +92,8 @@ The packages
 ``policy_framework_mjlab``
    Everything specific to policies exported by mjlab and pal_mjlab: how their observation is
    laid out, how their actions are scaled and where their gains go. The configuration and
-   launch files of a robot belong in a package of that robot; ``config/examples`` has one.
+   launch files of a robot belong in a package of that robot; ``config/examples`` has an
+   example configuration.
 
 ``policy_framework_msgs``
    The interfaces: the ``SwitchPolicy`` and ``ListPolicies`` services and the
