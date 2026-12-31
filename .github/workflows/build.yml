@@ -1,0 +1,29 @@
+# Builds the packages and runs their tests on every supported ROS distribution, against the
+# released (binary) dependencies, with the industrial_ci workflow shared by ros2_control.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        ros_distro: [jazzy, lyrical, rolling]
+    uses: ros-controls/ros2_control_ci/.github/workflows/reusable-industrial-ci-with-cache.yml@master
+    with:
+      ros_distro: ${{ matrix.ros_distro }}
+      ros_repo: testing
+      # Has no rosdep key: without it, test_onnx_metadata is skipped.
+      additional_debs: python3-onnx

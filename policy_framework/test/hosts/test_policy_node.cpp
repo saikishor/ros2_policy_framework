@@ -93,7 +93,8 @@ public:
   : helper_(std::make_shared<rclcpp::Node>("node_safety_helper"))
   {
     sub_ = helper_->create_subscription<control_msgs::msg::MultiDOFCommand>(
-      "/node_reference", 10, [this](control_msgs::msg::MultiDOFCommand::SharedPtr) { ++count_; });
+      "/node_reference", 10,
+      [this](control_msgs::msg::MultiDOFCommand::ConstSharedPtr) { ++count_; });
     pub_ = helper_->create_publisher<sensor_msgs::msg::JointState>("/node_js", 10);
     exec_.add_node(node->get_node_base_interface());
     exec_.add_node(helper_);
@@ -244,9 +245,10 @@ TEST(PolicyNode, ActiveNodePublishesCommandsComputedFromTopics)
   ASSERT_EQ(node->activate().id(), State::PRIMARY_STATE_ACTIVE);
 
   auto helper = std::make_shared<rclcpp::Node>("node_test_helper");
-  control_msgs::msg::MultiDOFCommand::SharedPtr received;
+  control_msgs::msg::MultiDOFCommand::ConstSharedPtr received;
   auto sub = helper->create_subscription<control_msgs::msg::MultiDOFCommand>(
-    "/node_reference", 10, [&](control_msgs::msg::MultiDOFCommand::SharedPtr m) { received = m; });
+    "/node_reference", 10,
+    [&](control_msgs::msg::MultiDOFCommand::ConstSharedPtr m) { received = m; });
   auto pub = helper->create_publisher<sensor_msgs::msg::JointState>("/node_js", 10);
   sensor_msgs::msg::JointState js;
   js.name = {"j1", "j2", "j3"};
@@ -291,7 +293,7 @@ TEST(PolicyNode, ReactivationRestartsTheDefaultPolicy)
   double j2 = 0.0;
   auto sub = helper->create_subscription<control_msgs::msg::MultiDOFCommand>(
     "/node_reference_restart", 10,
-    [&](control_msgs::msg::MultiDOFCommand::SharedPtr m) { j2 = m->values[1]; });
+    [&](control_msgs::msg::MultiDOFCommand::ConstSharedPtr m) { j2 = m->values[1]; });
   auto pub = helper->create_publisher<sensor_msgs::msg::JointState>("/node_js", 10);
   sensor_msgs::msg::JointState js;
   js.name = {"j1", "j2", "j3"};

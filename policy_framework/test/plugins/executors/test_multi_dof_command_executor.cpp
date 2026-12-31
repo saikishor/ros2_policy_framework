@@ -32,9 +32,9 @@ TEST(MultiDofCommandExecutor, PublishesPositionsAsValuesAndVelocitiesAsValuesDot
   opts.parameter_overrides({{"exec.topic", "/test_reference"}});
   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_exec", opts);
   auto sub_node = std::make_shared<rclcpp::Node>("test_sub");
-  MultiDOFCommand::SharedPtr received;
+  MultiDOFCommand::ConstSharedPtr received;
   auto sub = sub_node->create_subscription<MultiDOFCommand>(
-    "/test_reference", 10, [&](MultiDOFCommand::SharedPtr m) { received = m; });
+    "/test_reference", 10, [&](MultiDOFCommand::ConstSharedPtr m) { received = m; });
 
   DataStore commands;
   const auto p1 = commands.add("j1/position");
