@@ -135,7 +135,7 @@ mjlab policies out of the box
   history lengths, base link).
 - **Actions to commands**: ``MjlabPostprocessor`` scales the actions into joint positions and
   hands over the policy's gains.
-- **Joints the robot does not have**: a policy trained with extra joints (e.g. a Kangaroo
+- **Joints the robot does not have**: a policy trained with extra joints (e.g. a
   pelvis) runs on a robot without them, those joints held at fixed values (``ConstantSource``)
   and their actions ignored (``uncommanded_joints``).
 - **Joints observed but not driven**: a legs-only policy that observes the arms leaves them

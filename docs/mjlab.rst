@@ -426,16 +426,16 @@ joint name:
 The PD law needs no correction: its reference and its measurement have the same error, which
 cancels out. Do not correct the measurement as well, that would apply the offset twice.
 
-Every policy of the robot needs the offset, e.g. shared in a ``config:=`` file of the Kangaroo
-launch:
+Every policy of the robot needs the offset (ROS parameter files have no YAML aliases to share
+it):
 
 .. code-block:: yaml
 
-   policies: [loco_v1741, loco_v1740]
-   robot: &robot
+   policies: [walk, jump]
+   walk:
      default_joint_pos_offset: {leg_left_4_joint: 0.0611}  # reads 0.0611 rad too high
-   loco_v1741: {<<: *robot, model: loco/v1741}
-   loco_v1740: {<<: *robot, model: loco/v1740}
+   jump:
+     default_joint_pos_offset: {leg_left_4_joint: 0.0611}
 
 When a policy is configured, each stage logs a warning for every joint it corrects, with the
 default position before and after. No such warning for a policy means that it runs uncorrected.
@@ -451,8 +451,8 @@ Joints the robot does not have
 ------------------------------
 
 A policy trained on a robot with more joints can run on one without them when those joints can
-be held fixed. For example, a Kangaroo policy trained with the pelvis (``pelvis_1_joint``,
-``pelvis_2_joint``) runs on a Kangaroo without one, with the pelvis held at zero::
+be held fixed. For example, a policy trained with an actuated pelvis (``pelvis_1_joint``,
+``pelvis_2_joint``) runs on a robot without one, with the pelvis held at zero::
 
    sources: [cmd_vel, fixed_pelvis]
    fixed_pelvis:
@@ -520,7 +520,7 @@ Two settings depend on the robot:
   in a separate parameter file, which a simulation leaves out. A check that reacts with ``damp``
   needs a ``fault_damping`` of ``PdEffortExecutor`` above zero for every joint it drives.
 
-``config/kangaroo`` of ``policy_framework_mjlab`` is an example with both, for the 22 driven
-joints of the Kangaroo robot: ``full_body_4dof.yaml`` (controller, policy and fault damping) and
+``config/examples`` of ``policy_framework_mjlab`` has an example with both, for a robot with 22
+driven joints: ``full_body_4dof.yaml`` (controller, policy and fault damping) and
 ``safety.yaml`` (the checks of the real robot). The spawner loads them directly; only
 ``model_path`` has to be set.

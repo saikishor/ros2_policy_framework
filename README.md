@@ -46,7 +46,7 @@ Test models and URDF are in `policy_framework/test/fixtures/`.
 
 `policy_framework_mjlab` is small and stays flat. It has its test-only term plugins in
 `test/plugins/`, its command line tool in `scripts/` and an example configuration of a real robot
-in `config/kangaroo/`.
+in `config/examples/`.
 
 ## Architecture
 
@@ -416,8 +416,8 @@ must be revolute, continuous or prismatic (lock the others).
 ### Joints the robot does not have
 
 A policy trained on a robot with more joints can run on one without them when those joints can
-be held fixed, e.g. a Kangaroo policy trained with the pelvis (`pelvis_1_joint`,
-`pelvis_2_joint`) on a Kangaroo without one, with the pelvis at zero:
+be held fixed, e.g. a policy trained with an actuated pelvis (`pelvis_1_joint`,
+`pelvis_2_joint`) on a robot without one, with the pelvis at zero:
 
 ```yaml
 sources: [cmd_vel, fixed_pelvis]
@@ -691,7 +691,7 @@ plugin. On a robot with passive joints that the policy observes but does not dri
 parameter file (another `--param-file`), so that a simulation without the state interfaces they
 read can leave it out.
 
-[`policy_framework_mjlab/config/kangaroo`](policy_framework_mjlab/config/kangaroo) is an example
+[`policy_framework_mjlab/config/examples`](policy_framework_mjlab/config/examples) has an example
 for a real robot: `full_body_4dof.yaml` has a walking policy on 22 joints with passive joints,
 CPU affinities and the damping of the `damp` fault reaction, and `safety.yaml` the encoder and
 actuator checks. Copy them to the package of your robot, adapt them (at least `model_path`), then:
